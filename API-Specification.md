@@ -89,15 +89,15 @@ This includes transactions with status: `pending`, `sending`, `failed` (awaiting
 Triggers the creation of a Peppol Reporting record for a previously received inbound message. Called by the Receiver Backend after it has successfully processed the document.
 
 **Parameters** (path or query):
-- `as4MessageID` — The AS4 Message ID of the inbound message
+- `sbdhInstanceID` — The SBDH Instance Identifier of the inbound message
 - `countryC4` — Country code of the final receiver (C4)
 
 **Response**:
 - `status` — `ok` or `error`
-- `errorDetails` — Error description if the AS4 Message ID was not found or reporting was already triggered
+- `errorDetails` — Error description if the SBDH Instance ID was not found or reporting was already triggered
 
 **Behavior**:
-1. Looks up the `inbound_transaction` by AS4 Message ID.
+1. Looks up the `inbound_transaction` by SBDH Instance ID.
 2. Stores the C4 country code on the transaction.
 3. Creates the reporting record using the stored SBDH data + C4 country code.
 4. Updates `reporting_status` to `reported`.
@@ -107,12 +107,12 @@ Triggers the creation of a Peppol Reporting record for a previously received inb
 Returns the current status of a specific inbound transaction.
 
 **Parameters**:
-- `as4MessageID` — The AS4 Message ID from the inbound message
+- `sbdhInstanceID` — The SBDH Instance Identifier
 
 **Response**:
-- `as4MessageID` — Echo of the identifier
+- `sbdhInstanceID` — Echo of the identifier
 - `incomingID` — The phase4 Incoming ID
-- `sbdhInstanceID` — The SBDH Instance Identifier
+- `as4MessageID` — The AS4 Message ID from the inbound message
 - `senderID`
 - `receiverID`
 - `docTypeID`

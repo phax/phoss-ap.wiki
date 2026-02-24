@@ -28,72 +28,74 @@ Permanently failed transactions remain in the primary tables (they are not consi
 
 ## Outbound Transaction Fields (one row per document)
 
-| Field | Type | Description |
-|-------|------|-------------|
-| id | PK | Internal primary key |
-| sender_id | text | Peppol Participant ID of the sender |
-| receiver_id | text | Peppol Participant ID of the receiver |
-| doc_type_id | text | Peppol Document Type Identifier |
-| process_id | text | Peppol Process Identifier |
-| sbdh_instance_id | text | Peppol SBDH Instance Identifier |
-| document_bytes | bytea | The raw document payload |
-| business_document_id | text | Optional: ID from the business document |
-| c1_country_code | char(2) | Country of the sender (C1) |
-| status | text | pending, sending, sent, failed, permanently_failed |
-| attempt_count | int | Total number of sending attempts so far |
-| created_dt | timestamptz | When the transaction was initially created |
-| completed_dt | timestamptz | When the transaction reached its final successful state (null while in progress) |
-| reporting_status | text | Whether outbound reporting has been triggered (pending, reported) |
-| error_details | text | Summary error from the last failed attempt (null on success) |
+| Field | Type | Nullable | Description |
+|-------|------|----------|-------------|
+| id | PK | no | Internal primary key |
+| sender_id | text | no | Peppol Participant ID of the sender |
+| receiver_id | text | no | Peppol Participant ID of the receiver |
+| doc_type_id | text | no | Peppol Document Type Identifier |
+| process_id | text | no | Peppol Process Identifier |
+| sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
+| document_bytes | bytea | no | The raw document payload |
+| document_size | bigint | no | Size of the document in bytes |
+| business_document_id | text | yes | ID from the business document |
+| c1_country_code | char(2) | no | Country of the sender (C1) |
+| status | text | no | pending, sending, sent, failed, permanently_failed |
+| attempt_count | int | no | Total number of sending attempts so far (default 0) |
+| created_dt | timestamptz | no | When the transaction was initially created |
+| completed_dt | timestamptz | yes | When the transaction reached its final successful state |
+| reporting_status | text | no | Whether outbound reporting has been triggered (pending, reported) |
+| error_details | text | yes | Summary error from the last failed attempt |
 
 ## Outbound Sending Attempt Fields (one row per sending try)
 
-| Field | Type | Description |
-|-------|------|-------------|
-| id | PK | Internal primary key |
-| outbound_transaction_id | FK | References `outbound_transaction.id` |
-| as4_message_id | text | AS4 Message ID used for this specific attempt |
-| receipt_message_id | text | AS4 Message ID from the synchronous receipt (null on failure) |
-| http_status_code | int | HTTP status code from the AS4 response |
-| attempt_dt | timestamptz | Date and time of this sending attempt |
-| attempt_status | text | Outcome of this attempt (success, failed) |
-| error_details | text | Error message or reason for failure (null on success) |
+| Field | Type | Nullable | Description |
+|-------|------|----------|-------------|
+| id | PK | no | Internal primary key |
+| outbound_transaction_id | FK | no | References `outbound_transaction.id` |
+| as4_message_id | text | no | AS4 Message ID used for this specific attempt |
+| receipt_message_id | text | yes | AS4 Message ID from the synchronous receipt |
+| http_status_code | int | yes | HTTP status code from the AS4 response |
+| attempt_dt | timestamptz | no | Date and time of this sending attempt |
+| attempt_status | text | no | Outcome of this attempt (success, failed) |
+| error_details | text | yes | Error message or reason for failure |
 
 ## Inbound Transaction Fields (one row per received document)
 
-| Field | Type | Description |
-|-------|------|-------------|
-| id | PK | Internal primary key |
-| incoming_id | text | Unique Incoming ID from phase4 |
-| c2_seat_id | text | Peppol Seat ID of the sending AP (C2) |
-| c3_seat_id | text | Peppol Seat ID of the receiving AP (C3, i.e., this AP) |
-| signing_cert_cn | text | Subject CN of the signing certificate from the AS4 message |
-| sender_id | text | Peppol Participant ID of the sender |
-| receiver_id | text | Peppol Participant ID of the receiver |
-| doc_type_id | text | Peppol Document Type Identifier |
-| process_id | text | Peppol Process Identifier |
-| document_bytes | bytea | The raw received SBD (SBDH + business document) |
-| as4_message_id | text | AS4 Message ID from the inbound message |
-| sbdh_instance_id | text | Peppol SBDH Instance Identifier |
-| business_document_id | text | Optional: ID from the business document |
-| c4_country_code | char(2) | Country of the final receiver (C4), set via reporting |
-| is_duplicate | boolean | Whether this was detected as a duplicate AS4 message |
-| status | text | received, forwarding, forwarded, forward_failed, permanently_failed |
-| attempt_count | int | Total number of forwarding attempts so far |
-| received_dt | timestamptz | When the message was received via AS4 |
-| completed_dt | timestamptz | When the transaction reached its final successful state (null while in progress) |
-| reporting_status | text | Whether reporting record has been created (pending, reported) |
-| error_details | text | Summary error from the last failed forwarding attempt (null on success) |
+| Field | Type | Nullable | Description |
+|-------|------|----------|-------------|
+| id | PK | no | Internal primary key |
+| incoming_id | text | no | Unique Incoming ID from phase4 |
+| c2_seat_id | text | no | Peppol Seat ID of the sending AP (C2) |
+| c3_seat_id | text | no | Peppol Seat ID of the receiving AP (C3, i.e., this AP) |
+| signing_cert_cn | text | no | Subject CN of the signing certificate from the AS4 message |
+| sender_id | text | no | Peppol Participant ID of the sender |
+| receiver_id | text | no | Peppol Participant ID of the receiver |
+| doc_type_id | text | no | Peppol Document Type Identifier |
+| process_id | text | no | Peppol Process Identifier |
+| document_bytes | bytea | no | The raw received SBD (SBDH + business document) |
+| document_size | bigint | no | Size of the received SBD in bytes |
+| as4_message_id | text | no | AS4 Message ID from the inbound message |
+| sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
+| business_document_id | text | yes | ID from the business document |
+| c4_country_code | char(2) | yes | Country of the final receiver (C4), set via reporting |
+| is_duplicate | boolean | no | Whether this was detected as a duplicate AS4 message (default false) |
+| status | text | no | received, forwarding, forwarded, forward_failed, permanently_failed |
+| attempt_count | int | no | Total number of forwarding attempts so far (default 0) |
+| received_dt | timestamptz | no | When the message was received via AS4 |
+| completed_dt | timestamptz | yes | When the transaction reached its final successful state |
+| reporting_status | text | no | Whether reporting record has been created (pending, reported) |
+| error_details | text | yes | Summary error from the last failed forwarding attempt |
 
 ## Inbound Forwarding Attempt Fields (one row per forwarding try)
 
-| Field | Type | Description |
-|-------|------|-------------|
-| id | PK | Internal primary key |
-| inbound_transaction_id | FK | References `inbound_transaction.id` |
-| attempt_dt | timestamptz | Date and time of this forwarding attempt |
-| attempt_status | text | Outcome of this attempt (success, failed) |
-| error_details | text | Error message or reason for failure (null on success) |
+| Field | Type | Nullable | Description |
+|-------|------|----------|-------------|
+| id | PK | no | Internal primary key |
+| inbound_transaction_id | FK | no | References `inbound_transaction.id` |
+| attempt_dt | timestamptz | no | Date and time of this forwarding attempt |
+| attempt_status | text | no | Outcome of this attempt (success, failed) |
+| error_details | text | yes | Error message or reason for failure |
 
 ## Archive Tables
 

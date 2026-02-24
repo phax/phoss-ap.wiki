@@ -90,13 +90,13 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 └────┬─────┘          └────┬─────┘          └───┬────┘
      │                     │                    │
      │ Report message      │                    │
-     │ (AS4 Message ID,    │                    │
+     │ (SBDH Instance ID,  │                    │
      │  C4 country code)   │                    │
      │────────────────────>│                    │
      │                     │                    │
      │                     │ Lookup inbound     │
      │                     │ transaction by     │
-     │                     │ AS4 Message ID     │
+     │                     │ SBDH Instance ID   │
      │                     │───────────────────>│
      │                     │                    │
      │                     │ transaction data   │
