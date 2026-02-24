@@ -18,6 +18,7 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - `docTypeID` — Peppol Document Type Identifier
 - `processID` — Peppol Process Identifier
 - `countryC1` — Country code of the sender (C1)
+- `mlsTo` (optional) — Alternative Peppol participant ID to receive MLS responses
 
 **Request body**: The raw business document (e.g., UBL Invoice XML)
 
@@ -34,6 +35,9 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 
 Submits a complete Standard Business Document (with SBDH already present).
 
+**Parameters** (path or query):
+- `mlsTo` (optional) — Alternative Peppol participant ID to receive MLS responses
+
 **Request body**: The complete SBD (SBDH + business document)
 
 **Response**: Same as above (`status` + `sbdhInstanceID`)
@@ -49,12 +53,26 @@ Returns the current status of a specific outbound transaction.
 
 **Response**:
 - `sbdhInstanceID` — Echo of the identifier
+- `transactionType` — `business_document` or `mls_response`
+- `senderID`
+- `receiverID`
+- `docTypeID`
+- `processID`
+- `documentType` — `raw_xml` or `prebuilt_sbd`
+- `documentSize` — Size of the document in bytes
+- `documentHash` — SHA-256 hash of the document payload
+- `businessDocumentID` — ID from the business document (null if not available)
+- `c1CountryCode` — Country of the sender (C1)
 - `status` — Current transaction status (pending, sending, sent, failed, permanently_failed)
 - `attemptCount` — Total number of sending attempts so far
 - `createdDT` — When the transaction was created
 - `completedDT` — When successfully completed (null if not yet)
 - `reportingStatus` — Whether reporting has been triggered (pending, reported)
 - `errorDetails` — Summary error from the last failed attempt (null on success)
+- `mlsTo` — MLS_TO override if set (null otherwise; only for business_document)
+- `mlsStatus` — MLS response reception status: pending, received_ap, received_ab, received_re, not_applicable (only for business_document)
+- `mlsReceivedDT` — When the MLS response was received (null if not yet; only for business_document)
+- `mlsId` — The MLS message ID from the received MLS (null if not yet; only for business_document)
 - `attempts` — List of sending attempts, each with:
   - `as4MessageID`
   - `receiptMessageID`
@@ -69,6 +87,7 @@ Returns all outbound transactions that are not yet in a final state.
 
 **Response**: List of outbound transactions with summary fields:
 - `sbdhInstanceID`
+- `transactionType`
 - `senderID`
 - `receiverID`
 - `docTypeID`
@@ -77,6 +96,7 @@ Returns all outbound transactions that are not yet in a final state.
 - `attemptCount`
 - `createdDT`
 - `errorDetails`
+- `mlsStatus` (only for business_document)
 
 This includes transactions with status: `pending`, `sending`, `failed` (awaiting retry). It excludes `sent` and `permanently_failed`.
 
@@ -112,19 +132,31 @@ Returns the current status of a specific inbound transaction.
 **Response**:
 - `sbdhInstanceID` — Echo of the identifier
 - `incomingID` — The phase4 Incoming ID
+- `c2SeatID` — Peppol Seat ID of the sending AP (C2)
+- `c3SeatID` — Peppol Seat ID of the receiving AP (C3)
+- `signingCertCN` — Subject CN of the signing certificate
 - `as4MessageID` — The AS4 Message ID from the inbound message
 - `senderID`
 - `receiverID`
 - `docTypeID`
 - `processID`
+- `documentSize` — Size of the received SBD in bytes
+- `documentHash` — SHA-256 hash of the received SBD payload
+- `businessDocumentID` — ID from the business document (null if not available)
+- `c4CountryCode` — C4 country code (null if not yet reported)
+- `isDuplicateAS4` — Duplicate detected on AS4 Message ID level
+- `isDuplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
+- `isDuplicateBusiness` — Duplicate detected on Business Document ID level
 - `status` — Current transaction status (received, forwarding, forwarded, forward_failed, permanently_failed)
-- `isDuplicate` — Whether this was a duplicate
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received
 - `completedDT` — When successfully completed (null if not yet)
-- `reportingStatus` — Whether reporting has been triggered
-- `c4CountryCode` — C4 country code (null if not yet reported)
+- `reportingStatus` — Whether reporting has been triggered (pending, reported)
 - `errorDetails` — Summary error from the last failed forwarding attempt
+- `mlsTo` — MLS_TO target participant ID (from SBDH extension, null if not set)
+- `mlsType` — MLS sending strategy (FAILURE_ONLY or ALWAYS_SEND)
+- `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
+- `mlsOutboundTransactionID` — ID of the outbound transaction representing the MLS sending (null if not yet created)
 - `forwardingAttempts` — List of forwarding attempts, each with:
   - `attemptDT`
   - `attemptStatus`
@@ -135,9 +167,9 @@ Returns the current status of a specific inbound transaction.
 Returns all inbound transactions that are not yet in a final state.
 
 **Response**: List of inbound transactions with summary fields:
+- `sbdhInstanceID`
 - `as4MessageID`
 - `incomingID`
-- `sbdhInstanceID`
 - `senderID`
 - `receiverID`
 - `docTypeID`
@@ -147,6 +179,8 @@ Returns all inbound transactions that are not yet in a final state.
 - `receivedDT`
 - `reportingStatus`
 - `errorDetails`
+- `mlsType`
+- `mlsResponseCode`
 
 This includes transactions with status: `received`, `forwarding`, `forward_failed` (awaiting retry). It excludes `forwarded` and `permanently_failed`.
 

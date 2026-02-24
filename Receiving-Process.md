@@ -6,10 +6,10 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 
 ## Process Steps
 
-1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied (configurable: reject or store-and-flag).
-2. **Store in database** - The document, metadata, and phase4 Incoming ID are persisted to the `inbound_transaction` table in PostgreSQL.
+1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on three levels (AS4 Message ID, SBDH Instance Identifier, Business Document ID) — configurable: reject or store-and-flag.
+2. **Store in database** - The document, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
 3. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
-4. **Forward to Receiver Backend** - Deliver the document via the configured forwarding mode (per AP instance):
+4. **Forward to Receiver Backend** - Deliver the SBD via the configured forwarding mode (per AP instance):
    - HTTP POST (async reporting)
    - HTTP POST with sync response (C4 country code in response)
    - S3 + link forwarding
@@ -18,6 +18,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 6. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
 7. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).
 8. **On permanent forwarding failure** - Notification via generic interface.
+9. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response (RE, AP, or AB) and sends it back to C2. The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
 
 ## Sequence Diagram: Receiving and Forwarding
 
@@ -31,17 +32,17 @@ sequenceDiagram
 
     RA->>PS: AS4 UserMessage
 
-    PS->>DB: 1. Duplicate check
+    PS->>DB: 1. Duplicate check (AS4, SBDH, Business)
     DB-->>PS: result
     note over PS: If duplicate and reject mode: return AS4 error
 
-    PS->>DB: 2. Store doc in inbound_transaction
+    PS->>DB: 2. Store doc in inbound_transaction (incl. MLS config)
     note over PS: If store fails: return AS4 error
     DB-->>PS: stored OK
 
     PS-->>RA: AS4 Receipt
 
-    PS->>FM: 3. Forward
+    PS->>FM: 3. Forward SBD
     FM->>RB: Deliver SBD
     RB-->>FM: Response (sync mode: C4 country in response)
 
@@ -51,6 +52,31 @@ sequenceDiagram
     opt Sync reporting mode
         PS->>DB: Store reporting record
     end
+```
+
+### MLS Response Sending Flow (after forwarding outcome is known)
+
+```mermaid
+sequenceDiagram
+    participant AP as AP
+    participant DB as DB
+    participant P4 as phase4
+    participant RA as Remote AP (C2)
+
+    AP->>AP: Determine MLS response code (RE, AP, or AB)
+    AP->>AP: Check MLS_TYPE (ALWAYS_SEND or FAILURE_ONLY)
+    note over AP: If FAILURE_ONLY and outcome is success: skip MLS
+
+    AP->>DB: Create outbound_transaction (transaction_type = mls_response)
+    AP->>DB: Update inbound_transaction (mls_response_code, mls_outbound_transaction_id)
+
+    AP->>P4: Send MLS via AS4
+    P4->>RA: AS4 UserMessage (MLS)
+    RA-->>P4: AS4 Receipt
+    P4-->>AP: AS4 result
+
+    AP->>DB: Insert outbound_sending_attempt
+    AP->>DB: Update outbound_transaction status
 ```
 
 ### Async Reporting Flow (separate API call from Receiver Backend)
@@ -101,22 +127,40 @@ sequenceDiagram
 
 | Field | Description |
 |-------|-------------|
-| Incoming ID | Unique ID assigned by phase4 on receipt |
-| AS4 Message ID | The AS4 Message ID from the inbound message |
-| SBDH Instance ID | The Peppol SBDH Instance Identifier |
-| Business Document ID | Optional: the ID from the business document itself |
-| Receiving timestamp | Date and time when the message was received |
-| Document bytes | The raw received document payload |
-| Transaction Status | Current state (received, forwarded, forward_failed, permanently_failed) |
-| Duplicate flag | Whether this message was detected as a duplicate |
-| Reporting status | Whether the reporting record has been created (pending, reported) |
-| C4 Country Code | Country of the final receiver (C4), provided via reporting API or sync response |
+| incoming_id | Unique ID assigned by phase4 on receipt |
+| c2_seat_id | Peppol Seat ID of the sending AP (C2) |
+| c3_seat_id | Peppol Seat ID of the receiving AP (C3, this AP) |
+| signing_cert_cn | Subject CN of the signing certificate from the AS4 message |
+| sender_id | Peppol Participant ID of the sender |
+| receiver_id | Peppol Participant ID of the receiver |
+| doc_type_id | Peppol Document Type Identifier |
+| process_id | Peppol Process Identifier |
+| document_bytes | The raw received SBD (SBDH + business document) |
+| document_size | Size of the received SBD in bytes |
+| document_hash | SHA-256 hash of the received SBD payload for integrity verification |
+| as4_message_id | AS4 Message ID from the inbound message |
+| sbdh_instance_id | Peppol SBDH Instance Identifier |
+| business_document_id | Optional: ID from the business document |
+| c4_country_code | Country of the final receiver (C4), set via reporting |
+| is_duplicate_as4 | Duplicate detected on AS4 Message ID level |
+| is_duplicate_sbdh | Duplicate detected on SBDH Instance Identifier level |
+| is_duplicate_business | Duplicate detected on Business Document ID level |
+| status | received, forwarding, forwarded, forward_failed, permanently_failed |
+| attempt_count | Total number of forwarding attempts (default 0) |
+| received_dt | When the message was received via AS4 |
+| completed_dt | When the transaction reached its final successful state |
+| reporting_status | Whether reporting record has been created (pending, reported) |
+| error_details | Summary error from the last failed forwarding attempt |
+| mls_to | MLS_TO target participant ID (from SBDH extension) |
+| mls_type | MLS sending strategy at time of reception (FAILURE_ONLY, ALWAYS_SEND) |
+| mls_response_code | MLS response code sent or to be sent (RE, AP, AB) |
+| mls_outbound_transaction_id | FK to the outbound_transaction representing the MLS sending |
 
 ### `inbound_forwarding_attempt` (one row per forwarding try)
 
 | Field | Description |
 |-------|-------------|
-| Inbound Transaction ID | FK to the parent inbound transaction |
-| Attempt timestamp | Date and time of this forwarding attempt |
-| Attempt status | Outcome of this attempt (success, failed) |
-| Error details | Error message or reason for failure (null on success) |
+| inbound_transaction_id | FK to the parent inbound transaction |
+| attempt_dt | Date and time of this forwarding attempt |
+| attempt_status | Outcome of this attempt (success, failed) |
+| error_details | Error message or reason for failure |

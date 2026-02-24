@@ -21,7 +21,7 @@ PostgreSQL is the required database backend. Both outbound and inbound use a par
 
 Transactions are moved to the archive tables when they are **fully completed successfully**:
 
-- **Outbound (business document)**: The transaction row, all its sending attempt rows, and any MLS error rows are moved after successful AS4 sending AND outbound reporting record created AND MLS response received (if applicable).
+- **Outbound (business document)**: The transaction row and all its sending attempt rows are moved after successful AS4 sending AND outbound reporting record created AND MLS response received (if applicable).
 - **Outbound (MLS response)**: The transaction row and its sending attempt rows are moved after successful AS4 sending.
 - **Inbound**: The transaction row and all its forwarding attempt rows are moved after successful forwarding to Receiver Backend AND reporting record created AND MLS response sent (if applicable).
 
@@ -43,6 +43,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | document_type | text | no | Type of the submitted document (raw_xml, prebuilt_sbd) |
 | document_bytes | bytea | no | The raw document/Peppol SBDH payload |
 | document_size | bigint | no | Size of the document in bytes |
+| document_hash | char(64) | no | SHA-256 hash of the document payload for integrity verification |
 | business_document_id | text | yes | ID from the business document |
 | c1_country_code | char(2) | no | Country of the sender (C1) |
 | status | text | no | pending, sending, sent, failed, permanently_failed |
@@ -50,7 +51,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | created_dt | timestamptz | no | When the transaction was initially created |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
 | reporting_status | text | no | Whether outbound reporting has been triggered (pending, reported) |
-| error_details | text | yes | Summary error from the last failed attempt |
+| error_details | text | yes | Summary error from the permanently failed attempt |
 | mls_to | text | yes | MLS_TO override — alternative Peppol participant ID to receive MLS response (only for business_document) |
 | mls_status | text | yes | Status of MLS response reception: pending, received_ap, received_ab, received_re, not_applicable (only for business_document) |
 | mls_received_dt | timestamptz | yes | When the MLS response was received (only for business_document) |
@@ -85,6 +86,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | process_id | text | no | Peppol Process Identifier |
 | document_bytes | bytea | no | The raw received SBD (SBDH + business document) |
 | document_size | bigint | no | Size of the received SBD in bytes |
+| document_hash | char(64) | no | SHA-256 hash of the received SBD payload for integrity verification |
 | as4_message_id | text | no | AS4 Message ID from the inbound message |
 | sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
 | business_document_id | text | yes | ID from the business document |

@@ -48,9 +48,46 @@ Received documents are forwarded to the Receiver Backend. The forwarding mode is
 
 ## Duplicate Detection
 
-AS4 duplicate detection is configurable:
-- **Reject**: Duplicate messages (same AS4 Message ID) are rejected at the AS4 level.
-- **Store and flag**: Duplicates are stored in the DB but flagged as duplicates.
+Duplicate detection operates on three independent levels:
+
+1. **AS4 Message ID**: Detects retransmission of the exact same AS4 message.
+2. **SBDH Instance Identifier**: Detects the same Peppol business envelope sent again (potentially with a different AS4 Message ID).
+3. **Business Document ID**: Detects the same business document (e.g., same invoice number) sent again (potentially with a new SBDH).
+
+Each level is tracked independently in the database. The behavior on detection is configurable:
+- **Reject**: Duplicate messages are rejected at the AS4 level.
+- **Store and flag**: Duplicates are stored in the DB but flagged per level.
+
+## Peppol Message Level Status (MLS)
+
+MLS is an asynchronous response mechanism defined by Peppol that allows the receiving AP (C3) to inform the sending AP (C2) about the processing outcome of a received document.
+
+### MLS Response Codes
+
+| Code | Meaning | Description |
+|------|---------|-------------|
+| RE | Rejection | Document failed validation or delivery to C4 permanently |
+| AP | Approved | Successful delivery with confirmation from C4 |
+| AB | Accepted Blind | Document forwarded without delivery confirmation capability |
+
+### MLS Flow
+
+1. C2 sends a business document to C3 via AS4.
+2. C3 receives the document, forwards it to the Receiver Backend, and determines the outcome.
+3. C3 generates an MLS response and sends it back to C2 as a separate AS4 message.
+4. C2 receives the MLS and correlates it with the original outbound transaction via the SBDH Instance Identifier.
+
+MLS messages are themselves regular Peppol documents sent via AS4, so they reuse the existing outbound transaction infrastructure (including retry logic).
+
+### MLS Configuration
+
+- **MLS_TO**: An alternative Peppol participant ID where C3 should send the MLS response. Configurable **per outbound transaction** (set by the Sender Backend via the API). Useful when C2 operates multiple access points.
+- **MLS_TYPE**: Controls when MLS is sent — `FAILURE_ONLY` (only on rejection) or `ALWAYS_SEND` (for all outcomes). Configurable **per AP instance**. The active value is captured per inbound transaction at reception time.
+
+### MLS and the AP
+
+- **As C2 (sending)**: The AP receives MLS responses asynchronously via AS4, correlates them with outbound transactions, and updates the MLS status.
+- **As C3 (receiving)**: After determining the forwarding outcome, the AP generates and sends an MLS response back to C2. The MLS sending is tracked as an `outbound_transaction` with `transaction_type = mls_response`.
 
 ## Archival
 
