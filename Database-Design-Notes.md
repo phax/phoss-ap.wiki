@@ -25,7 +25,7 @@ Transactions are moved to the archive tables when they are **fully completed suc
 - **Outbound (MLS response)**: The transaction row and its sending attempt rows are moved after successful AS4 sending.
 - **Inbound**: The transaction row and all its forwarding attempt rows are moved after successful forwarding to Receiver Backend AND reporting record created AND MLS response sent (if applicable).
 
-Permanently failed transactions remain in the primary tables (they are not considered "final" for archival purposes).
+Permanently failed and rejected transactions remain in the primary tables (they are not considered "final" for archival purposes).
 
 ## Outbound Transaction Fields (one row per document)
 
@@ -46,7 +46,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | document_hash | char(64) | no | SHA-256 hash of the document payload for integrity verification |
 | business_document_id | text | yes | ID from the business document |
 | c1_country_code | char(2) | no | Country of the sender (C1) |
-| status | text | no | pending, sending, sent, failed, permanently_failed |
+| status | text | no | pending, rejected, sending, sent, failed, permanently_failed |
 | attempt_count | int | no | Total number of sending attempts so far (default 0) |
 | created_dt | timestamptz | no | When the transaction was initially created |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
@@ -94,7 +94,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | is_duplicate_as4 | boolean | no | Duplicate detected on AS4 Message ID level (default false) |
 | is_duplicate_sbdh | boolean | no | Duplicate detected on SBDH Instance Identifier level (default false) |
 | is_duplicate_business | boolean | no | Duplicate detected on Business Document ID level (default false) |
-| status | text | no | received, forwarding, forwarded, forward_failed, permanently_failed |
+| status | text | no | received, rejected, forwarding, forwarded, forward_failed, permanently_failed |
 | attempt_count | int | no | Total number of forwarding attempts so far (default 0) |
 | received_dt | timestamptz | no | When the message was received via AS4 |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |

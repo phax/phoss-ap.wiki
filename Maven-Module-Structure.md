@@ -55,7 +55,7 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 - Forwarding interface (`IDocumentForwarder` or similar) — implemented by the forwarding modules
 - Notification interface — generic failure notification SPI
 - Retry strategy interface — customizable retry behavior (max attempts, backoff)
-- Document validation interface — optional verification SPI
+- Document verification interface (`IDocumentVerifier` or similar) — optional pluggable verification SPI for both outbound and inbound documents
 - Domain model classes (transaction types, status enums, MLS codes, etc.)
 - Callback interfaces (`onSuccessfulAS4Sending`, etc.)
 
@@ -84,8 +84,8 @@ Database access layer for PostgreSQL using ph-db (JDBC wrapper).
 Core business logic and orchestration. This is the central module that ties together AS4 sending/receiving, DB operations, retry scheduling, MLS handling, and reporting.
 
 **Contains:**
-- Outbound orchestration: receive from API → store → validate → send via phase4 → record attempt → trigger reporting
-- Inbound orchestration: receive via phase4 servlet → duplicate check → store → forward → record attempt → reporting
+- Outbound orchestration: receive from API → store → verify (optional) → send via phase4 → record attempt → trigger reporting
+- Inbound orchestration: receive via phase4 servlet → duplicate check → store → verify (optional) → forward → record attempt → reporting
 - MLS handling: generate MLS responses (as C3), receive and correlate MLS responses (as C2)
 - Retry scheduler: periodic retry of failed outbound sends and failed inbound forwarding
 - Archival scheduler: move completed transactions to archive tables

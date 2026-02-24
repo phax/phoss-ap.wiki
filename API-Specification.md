@@ -63,7 +63,7 @@ Returns the current status of a specific outbound transaction.
 - `documentHash` — SHA-256 hash of the document payload
 - `businessDocumentID` — ID from the business document (null if not available)
 - `c1CountryCode` — Country of the sender (C1)
-- `status` — Current transaction status (pending, sending, sent, failed, permanently_failed)
+- `status` — Current transaction status (pending, rejected, sending, sent, failed, permanently_failed)
 - `attemptCount` — Total number of sending attempts so far
 - `createdDT` — When the transaction was created
 - `completedDT` — When successfully completed (null if not yet)
@@ -98,7 +98,7 @@ Returns all outbound transactions that are not yet in a final state.
 - `errorDetails`
 - `mlsStatus` (only for business_document)
 
-This includes transactions with status: `pending`, `sending`, `failed` (awaiting retry). It excludes `sent` and `permanently_failed`.
+This includes transactions with status: `pending`, `sending`, `failed` (awaiting retry). It excludes `rejected`, `sent`, and `permanently_failed`.
 
 ---
 
@@ -147,7 +147,7 @@ Returns the current status of a specific inbound transaction.
 - `isDuplicateAS4` — Duplicate detected on AS4 Message ID level
 - `isDuplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
 - `isDuplicateBusiness` — Duplicate detected on Business Document ID level
-- `status` — Current transaction status (received, forwarding, forwarded, forward_failed, permanently_failed)
+- `status` — Current transaction status (received, rejected, forwarding, forwarded, forward_failed, permanently_failed)
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received
 - `completedDT` — When successfully completed (null if not yet)
@@ -182,7 +182,7 @@ Returns all inbound transactions that are not yet in a final state.
 - `mlsType`
 - `mlsResponseCode`
 
-This includes transactions with status: `received`, `forwarding`, `forward_failed` (awaiting retry). It excludes `forwarded` and `permanently_failed`.
+This includes transactions with status: `received`, `forwarding`, `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, and `permanently_failed`.
 
 ---
 

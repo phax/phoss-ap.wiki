@@ -9,6 +9,7 @@ phoss-ap is an open-source Peppol Access Point built on [phase4](https://github.
 | AS4 Engine | phase4 | AS4 message sending and receiving |
 | Database | PostgreSQL | Persistent storage of transactions, metadata, and reporting data |
 | API | Spring Boot REST | Inbound API for triggering sends and reporting |
+| Verification | Pluggable SPI (optional) | Validation of outbound and inbound documents before processing |
 | Forwarding | Pluggable (per instance) | Delivering received documents to the Receiver Backend |
 | Retry | Customizable Java interfaces | Automatic retry of failed sends and failed forwarding |
 | Notifications | Generic Java interface | Alerting on permanent failures |
@@ -45,6 +46,15 @@ Received documents are forwarded to the Receiver Backend. The forwarding mode is
 2. **HTTP POST (sync reporting)**: Document is POSTed to the Receiver Backend. The Receiver Backend responds synchronously with the C4 country code, and the AP triggers reporting immediately.
 3. **S3 + link forwarding**: Document is stored in S3, and a link/reference is forwarded to the Receiver Backend. Reporting is asynchronous.
 4. **SFTP**: Document is uploaded via SFTP. Reporting is asynchronous.
+
+## Document Verification
+
+Both outbound and inbound documents can optionally be verified before further processing. Verification is implemented via a generic plugin-like SPI (`IDocumentVerifier` or similar) defined in phoss-ap-api.
+
+- **Outbound**: After storing the document in the database, the verification plugin is invoked before AS4 sending. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no sending attempt is made.
+- **Inbound**: After storing the received document in the database, the verification plugin is invoked before forwarding to the Receiver Backend. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no forwarding attempt is made.
+
+The verification step is optional — if no plugin is configured, processing continues without verification. Multiple verification plugins can be chained (all must pass).
 
 ## Duplicate Detection
 
@@ -108,5 +118,7 @@ The AP forwards the complete **SBD** (Standard Business Document = SBDH + busine
 ## Notifications
 
 A generic Java interface is provided for failure notifications. Concrete implementations are deployment-specific (e.g., email, Slack, monitoring system webhook). Notification triggers include:
+- Outbound document verification rejection
+- Inbound document verification rejection
 - Permanent sending failure (max retries exhausted)
 - Permanent forwarding failure on the receiving side

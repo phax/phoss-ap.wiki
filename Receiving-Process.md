@@ -9,16 +9,17 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on three levels (AS4 Message ID, SBDH Instance Identifier, Business Document ID) — configurable: reject or store-and-flag.
 2. **Store in database** - The document, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
 3. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
-4. **Forward to Receiver Backend** - Deliver the SBD via the configured forwarding mode (per AP instance):
+4. **Optional verification** - The received document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no forwarding attempt is made. An MLS response with code RE (Rejection) is sent back to C2.
+5. **Forward to Receiver Backend** - Deliver the SBD via the configured forwarding mode (per AP instance):
    - HTTP POST (async reporting)
    - HTTP POST with sync response (C4 country code in response)
    - S3 + link forwarding
    - SFTP
-5. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
-6. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
-7. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).
-8. **On permanent forwarding failure** - Notification via generic interface.
-9. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response (RE, AP, or AB) and sends it back to C2. The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
+6. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
+7. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
+8. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).
+9. **On permanent forwarding failure** - Notification via generic interface.
+10. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response (RE, AP, or AB) and sends it back to C2. The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
 
 ## Sequence Diagram: Receiving and Forwarding
 
@@ -42,12 +43,15 @@ sequenceDiagram
 
     PS-->>RA: AS4 Receipt
 
-    PS->>FM: 3. Forward SBD
+    PS->>PS: 3. Verify doc (optional)
+    note over PS: If rejected: update DB, notify, send MLS RE
+
+    PS->>FM: 4. Forward SBD
     FM->>RB: Deliver SBD
     RB-->>FM: Response (sync mode: C4 country in response)
 
-    PS->>DB: 4. Insert forwarding attempt row
-    PS->>DB: 5. Update inbound_transaction status
+    PS->>DB: 5. Insert forwarding attempt row
+    PS->>DB: 6. Update inbound_transaction status
 
     opt Sync reporting mode
         PS->>DB: Store reporting record
@@ -145,7 +149,7 @@ sequenceDiagram
 | is_duplicate_as4 | Duplicate detected on AS4 Message ID level |
 | is_duplicate_sbdh | Duplicate detected on SBDH Instance Identifier level |
 | is_duplicate_business | Duplicate detected on Business Document ID level |
-| status | received, forwarding, forwarded, forward_failed, permanently_failed |
+| status | received, rejected, forwarding, forwarded, forward_failed, permanently_failed |
 | attempt_count | Total number of forwarding attempts (default 0) |
 | received_dt | When the message was received via AS4 |
 | completed_dt | When the transaction reached its final successful state |
