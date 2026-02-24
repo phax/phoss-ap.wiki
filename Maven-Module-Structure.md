@@ -19,13 +19,13 @@ graph TD
     fsftp[phoss-ap-forwarding-sftp]
     webapp[phoss-ap-webapp]
 
-    parent --> api
-    parent --> db
-    parent --> core
-    parent --> fhttp
-    parent --> fs3
-    parent --> fsftp
-    parent --> webapp
+#    parent --> api
+#    parent --> db
+#    parent --> core
+#    parent --> fhttp
+#    parent --> fs3
+#    parent --> fsftp
+#    parent --> webapp
 
     db --> api
     core --> api
@@ -39,6 +39,7 @@ graph TD
     webapp -.-> fsftp
 ```
 
+Straight forward lines mean "depends on".
 Dashed lines indicate that exactly one forwarding module is included per deployment.
 
 ## Modules
