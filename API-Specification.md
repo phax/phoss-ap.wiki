@@ -54,10 +54,10 @@ Returns the current status of a specific outbound transaction.
 **Response**:
 - `sbdhInstanceID` — Echo of the identifier
 - `transactionType` — `business_document` or `mls_response`
-- `senderID`
-- `receiverID`
-- `docTypeID`
-- `processID`
+- `senderID` — Peppol Participant ID of the sender
+- `receiverID` — Peppol Participant ID of the receiver
+- `docTypeID` — Peppol Document Type Identifier
+- `processID` — Peppol Process Identifier
 - `documentType` — `raw_xml` or `prebuilt_sbd`
 - `documentSize` — Size of the document in bytes
 - `documentHash` — SHA-256 hash of the document payload
@@ -68,35 +68,36 @@ Returns the current status of a specific outbound transaction.
 - `createdDT` — When the transaction was created
 - `completedDT` — When successfully completed (null if not yet)
 - `reportingStatus` — Whether reporting has been triggered (pending, reported)
+- `nextRetryDT` — Planned date/time of the next sending retry (null unless status is failed)
 - `errorDetails` — Summary error from the last failed attempt (null on success)
 - `mlsTo` — MLS_TO override if set (null otherwise; only for business_document)
 - `mlsStatus` — MLS response reception status: pending, received_ap, received_ab, received_re, not_applicable (only for business_document)
 - `mlsReceivedDT` — When the MLS response was received (null if not yet; only for business_document)
 - `mlsId` — The MLS message ID from the received MLS (null if not yet; only for business_document)
 - `attempts` — List of sending attempts, each with:
-  - `as4MessageID`
-  - `receiptMessageID`
-  - `httpStatusCode`
-  - `attemptDT`
-  - `attemptStatus`
-  - `errorDetails`
+  - `as4MessageID` — AS4 Message ID used for this attempt
+  - `receiptMessageID` — AS4 Message ID from the synchronous receipt (null on failure)
+  - `httpStatusCode` — HTTP status code from the AS4 response (null on failure)
+  - `attemptDT` — Date/time of this sending attempt
+  - `attemptStatus` — Outcome of this attempt (success, failed)
+  - `errorDetails` — Error message or reason for failure (null on success)
 
 ### GET — List Outbound Transactions In Transmission
 
 Returns all outbound transactions that are not yet in a final state.
 
 **Response**: List of outbound transactions with summary fields:
-- `sbdhInstanceID`
-- `transactionType`
-- `senderID`
-- `receiverID`
-- `docTypeID`
-- `processID`
-- `status`
-- `attemptCount`
-- `createdDT`
-- `errorDetails`
-- `mlsStatus` (only for business_document)
+- `sbdhInstanceID` — Peppol SBDH Instance Identifier
+- `transactionType` — `business_document` or `mls_response`
+- `senderID` — Peppol Participant ID of the sender
+- `receiverID` — Peppol Participant ID of the receiver
+- `docTypeID` — Peppol Document Type Identifier
+- `processID` — Peppol Process Identifier
+- `status` — Current transaction status
+- `attemptCount` — Total number of sending attempts so far
+- `createdDT` — When the transaction was created
+- `errorDetails` — Summary error from the last failed attempt (null on success)
+- `mlsStatus` — MLS response reception status (only for business_document)
 
 This includes transactions with status: `pending`, `sending`, `failed` (awaiting retry). It excludes `rejected`, `sent`, and `permanently_failed`.
 
@@ -136,10 +137,10 @@ Returns the current status of a specific inbound transaction.
 - `c3SeatID` — Peppol Seat ID of the receiving AP (C3)
 - `signingCertCN` — Subject CN of the signing certificate
 - `as4MessageID` — The AS4 Message ID from the inbound message
-- `senderID`
-- `receiverID`
-- `docTypeID`
-- `processID`
+- `senderID` — Peppol Participant ID of the sender
+- `receiverID` — Peppol Participant ID of the receiver
+- `docTypeID` — Peppol Document Type Identifier
+- `processID` — Peppol Process Identifier
 - `documentSize` — Size of the received SBD in bytes
 - `documentHash` — SHA-256 hash of the received SBD payload
 - `businessDocumentID` — ID from the business document (null if not available)
@@ -152,35 +153,36 @@ Returns the current status of a specific inbound transaction.
 - `receivedDT` — When the message was received
 - `completedDT` — When successfully completed (null if not yet)
 - `reportingStatus` — Whether reporting has been triggered (pending, reported)
+- `nextRetryDT` — Planned date/time of the next forwarding retry (null unless status is forward_failed)
 - `errorDetails` — Summary error from the last failed forwarding attempt
 - `mlsTo` — MLS_TO target participant ID (from SBDH extension, null if not set)
 - `mlsType` — MLS sending strategy (FAILURE_ONLY or ALWAYS_SEND)
 - `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
 - `mlsOutboundTransactionID` — ID of the outbound transaction representing the MLS sending (null if not yet created)
 - `forwardingAttempts` — List of forwarding attempts, each with:
-  - `attemptDT`
-  - `attemptStatus`
-  - `errorDetails`
+  - `attemptDT` — Date/time of this forwarding attempt
+  - `attemptStatus` — Outcome of this attempt (success, failed)
+  - `errorDetails` — Error message or reason for failure (null on success)
 
 ### GET — List Inbound Transactions In Processing
 
 Returns all inbound transactions that are not yet in a final state.
 
 **Response**: List of inbound transactions with summary fields:
-- `sbdhInstanceID`
-- `as4MessageID`
-- `incomingID`
-- `senderID`
-- `receiverID`
-- `docTypeID`
-- `processID`
-- `status`
-- `attemptCount`
-- `receivedDT`
-- `reportingStatus`
-- `errorDetails`
-- `mlsType`
-- `mlsResponseCode`
+- `sbdhInstanceID` — Peppol SBDH Instance Identifier
+- `as4MessageID` — The AS4 Message ID from the inbound message
+- `incomingID` — The phase4 Incoming ID
+- `senderID` — Peppol Participant ID of the sender
+- `receiverID` — Peppol Participant ID of the receiver
+- `docTypeID` — Peppol Document Type Identifier
+- `processID` — Peppol Process Identifier
+- `status` — Current transaction status
+- `attemptCount` — Total number of forwarding attempts
+- `receivedDT` — When the message was received
+- `reportingStatus` — Whether reporting has been triggered (pending, reported)
+- `errorDetails` — Summary error from the last failed forwarding attempt (null on success)
+- `mlsType` — MLS sending strategy (FAILURE_ONLY or ALWAYS_SEND)
+- `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
 
 This includes transactions with status: `received`, `forwarding`, `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, and `permanently_failed`.
 

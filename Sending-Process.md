@@ -120,6 +120,7 @@ sequenceDiagram
 | created_dt | When the transaction was initially created |
 | completed_dt | When the transaction reached its final successful state |
 | reporting_status | Whether outbound reporting has been triggered (pending, reported) |
+| next_retry_dt | Planned date/time of the next sending retry (null unless status is failed) |
 | error_details | Summary error from the permanently failed attempt |
 | mls_to | MLS_TO override (only for business_document) |
 | mls_status | MLS reception status: pending, received_ap, received_ab, received_re, not_applicable (only for business_document) |

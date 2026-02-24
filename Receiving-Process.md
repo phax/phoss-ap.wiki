@@ -154,6 +154,7 @@ sequenceDiagram
 | received_dt | When the message was received via AS4 |
 | completed_dt | When the transaction reached its final successful state |
 | reporting_status | Whether reporting record has been created (pending, reported) |
+| next_retry_dt | Planned date/time of the next forwarding retry (null unless status is forward_failed) |
 | error_details | Summary error from the last failed forwarding attempt |
 | mls_to | MLS_TO target participant ID (from SBDH extension) |
 | mls_type | MLS sending strategy at time of reception (FAILURE_ONLY, ALWAYS_SEND) |

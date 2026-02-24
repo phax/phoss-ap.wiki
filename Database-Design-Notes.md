@@ -51,6 +51,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | created_dt | timestamptz | no | When the transaction was initially created |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
 | reporting_status | text | no | Whether outbound reporting has been triggered (pending, reported) |
+| next_retry_dt | timestamptz | yes | Planned date/time of the next sending retry (set when status is `failed`, cleared on success or permanent failure) |
 | error_details | text | yes | Summary error from the permanently failed attempt |
 | mls_to | text | yes | MLS_TO override — alternative Peppol participant ID to receive MLS response (only for business_document) |
 | mls_status | text | yes | Status of MLS response reception: pending, received_ap, received_ab, received_re, not_applicable (only for business_document) |
@@ -99,6 +100,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | received_dt | timestamptz | no | When the message was received via AS4 |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
 | reporting_status | text | no | Whether reporting record has been created (pending, reported) |
+| next_retry_dt | timestamptz | yes | Planned date/time of the next forwarding retry (set when status is `forward_failed`, cleared on success or permanent failure) |
 | error_details | text | yes | Summary error from the last failed forwarding attempt |
 | mls_to | text | yes | MLS_TO target participant ID extracted from SBDH extension |
 | mls_type | text | no | MLS sending strategy active at time of reception: FAILURE_ONLY or ALWAYS_SEND |
