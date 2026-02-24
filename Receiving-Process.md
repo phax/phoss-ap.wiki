@@ -16,140 +16,83 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
    - SFTP
 5. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
 6. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
-7. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with AS4 Message ID + C4 country code).
+7. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).
 8. **On permanent forwarding failure** - Notification via generic interface.
 
 ## Sequence Diagram: Receiving and Forwarding
 
-```
-┌──────────┐       ┌────────┐       ┌────────┐       ┌───────────┐       ┌──────────┐
-│ Remote   │       │ phase4 │       │   DB   │       │Forwarding │       │Receiver  │
-│ AP (C2)  │       │Servlet │       │        │       │  Module   │       │ Backend  │
-└────┬─────┘       └───┬────┘       └───┬────┘       └─────┬─────┘       └────┬─────┘
-     │                 │                │                   │                  │
-     │ AS4 UserMessage │                │                   │                  │
-     │────────────────>│                │                   │                  │
-     │                 │                │                   │                  │
-     │                 │ 1. Duplicate   │                   │                  │
-     │                 │    check       │                   │                  │
-     │                 │───────────────>│                   │                  │
-     │                 │  result        │                   │                  │
-     │                 │<───────────────│                   │                  │
-     │                 │                │                   │                  │
-     │                 │ [if duplicate and reject mode: return AS4 error]      │
-     │                 │                │                   │                  │
-     │                 │ 2. Store doc   │                   │                  │
-     │                 │  in inbound_   │                   │                  │
-     │                 │  transaction   │                   │                  │
-     │                 │───────────────>│                   │                  │
-     │                 │                │                   │                  │
-     │                 │ [if store fails: return AS4 error] │                  │
-     │                 │                │                   │                  │
-     │                 │  stored OK     │                   │                  │
-     │                 │<───────────────│                   │                  │
-     │                 │                │                   │                  │
-     │  AS4 Receipt    │                │                   │                  │
-     │<────────────────│                │                   │                  │
-     │                 │                │                   │                  │
-     │                 │ 3. Forward     │                   │                  │
-     │                 │───────────────────────────────────>│                  │
-     │                 │                │                   │                  │
-     │                 │                │                   │  Deliver doc     │
-     │                 │                │                   │─────────────────>│
-     │                 │                │                   │                  │
-     │                 │                │                   │  [sync mode:     │
-     │                 │                │                   │   C4 country     │
-     │                 │                │                   │   in response]   │
-     │                 │                │                   │<─────────────────│
-     │                 │                │                   │                  │
-     │                 │ 4. Insert      │                   │                  │
-     │                 │  forwarding    │                   │                  │
-     │                 │  attempt row   │                   │                  │
-     │                 │───────────────>│                   │                  │
-     │                 │                │                   │                  │
-     │                 │ 5. Update      │                   │                  │
-     │                 │  inbound_      │                   │                  │
-     │                 │  transaction   │                   │                  │
-     │                 │  status        │                   │                  │
-     │                 │───────────────>│                   │                  │
-     │                 │                │                   │                  │
-     │                 │ [sync mode:    │                   │                  │
-     │                 │  store         │                   │                  │
-     │                 │  reporting     │                   │                  │
-     │                 │  record]       │                   │                  │
-     │                 │───────────────>│                   │                  │
-     │                 │                │                   │                  │
+```mermaid
+sequenceDiagram
+    participant RA as Remote AP (C2)
+    participant PS as phase4 Servlet
+    participant DB as DB
+    participant FM as Forwarding Module
+    participant RB as Receiver Backend
+
+    RA->>PS: AS4 UserMessage
+
+    PS->>DB: 1. Duplicate check
+    DB-->>PS: result
+    note over PS: If duplicate and reject mode: return AS4 error
+
+    PS->>DB: 2. Store doc in inbound_transaction
+    note over PS: If store fails: return AS4 error
+    DB-->>PS: stored OK
+
+    PS-->>RA: AS4 Receipt
+
+    PS->>FM: 3. Forward
+    FM->>RB: Deliver SBD
+    RB-->>FM: Response (sync mode: C4 country in response)
+
+    PS->>DB: 4. Insert forwarding attempt row
+    PS->>DB: 5. Update inbound_transaction status
+
+    opt Sync reporting mode
+        PS->>DB: Store reporting record
+    end
 ```
 
 ### Async Reporting Flow (separate API call from Receiver Backend)
 
-```
-┌──────────┐          ┌──────────┐          ┌────────┐
-│Receiver  │          │Reporting │          │   DB   │
-│ Backend  │          │   API    │          │        │
-└────┬─────┘          └────┬─────┘          └───┬────┘
-     │                     │                    │
-     │ Report message      │                    │
-     │ (SBDH Instance ID,  │                    │
-     │  C4 country code)   │                    │
-     │────────────────────>│                    │
-     │                     │                    │
-     │                     │ Lookup inbound     │
-     │                     │ transaction by     │
-     │                     │ SBDH Instance ID   │
-     │                     │───────────────────>│
-     │                     │                    │
-     │                     │ transaction data   │
-     │                     │<───────────────────│
-     │                     │                    │
-     │                     │ Store reporting    │
-     │                     │ record (C4 country │
-     │                     │ + data from SBDH)  │
-     │                     │───────────────────>│
-     │                     │                    │
-     │  OK                 │                    │
-     │<────────────────────│                    │
-     │                     │                    │
+```mermaid
+sequenceDiagram
+    participant RB as Receiver Backend
+    participant API as Reporting API
+    participant DB as DB
+
+    RB->>API: Report message (SBDH Instance ID, C4 country code)
+    API->>DB: Lookup inbound transaction by SBDH Instance ID
+    DB-->>API: transaction data
+    API->>DB: Store reporting record (C4 country + data from SBDH)
+    API-->>RB: OK
 ```
 
 ### Forwarding Retry Flow (periodic scheduler)
 
-```
-┌──────────┐          ┌────────┐          ┌───────────┐          ┌──────────┐
-│Scheduler │          │   DB   │          │Forwarding │          │Receiver  │
-│          │          │        │          │  Module   │          │ Backend  │
-└────┬─────┘          └───┬────┘          └─────┬─────┘          └────┬─────┘
-     │                    │                     │                     │
-     │ Query inbound_     │                     │                     │
-     │ transaction where  │                     │                     │
-     │ status = failed    │                     │                     │
-     │───────────────────>│                     │                     │
-     │                    │                     │                     │
-     │ list of pending    │                     │                     │
-     │<───────────────────│                     │                     │
-     │                    │                     │                     │
-     │ For each:          │                     │                     │
-     │                    │                     │                     │
-     │  Forward           │                     │                     │
-     │─────────────────────────────────────────>│                     │
-     │                    │                     │  Deliver doc        │
-     │                    │                     │────────────────────>│
-     │                    │                     │  result             │
-     │                    │                     │<────────────────────│
-     │  result            │                     │                     │
-     │<─────────────────────────────────────────│                     │
-     │                    │                     │                     │
-     │ Insert forwarding  │                     │                     │
-     │ attempt row        │                     │                     │
-     │───────────────────>│                     │                     │
-     │                    │                     │                     │
-     │ Update inbound_    │                     │                     │
-     │ transaction status │                     │                     │
-     │───────────────────>│                     │                     │
-     │                    │                     │                     │
-     │ [if max retries    │                     │                     │
-     │  exhausted: notify]│                     │                     │
-     │                    │                     │                     │
+```mermaid
+sequenceDiagram
+    participant S as Scheduler
+    participant DB as DB
+    participant FM as Forwarding Module
+    participant RB as Receiver Backend
+
+    S->>DB: Query inbound_transaction where status = failed
+    DB-->>S: list of pending
+
+    loop For each failed transaction
+        S->>FM: Forward
+        FM->>RB: Deliver SBD
+        RB-->>FM: result
+        FM-->>S: result
+
+        S->>DB: Insert forwarding attempt row
+        S->>DB: Update inbound_transaction status
+
+        opt Max retries exhausted
+            S->>S: Trigger notification
+        end
+    end
 ```
 
 ## Inbound Message Metadata

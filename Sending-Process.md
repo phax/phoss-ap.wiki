@@ -17,119 +17,66 @@ The sending process handles outbound Peppol document transmission from the Sende
 
 ## Sequence Diagram
 
-```
-┌────────┐        ┌──────────┐        ┌────────┐        ┌────────┐        ┌──────────┐
-│Sender  │        │    AP    │        │   DB   │        │ phase4 │        │ Remote   │
-│Backend │        │   API    │        │        │        │        │        │  AP (C3) │
-└───┬────┘        └────┬─────┘        └───┬────┘        └───┬────┘        └────┬─────┘
-    │                  │                  │                  │                  │
-    │ 1. Submit doc    │                  │                  │                  │
-    │ (raw+meta or SBD)│                  │                  │                  │
-    │─────────────────>│                  │                  │                  │
-    │                  │                  │                  │                  │
-    │                  │ 2. Insert into   │                  │                  │
-    │                  │  outbound_       │                  │                  │
-    │                  │  transaction     │                  │                  │
-    │                  │─────────────────>│                  │                  │
-    │                  │   stored OK      │                  │                  │
-    │                  │<─────────────────│                  │                  │
-    │                  │                  │                  │                  │
-    │                  │ 3. Verify doc    │                  │                  │
-    │                  │   (optional)     │                  │                  │
-    │                  │──────┐           │                  │                  │
-    │                  │      │ validate  │                  │                  │
-    │                  │<─────┘           │                  │                  │
-    │                  │                  │                  │                  │
-    │                  │   [if rejected: update DB, notify, return error]       │
-    │                  │                  │                  │                  │
-    │                  │ 4. Trigger AS4   │                  │                  │
-    │                  │    send          │                  │                  │
-    │                  │─────────────────────────────────── >│                  │
-    │                  │                  │                  │                  │
-    │                  │                  │                  │ AS4 UserMessage  │
-    │                  │                  │                  │─────────────────>│
-    │                  │                  │                  │                  │
-    │                  │                  │                  │ AS4 Receipt      │
-    │                  │                  │                  │<─────────────────│
-    │                  │                  │                  │                  │
-    │                  │ AS4 result       │                  │                  │
-    │                  │ (Receipt MsgID,  │                  │                  │
-    │                  │  HTTP status)    │                  │                  │
-    │                  │<────────────────────────────────────│                  │
-    │                  │                  │                  │                  │
-    │                  │ 5. Insert into   │                  │                  │
-    │                  │  outbound_       │                  │                  │
-    │                  │  sending_attempt │                  │                  │
-    │                  │─────────────────>│                  │                  │
-    │                  │                  │                  │                  │
-    │                  │ Update outbound_ │                  │                  │
-    │                  │ transaction      │                  │                  │
-    │                  │ status           │                  │                  │
-    │                  │─────────────────>│                  │                  │
-    │                  │                  │                  │                  │
-    │ API response     │                  │                  │                  │
-    │ (queued/not      │                  │                  │                  │
-    │  queued +        │                  │                  │                  │
-    │  SBDH Instance   │                  │                  │                  │
-    │  ID)             │                  │                  │                  │
-    │<─────────────────│                  │                  │                  │
-    │                  │                  │                  │                  │
-    │                  │ 6. [on success]  │                  │                  │
-    │                  │  Trigger outbound│                  │                  │
-    │                  │  reporting       │                  │                  │
-    │                  │  callback        │                  │                  │
-    │                  │──────┐           │                  │                  │
-    │                  │      │ report    │                  │                  │
-    │                  │<─────┘           │                  │                  │
-    │                  │                  │                  │                  │
-    │                  │ Store reporting  │                  │                  │
-    │                  │ record           │                  │                  │
-    │                  │─────────────────>│                  │                  │
-    │                  │                  │                  │                  │
+```mermaid
+sequenceDiagram
+    participant SB as Sender Backend
+    participant AP as AP API
+    participant DB as DB
+    participant P4 as phase4
+    participant RA as Remote AP (C3)
+
+    SB->>AP: 1. Submit doc (raw+meta or SBD)
+    AP->>DB: 2. Insert into outbound_transaction
+    DB-->>AP: stored OK
+
+    AP->>AP: 3. Verify doc (optional)
+    note over AP: If rejected: update DB, notify, return error
+
+    AP->>P4: 4. Trigger AS4 send
+    P4->>RA: AS4 UserMessage
+    RA-->>P4: AS4 Receipt
+    P4-->>AP: AS4 result (Receipt MsgID, HTTP status)
+
+    AP->>DB: 5. Insert into outbound_sending_attempt
+    AP->>DB: Update outbound_transaction status
+
+    AP-->>SB: API response (queued/not queued + SBDH Instance ID)
+
+    opt On success
+        AP->>AP: 6. Trigger outbound reporting callback
+        AP->>DB: Store reporting record
+    end
 ```
 
 ### Retry Flow (asynchronous, triggered by scheduler)
 
-```
-┌──────────┐          ┌────────┐          ┌────────┐          ┌──────────┐
-│Scheduler │          │   DB   │          │ phase4 │          │ Remote   │
-│          │          │        │          │        │          │  AP (C3) │
-└────┬─────┘          └───┬────┘          └───┬────┘          └────┬─────┘
-     │                    │                   │                    │
-     │ Query outbound_    │                   │                    │
-     │ transaction where  │                   │                    │
-     │ status = failed    │                   │                    │
-     │───────────────────>│                   │                    │
-     │                    │                   │                    │
-     │ list of pending    │                   │                    │
-     │<───────────────────│                   │                    │
-     │                    │                   │                    │
-     │ For each:          │                   │                    │
-     │                    │                   │                    │
-     │  Trigger AS4 send  │                   │                    │
-     │───────────────────────────────────────>│                    │
-     │                    │                   │  AS4 UserMessage   │
-     │                    │                   │───────────────────>│
-     │                    │                   │  AS4 Receipt/Error │
-     │                    │                   │<───────────────────│
-     │  AS4 result        │                   │                    │
-     │<───────────────────────────────────────│                    │
-     │                    │                   │                    │
-     │ Insert sending     │                   │                    │
-     │ attempt row        │                   │                    │
-     │───────────────────>│                   │                    │
-     │                    │                   │                    │
-     │ Update outbound_   │                   │                    │
-     │ transaction status │                   │                    │
-     │───────────────────>│                   │                    │
-     │                    │                   │                    │
-     │ [on success:       │                   │                    │
-     │  trigger reporting │                   │                    │
-     │  callback]         │                   │                    │
-     │                    │                   │                    │
-     │ [if max retries    │                   │                    │
-     │  exhausted: notify]│                   │                    │
-     │                    │                   │                    │
+```mermaid
+sequenceDiagram
+    participant S as Scheduler
+    participant DB as DB
+    participant P4 as phase4
+    participant RA as Remote AP (C3)
+
+    S->>DB: Query outbound_transaction where status = failed
+    DB-->>S: list of pending
+
+    loop For each failed transaction
+        S->>P4: Trigger AS4 send
+        P4->>RA: AS4 UserMessage
+        RA-->>P4: AS4 Receipt/Error
+        P4-->>S: AS4 result
+
+        S->>DB: Insert sending attempt row
+        S->>DB: Update outbound_transaction status
+
+        opt On success
+            S->>S: Trigger reporting callback
+        end
+
+        opt Max retries exhausted
+            S->>S: Trigger notification
+        end
+    end
 ```
 
 ## Outbound Message Metadata

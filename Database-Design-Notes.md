@@ -36,7 +36,8 @@ Permanently failed transactions remain in the primary tables (they are not consi
 | doc_type_id | text | no | Peppol Document Type Identifier |
 | process_id | text | no | Peppol Process Identifier |
 | sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
-| document_bytes | bytea | no | The raw document payload |
+| document_type | text | no | Type of the submitted document (raw_xml, prebuilt_sbd) |
+| document_bytes | bytea | no | The raw document/Peppol SBDH payload |
 | document_size | bigint | no | Size of the document in bytes |
 | business_document_id | text | yes | ID from the business document |
 | c1_country_code | char(2) | no | Country of the sender (C1) |
