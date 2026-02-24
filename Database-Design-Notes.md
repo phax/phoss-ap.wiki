@@ -8,7 +8,7 @@ PostgreSQL is the required database backend. Both outbound and inbound use a par
 
 | Table | Purpose |
 |-------|---------|
-| `outbound_transaction` | The outbound document and its metadata (one row per document) |
+| `outbound_transaction` | The outbound document and its metadata (one row per document — both business documents and MLS responses) |
 | `outbound_sending_attempt` | Each AS4 sending attempt for an outbound transaction (one row per try) |
 | `outbound_transaction_archive` | Successfully completed outbound transactions |
 | `outbound_sending_attempt_archive` | Sending attempts belonging to archived outbound transactions |
@@ -21,16 +21,20 @@ PostgreSQL is the required database backend. Both outbound and inbound use a par
 
 Transactions are moved to the archive tables when they are **fully completed successfully**:
 
-- **Outbound**: The transaction row and all its sending attempt rows are moved after successful AS4 sending AND outbound reporting record created.
-- **Inbound**: The transaction row and all its forwarding attempt rows are moved after successful forwarding to Receiver Backend AND reporting record created (either via sync response or async API call).
+- **Outbound (business document)**: The transaction row, all its sending attempt rows, and any MLS error rows are moved after successful AS4 sending AND outbound reporting record created AND MLS response received (if applicable).
+- **Outbound (MLS response)**: The transaction row and its sending attempt rows are moved after successful AS4 sending.
+- **Inbound**: The transaction row and all its forwarding attempt rows are moved after successful forwarding to Receiver Backend AND reporting record created AND MLS response sent (if applicable).
 
 Permanently failed transactions remain in the primary tables (they are not considered "final" for archival purposes).
 
 ## Outbound Transaction Fields (one row per document)
 
+The `outbound_transaction` table stores both regular business documents and MLS responses. The `transaction_type` column distinguishes them.
+
 | Field | Type | Nullable | Description |
 |-------|------|----------|-------------|
 | id | PK | no | Internal primary key |
+| transaction_type | text | no | Type of outbound transaction: `business_document` or `mls_response` |
 | sender_id | text | no | Peppol Participant ID of the sender |
 | receiver_id | text | no | Peppol Participant ID of the receiver |
 | doc_type_id | text | no | Peppol Document Type Identifier |
@@ -47,6 +51,11 @@ Permanently failed transactions remain in the primary tables (they are not consi
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
 | reporting_status | text | no | Whether outbound reporting has been triggered (pending, reported) |
 | error_details | text | yes | Summary error from the last failed attempt |
+| mls_to | text | yes | MLS_TO override — alternative Peppol participant ID to receive MLS response (only for business_document) |
+| mls_status | text | yes | Status of MLS response reception: pending, received_ap, received_ab, received_re, not_applicable (only for business_document) |
+| mls_received_dt | timestamptz | yes | When the MLS response was received (only for business_document) |
+| mls_id | text | yes | The MLS message's own ID (cbc:ID) from the received MLS (only for business_document) |
+| mls_inbound_transaction_id | FK | yes | References the `inbound_transaction.id` that triggered this MLS response (only for mls_response) |
 
 ## Outbound Sending Attempt Fields (one row per sending try)
 
@@ -80,13 +89,19 @@ Permanently failed transactions remain in the primary tables (they are not consi
 | sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
 | business_document_id | text | yes | ID from the business document |
 | c4_country_code | char(2) | yes | Country of the final receiver (C4), set via reporting |
-| is_duplicate | boolean | no | Whether this was detected as a duplicate AS4 message (default false) |
+| is_duplicate_as4 | boolean | no | Duplicate detected on AS4 Message ID level (default false) |
+| is_duplicate_sbdh | boolean | no | Duplicate detected on SBDH Instance Identifier level (default false) |
+| is_duplicate_business | boolean | no | Duplicate detected on Business Document ID level (default false) |
 | status | text | no | received, forwarding, forwarded, forward_failed, permanently_failed |
 | attempt_count | int | no | Total number of forwarding attempts so far (default 0) |
 | received_dt | timestamptz | no | When the message was received via AS4 |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
 | reporting_status | text | no | Whether reporting record has been created (pending, reported) |
 | error_details | text | yes | Summary error from the last failed forwarding attempt |
+| mls_to | text | yes | MLS_TO target participant ID extracted from SBDH extension |
+| mls_type | text | no | MLS sending strategy active at time of reception: FAILURE_ONLY or ALWAYS_SEND |
+| mls_response_code | text | yes | MLS response code to be sent or already sent: RE, AP, AB |
+| mls_outbound_transaction_id | FK | yes | References the `outbound_transaction.id` that represents the MLS response sending |
 
 ## Inbound Forwarding Attempt Fields (one row per forwarding try)
 
