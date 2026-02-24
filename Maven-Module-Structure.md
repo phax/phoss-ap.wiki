@@ -39,7 +39,7 @@ graph TD
     webapp -.-> fsftp
 ```
 
-Straight forward lines mean "depends on".
+Straight lines mean "depends on".
 Dashed lines indicate that exactly one forwarding module is included per deployment.
 
 ## Modules

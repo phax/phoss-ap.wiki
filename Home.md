@@ -7,5 +7,6 @@ Welcome to the phoss-ap wiki!
 * [Receiving Process](Receiving-Process)
 * [API Specification](API-Specification)
 * [Code Lists](Code-Lists)
+* [Configuration Properties](Configuration-Properties)
 * [Database Design Notes](Database-Design-Notes)
 * [Maven Module Structure](Maven-Module-Structure)
