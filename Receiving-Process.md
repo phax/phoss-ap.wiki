@@ -55,12 +55,12 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
      │                 │───────────────────────────────────>│                  │
      │                 │                │                   │                  │
      │                 │                │                   │  Deliver doc     │
-     │                 │                │                   │────────────────>│
+     │                 │                │                   │─────────────────>│
      │                 │                │                   │                  │
      │                 │                │                   │  [sync mode:     │
      │                 │                │                   │   C4 country     │
      │                 │                │                   │   in response]   │
-     │                 │                │                   │<────────────────│
+     │                 │                │                   │<─────────────────│
      │                 │                │                   │                  │
      │                 │ 4. Insert      │                   │                  │
      │                 │  forwarding    │                   │                  │
@@ -133,9 +133,9 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
      │  Forward           │                     │                     │
      │─────────────────────────────────────────>│                     │
      │                    │                     │  Deliver doc        │
-     │                    │                     │───────────────────>│
+     │                    │                     │────────────────────>│
      │                    │                     │  result             │
-     │                    │                     │<───────────────────│
+     │                    │                     │<────────────────────│
      │  result            │                     │                     │
      │<─────────────────────────────────────────│                     │
      │                    │                     │                     │

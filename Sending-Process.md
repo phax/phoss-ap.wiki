@@ -40,22 +40,22 @@ The sending process handles outbound Peppol document transmission from the Sende
     │                  │      │ validate  │                  │                  │
     │                  │<─────┘           │                  │                  │
     │                  │                  │                  │                  │
-    │                  │   [if rejected: update DB, notify, return error]      │
+    │                  │   [if rejected: update DB, notify, return error]       │
     │                  │                  │                  │                  │
     │                  │ 4. Trigger AS4   │                  │                  │
     │                  │    send          │                  │                  │
     │                  │─────────────────────────────────── >│                  │
     │                  │                  │                  │                  │
     │                  │                  │                  │ AS4 UserMessage  │
-    │                  │                  │                  │────────────────>│
+    │                  │                  │                  │─────────────────>│
     │                  │                  │                  │                  │
     │                  │                  │                  │ AS4 Receipt      │
-    │                  │                  │                  │<────────────────│
+    │                  │                  │                  │<─────────────────│
     │                  │                  │                  │                  │
     │                  │ AS4 result       │                  │                  │
     │                  │ (Receipt MsgID,  │                  │                  │
     │                  │  HTTP status)    │                  │                  │
-    │                  │<──────────────────────────────────-│                  │
+    │                  │<────────────────────────────────────│                  │
     │                  │                  │                  │                  │
     │                  │ 5. Insert into   │                  │                  │
     │                  │  outbound_       │                  │                  │
