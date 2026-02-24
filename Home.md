@@ -5,4 +5,5 @@ Welcome to the phoss-ap wiki!
 * [Architecture Overview](Architecture-Overview)
 * [Sending Process](Sending-Process)
 * [Receiving Process](Receiving-Process)
+* [API Specification](API-Specification)
 * [Database Design Notes](Database-Design-Notes)

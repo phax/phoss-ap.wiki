@@ -56,6 +56,18 @@ AS4 duplicate detection is configurable:
 
 Transactions that are fully completed successfully are moved from the primary DB tables to backup/archive tables to prevent table bloat. Failed transactions remain in the primary tables.
 
+## Graceful Shutdown
+
+On shutdown, the AP:
+1. Stops accepting new inbound AS4 messages and new outbound API submissions.
+2. Finalizes any messages currently being processed (in-flight AS4 sends and forwarding operations).
+
+This ensures no transactions are left in an inconsistent state.
+
+## Forwarding Payload
+
+The AP forwards the complete **SBD** (Standard Business Document = SBDH + business document) to the Receiver Backend. The Receiver Backend is responsible for parsing the SBDH and extracting the business document if needed.
+
 ## Notifications
 
 A generic Java interface is provided for failure notifications. Concrete implementations are deployment-specific (e.g., email, Slack, monitoring system webhook). Notification triggers include:
