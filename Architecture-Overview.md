@@ -47,6 +47,18 @@ Received documents are forwarded to the Receiver Backend. The forwarding mode is
 3. **S3 + link forwarding**: Document is stored in S3, and a link/reference is forwarded to the Receiver Backend. Reporting is asynchronous.
 4. **SFTP**: Document is uploaded via SFTP. Reporting is asynchronous.
 
+## Receiver Verification
+
+Before processing an inbound document, the AP verifies that it actually services the addressed receiver participant for the given document type and process. This check is implemented via a pluggable SPI (`IReceiverCheck` or similar) defined in phoss-ap-api.
+
+Possible implementations include:
+- Querying the AP's own SMP registration
+- Checking a local configuration or database
+
+If the receiver is not serviced, the AP returns an AS4 error with code `EBMS:0004` / `PEPPOL:NOT_SERVICED` to the sending AP (C2). No database entry is created for rejected messages.
+
+This check occurs **before** database storage and document verification, ensuring that unserviced messages are rejected as early as possible with the correct Peppol-defined error code.
+
 ## Document Verification
 
 Both outbound and inbound documents can optionally be verified before further processing. Verification is implemented via a generic plugin-like SPI (`IDocumentVerifier` or similar) defined in phoss-ap-api.

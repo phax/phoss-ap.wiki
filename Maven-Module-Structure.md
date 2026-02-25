@@ -56,6 +56,7 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 - Forwarding interface (`IDocumentForwarder` or similar) — implemented by the forwarding modules
 - Notification interface — generic failure notification SPI
 - Retry strategy interface — customizable retry behavior (max attempts, backoff)
+- Receiver check interface (`IReceiverCheck` or similar) — pluggable SPI for verifying that this AP services the addressed receiver participant
 - Document verification interface (`IDocumentVerifier` or similar) — optional pluggable verification SPI for both outbound and inbound documents
 - Domain model classes (transaction types, status enums, MLS codes, etc.)
 - Callback interfaces (`onSuccessfulAS4Sending`, etc.)
@@ -86,7 +87,7 @@ Core business logic and orchestration. This is the central module that ties toge
 
 **Contains:**
 - Outbound orchestration: receive from API → store → verify (optional) → send via phase4 → record attempt → trigger reporting
-- Inbound orchestration: receive via phase4 servlet → duplicate check → store → verify (optional) → forward → record attempt → reporting
+- Inbound orchestration: receive via phase4 servlet → duplicate check → receiver check → store → verify (optional) → forward → record attempt → reporting
 - MLS handling: generate MLS responses (as C3), receive and correlate MLS responses (as C2)
 - Retry scheduler: periodic retry of failed outbound sends and failed inbound forwarding
 - Archival scheduler: move completed transactions to archive tables
