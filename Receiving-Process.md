@@ -7,19 +7,20 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 ## Process Steps
 
 1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on three levels (AS4 Message ID, SBDH Instance Identifier, Business Document ID) — configurable: reject or store-and-flag.
-2. **Store in database** - The document, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
-3. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
-4. **Optional verification** - The received document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no forwarding attempt is made. An MLS response with code RE (Rejection) is sent back to C2.
-5. **Forward to Receiver Backend** - Deliver the SBD via the configured forwarding mode (per AP instance):
+2. **Verify receiver is serviced** - Check whether this AP services the addressed receiver participant for the given document type and process. This is implemented via a pluggable SPI (`IReceiverCheck` or similar) — e.g., by querying the AP's own SMP registration or a local configuration. If the receiver is not serviced, an AS4 error with code `EBMS:0004` / `PEPPOL:NOT_SERVICED` is returned to C2. No database entry is created.
+3. **Store in database** - The document, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
+4. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
+5. **Optional verification** - The received document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no forwarding attempt is made. An MLS response with code RE (Rejection) is sent back to C2.
+6. **Forward to Receiver Backend** - Deliver the SBD via the configured forwarding mode (per AP instance):
    - HTTP POST (async reporting)
    - HTTP POST with sync response (C4 country code in response)
    - S3 + link forwarding
    - SFTP
-6. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
-7. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
-8. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).
-9. **On permanent forwarding failure** - Notification via generic interface.
-10. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response (RE, AP, or AB) and sends it back to C2. The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
+7. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
+8. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
+9. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).
+10. **On permanent forwarding failure** - Notification via generic interface.
+11. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response (RE, AP, or AB) and sends it back to C2. The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
 
 ## Sequence Diagram: Receiving and Forwarding
 
@@ -27,6 +28,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 sequenceDiagram
     participant RA as Remote AP (C2)
     participant PS as phase4 Servlet
+    participant RC as Receiver Check
     participant DB as DB
     participant FM as Forwarding Module
     participant RB as Receiver Backend
@@ -37,21 +39,25 @@ sequenceDiagram
     DB-->>PS: result
     note over PS: If duplicate and reject mode: return AS4 error
 
-    PS->>DB: 2. Store doc in inbound_transaction (incl. MLS config)
+    PS->>RC: 2. Verify receiver is serviced
+    RC-->>PS: result
+    note over PS: If not serviced: return AS4 error PEPPOL:NOT_SERVICED
+
+    PS->>DB: 3. Store doc in inbound_transaction (incl. MLS config)
     note over PS: If store fails: return AS4 error
     DB-->>PS: stored OK
 
     PS-->>RA: AS4 Receipt
 
-    PS->>PS: 3. Verify doc (optional)
+    PS->>PS: 4. Verify doc (optional)
     note over PS: If rejected: update DB, notify, send MLS RE
 
-    PS->>FM: 4. Forward SBD
+    PS->>FM: 5. Forward SBD
     FM->>RB: Deliver SBD
     RB-->>FM: Response (sync mode: C4 country in response)
 
-    PS->>DB: 5. Insert forwarding attempt row
-    PS->>DB: 6. Update inbound_transaction status
+    PS->>DB: 6. Insert forwarding attempt row
+    PS->>DB: 7. Update inbound_transaction status
 
     opt Sync reporting mode
         PS->>DB: Store reporting record
