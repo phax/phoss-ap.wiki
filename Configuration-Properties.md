@@ -171,6 +171,14 @@ Retry behavior is defined via customizable Java interfaces. The following proper
 * **`retry.forwarding.max-backoff.ms`**: Maximum backoff interval in milliseconds for forwarding retries. Default is `3600000` (1 hour).
 * **`retry.scheduler.interval.ms`**: Interval in milliseconds at which the retry scheduler checks for transactions eligible for retry. Default is `60000` (1 minute).
 
+## Circuit Breaker
+
+Per-C3 circuit breaker for outbound AS4 sending. Implemented in-memory using Failsafe. See [Retry and Resilience Patterns](Retry-and-Resilience-Patterns) for details.
+
+* **`circuit-breaker.failure-threshold`**: Number of consecutive failures to a C3 endpoint before the circuit breaker opens. Default is `5`.
+* **`circuit-breaker.open-duration.ms`**: Duration in milliseconds the circuit breaker stays open before transitioning to half-open. Default is `60000` (1 minute).
+* **`circuit-breaker.half-open-max-attempts`**: Number of probe attempts allowed through in half-open state to test if the C3 endpoint has recovered. Default is `1`.
+
 # <a name="verification"></a>Verification Configuration
 
 * **`verification.outbound.enabled`**: Enable or disable optional verification of outbound documents before AS4 sending. Default is `false`.

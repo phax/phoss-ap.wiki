@@ -10,3 +10,4 @@ Welcome to the phoss-ap wiki!
 * [Configuration Properties](Configuration-Properties)
 * [Database Design Notes](Database-Design-Notes)
 * [Maven Module Structure](Maven-Module-Structure)
+* [Retry and Resilience Patterns](Retry-and-Resilience-Patterns)
