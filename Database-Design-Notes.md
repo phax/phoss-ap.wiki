@@ -66,6 +66,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | id | PK | no | Internal primary key |
 | outbound_transaction_id | FK | no | References `outbound_transaction.id` |
 | as4_message_id | text | no | AS4 Message ID used for this specific attempt |
+| as4_timestamp | timestamptz | no | AS4 `MessageInfo/Timestamp` from this attempt's AS4 message (UTC). For business documents this is MLS Milestone M1; for MLS responses this is MLS Milestone M2. |
 | receipt_message_id | text | yes | AS4 Message ID from the synchronous receipt |
 | http_status_code | int | yes | HTTP status code from the AS4 response |
 | attempt_dt | timestamptz | no | Date and time of this sending attempt |
@@ -89,6 +90,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | document_size | bigint | no | Size of the received SBD in bytes |
 | document_hash | char(64) | no | SHA-256 hash of the received SBD payload for integrity verification |
 | as4_message_id | text | no | AS4 Message ID from the inbound message |
+| as4_timestamp | timestamptz | no | AS4 `MessageInfo/Timestamp` from the incoming AS4 message (UTC). For business documents this is MLS Milestone M1 (from C2); for MLS messages this is MLS Milestone M2 (from C3). |
 | sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
 | business_document_id | text | yes | ID from the business document |
 | c4_country_code | char(2) | yes | Country of the final receiver (C4), set via reporting |

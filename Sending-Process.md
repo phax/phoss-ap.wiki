@@ -134,6 +134,7 @@ sequenceDiagram
 |-------|-------------|
 | outbound_transaction_id | FK to the parent outbound transaction |
 | as4_message_id | AS4 Message ID used for this attempt |
+| as4_timestamp | AS4 MessageInfo/Timestamp from this attempt (UTC). MLS Milestone M1 for business documents; M2 for MLS responses. |
 | receipt_message_id | AS4 Message ID from the synchronous receipt |
 | http_status_code | HTTP status code from the AS4 response |
 | attempt_dt | Date and time of this sending attempt |

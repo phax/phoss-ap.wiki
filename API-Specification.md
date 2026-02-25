@@ -76,6 +76,7 @@ Returns the current status of a specific outbound transaction.
 - `mlsId` — The MLS message ID from the received MLS (null if not yet; only for business_document)
 - `attempts` — List of sending attempts, each with:
   - `as4MessageID` — AS4 Message ID used for this attempt
+  - `as4Timestamp` — AS4 MessageInfo/Timestamp from this attempt (UTC). MLS Milestone M1 for business documents; M2 for MLS responses.
   - `receiptMessageID` — AS4 Message ID from the synchronous receipt (null on failure)
   - `httpStatusCode` — HTTP status code from the AS4 response (null on failure)
   - `attemptDT` — Date/time of this sending attempt
@@ -137,6 +138,7 @@ Returns the current status of a specific inbound transaction.
 - `c3SeatID` — Peppol Seat ID of the receiving AP (C3)
 - `signingCertCN` — Subject CN of the signing certificate
 - `as4MessageID` — The AS4 Message ID from the inbound message
+- `as4Timestamp` — AS4 MessageInfo/Timestamp from the incoming AS4 message (UTC). MLS Milestone M1 for business documents; M2 for MLS messages.
 - `senderID` — Peppol Participant ID of the sender
 - `receiverID` — Peppol Participant ID of the receiver
 - `docTypeID` — Peppol Document Type Identifier

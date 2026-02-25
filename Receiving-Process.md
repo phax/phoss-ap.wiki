@@ -143,6 +143,7 @@ sequenceDiagram
 | document_size | Size of the received SBD in bytes |
 | document_hash | SHA-256 hash of the received SBD payload for integrity verification |
 | as4_message_id | AS4 Message ID from the inbound message |
+| as4_timestamp | AS4 MessageInfo/Timestamp from the incoming AS4 message (UTC). MLS Milestone M1 for business documents; M2 for MLS messages. |
 | sbdh_instance_id | Peppol SBDH Instance Identifier |
 | business_document_id | Optional: ID from the business document |
 | c4_country_code | Country of the final receiver (C4), set via reporting |

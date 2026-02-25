@@ -99,6 +99,23 @@ MLS messages are themselves regular Peppol documents sent via AS4, so they reuse
 - **As C2 (sending)**: The AP receives MLS responses asynchronously via AS4, correlates them with outbound transactions, and updates the MLS status.
 - **As C3 (receiving)**: After determining the forwarding outcome, the AP generates and sends an MLS response back to C2. The MLS sending is tracked as an `outbound_transaction` with `transaction_type = mls_response`.
 
+### MLS Timing and SLA Measurement
+
+The Peppol Network Policy defines three MLS milestones based on AS4 `MessageInfo/Timestamp` values (all UTC):
+
+| Milestone | Definition | Where captured |
+|-----------|------------|----------------|
+| M1 | AS4 Timestamp when the original business document transmission is initiated at C2 | `outbound_sending_attempt.as4_timestamp` (outbound) or `inbound_transaction.as4_timestamp` (inbound) |
+| M2 | AS4 Timestamp when the MLS message transmission is initiated at C3 | `outbound_sending_attempt.as4_timestamp` on the MLS response's sending attempt |
+| M3 | Date/time when the MLS message is received at C2 | `outbound_transaction.mls_received_dt` |
+
+**Service Level Requirements** (per Peppol Network Policy, monthly measurement, for payloads < 10 MB):
+
+| SLR | Constraint | Measurement |
+|-----|------------|-------------|
+| SLR MLS-1 (Latest MLS Sending) | 99.5% of MLS messages: M2 - M1 <= 20 minutes | `inbound_transaction.as4_timestamp` (M1) vs MLS `outbound_sending_attempt.as4_timestamp` (M2) |
+| SLR MLS-2 (Latest MLS Reception) | 99.5% of MLS messages: M3 - M1 <= 25 minutes | `inbound_transaction.as4_timestamp` (M1) vs `outbound_transaction.mls_received_dt` (M3) |
+
 ## Archival
 
 Transactions that are fully completed successfully are moved from the primary DB tables to backup/archive tables to prevent table bloat. Failed transactions remain in the primary tables.
