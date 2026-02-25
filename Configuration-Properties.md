@@ -72,15 +72,19 @@ These properties configure the SMP client used for outbound SMP lookups (to reso
 
 PostgreSQL is the required database. The database schema is managed automatically via Flyway.
 
+JDBC configuration properties are defined by `JdbcConfigurationConfig` from ph-db. All properties use the prefix `jdbc.`.
+
+* **`jdbc.database-type`**: The target database type. Must be `PostgreSQL`.
 * **`jdbc.driver`**: The JDBC driver class. For PostgreSQL use `org.postgresql.Driver`.
 * **`jdbc.url`**: The JDBC URL of the database. Example: `jdbc:postgresql://localhost:5432/phossap`.
 * **`jdbc.user`**: The database user.
 * **`jdbc.password`**: The password of the database user.
 * **`jdbc.schema`**: The database schema to use. Default is `public`.
-* **`jdbc.schema-create`**: Whether Flyway should attempt to create the database schema (`true` or `false`). Default is `false`.
-* **`target-database`**: The target database type. Must be `PostgreSQL`.
 * **`jdbc.execution-time-warning.enabled`**: Enable or disable logging of long-running JDBC transactions. Default is `true`.
 * **`jdbc.execution-time-warning.ms`**: Threshold in milliseconds for the long-running JDBC transaction warning. Default is `1000`.
+* **`jdbc.debug.connections`**: Enable or disable debug logging of JDBC connection lifecycle (open/close). Default is `false`.
+* **`jdbc.debug.transactions`**: Enable or disable debug logging of JDBC transactions (begin/commit/rollback). Default is `false`.
+* **`jdbc.debug.sql`**: Enable or disable debug logging of executed SQL statements. Default is `false`.
 
 ## Connection Pooling
 
@@ -92,9 +96,14 @@ PostgreSQL is the required database. The database schema is managed automaticall
 
 ## Flyway
 
+Configuration properties for Flyway database migrations, as defined by `FlywayConfigurationBuilderConfig` from ph-db. All properties use the prefix `flyway.` and fall back to the main JDBC properties if not explicitly set.
+
+* **`flyway.enabled`**: Enable or disable Flyway database migrations on startup. Default is `true`.
 * **`flyway.jdbc.url`**: Optional separate JDBC URL for Flyway migrations. Falls back to `jdbc.url` if not set.
 * **`flyway.jdbc.user`**: Optional separate database user for Flyway. Falls back to `jdbc.user` if not set.
 * **`flyway.jdbc.password`**: Optional separate database password for Flyway. Falls back to `jdbc.password` if not set.
+* **`flyway.jdbc.schema-create`**: Whether Flyway should attempt to create the database schema. Default is `false`.
+* **`flyway.baseline.version`**: The Flyway baseline version (integer). Used when baselining an existing database. Default is `0`.
 
 # <a name="api"></a>API Configuration
 
@@ -134,16 +143,19 @@ Applicable when `forwarding.mode` is `s3_link`.
 
 ## <a name="forwarding-sftp"></a>SFTP Forwarding
 
-Applicable when `forwarding.mode` is `sftp`.
+Applicable when `forwarding.mode` is `sftp`. Host connection properties follow the `SftpSettingsHost` model from ph-oton (`createFromConfig()`) using the prefix `forwarding.sftp.`.
 
 * **`forwarding.sftp.host`**: The hostname or IP address of the SFTP server.
 * **`forwarding.sftp.port`**: The port of the SFTP server. Default is `22`.
-* **`forwarding.sftp.username`**: The username for SFTP authentication.
-* **`forwarding.sftp.password`**: The password for SFTP authentication. Either this or a private key must be provided.
-* **`forwarding.sftp.private-key-path`**: Path to the private key file for SFTP key-based authentication.
-* **`forwarding.sftp.private-key-passphrase`**: Optional passphrase for the private key.
+* **`forwarding.sftp.connectiontimeoutms`**: Connection timeout in milliseconds. Default is defined by `ISftpSettingsHost.DEFAULT_CONNECTION_TIMEOUT_MS`.
+* **`forwarding.sftp.user`**: The username for SFTP authentication.
+* **`forwarding.sftp.password`**: The password for SFTP authentication. Either this or a key pair must be provided.
+* **`forwarding.sftp.keypair.privatekeypath`**: Path to the private key file for key-based authentication.
+* **`forwarding.sftp.keypair.publickeypath`**: Path to the public key file for key-based authentication.
+* **`forwarding.sftp.keypair.passphrase`**: Optional passphrase for the key pair.
+* **`forwarding.sftp.knownhostspath`**: Path to the SSH known_hosts file for host key verification. Optional — if not set, host key checking may be skipped.
+* **`forwarding.sftp.maxconnections`**: Maximum number of parallel SFTP connections. Default is defined by `ISftpSettingsHost.DEFAULT_MAX_CONNECTIONS`.
 * **`forwarding.sftp.directory`**: The remote directory on the SFTP server where SBDs are uploaded.
-* **`forwarding.sftp.known-hosts-path`**: Path to the SSH known_hosts file for host key verification.
 
 # <a name="retry"></a>Retry Configuration
 
