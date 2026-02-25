@@ -22,15 +22,11 @@ The retry strategy is configurable via Java interfaces and the following propert
 
 Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retry_dt` on the parent `outbound_transaction` is computed using the backoff strategy and stored in the database, so the scheduler can efficiently query `WHERE status = 'failed' AND next_retry_dt <= NOW()`.
 
-### Two Levels of Retry
+### phase4 Internal HTTP Retry Disabled
 
-There are two distinct retry levels in the outbound sending path:
+phase4 offers its own internal HTTP retry mechanism (`HttpRetrySettings`). In phoss-ap this is **set to 0** (disabled), because all retry logic is handled at the application level by the phoss-ap retry scheduler. This ensures a clean separation: each phoss-ap retry attempt creates exactly one `outbound_sending_attempt` row with its own AS4 Message ID.
 
-1. **phase4 internal retry** (`HttpRetrySettings`): phase4 can retry the HTTP transmission a few times within a single sending attempt (e.g., on transient TCP errors). This is configured on the phase4 builder and results in a single `outbound_sending_attempt` row regardless of how many internal retries happened.
-
-2. **phoss-ap application-level retry**: The retry scheduler picks up failed transactions and initiates entirely new sending attempts. Each scheduler-driven retry creates a new `outbound_sending_attempt` row with its own AS4 Message ID.
-
-The circuit breaker (see below) operates at the application level, gating whether a new sending attempt should be initiated at all.
+The circuit breaker (see below) also operates at the application level, gating whether a new sending attempt should be initiated at all.
 
 ---
 
@@ -84,7 +80,12 @@ HALF_OPEN ──(probe fails)──>             OPEN
 
 ### Integration with phase4
 
-The circuit breaker integrates with phase4's existing extension points. Three phase4 interfaces are used:
+The circuit breaker integrates with phase4's existing extension points — no phase4 source code modifications are required. The `sendMessageAndCheckForReceipt()` method provides two key feedback channels:
+
+1. A `Consumer<Phase4Exception>` parameter for exception handling
+2. An `IAS4SignalMessageConsumer` callback for inspecting the AS4 Signal Message (receipt or error)
+
+Combined with `IAS4SenderInterrupt` for pre-send gating, the full integration uses three phase4 interfaces:
 
 #### 1. `IAS4SenderInterrupt` — Pre-send gate
 
@@ -103,46 +104,59 @@ Phase4PeppolSender.builder ()
 
 When the interrupt blocks sending, the transaction remains in `failed` status. The retry scheduler will attempt it again after `next_retry_dt`.
 
-#### 2. `IAS4RawResponseConsumer` — Success tracking
+#### 2. `IAS4SignalMessageConsumer` — Success/error detection via AS4 Signal Message
 
-Called after a successful AS4 response is received. Records the success in the circuit breaker, which transitions a half-open breaker back to closed.
+Set via `.signalMsgConsumer()` on the builder. Called when the synchronous AS4 response (Receipt or Error) is received. The `Ebms3SignalMessage` can be inspected to determine whether the response is a valid receipt or an AS4 error signal. On success, the circuit breaker records a successful call.
 
 ```java
-    .rawResponseConsumer (aResponseMsg -> {
-        circuitBreakerManager.recordSuccess (c3EndpointURL);
+    .signalMsgConsumer ((aSignalMsg, aMessageMetadata, aState) -> {
+        // A receipt was received — record success
+        if (aSignalMsg.getReceipt () != null)
+          circuitBreakerManager.recordSuccess (c3EndpointURL);
+        else {
+          // Sending failed — record failure in circuit breaker
+          circuitBreakerManager.recordFailure (c3EndpointURL);
+          // Also log or store the exception for error_details
+          LOGGER.error ("AS4 error received from " + c3EndpointURL, ex);
+        }          
     })
 ```
 
-#### 3. `IAS4RetryCallback` — Failure tracking
+#### 3. `Consumer<Phase4Exception>` — Failure detection via exception
 
-Called when a phase4 internal retry is about to happen (after HTTP failure). Records the failure in the circuit breaker. Can optionally return `EContinue.BREAK` to abort phase4's internal retry loop immediately when the breaker trips open.
+The `sendMessageAndCheckForReceipt(Consumer)` method accepts a `Consumer<Phase4Exception>` that is invoked when an exception occurs during sending (e.g., connection refused, timeout, TLS errors). This is the failure signal for the circuit breaker.
 
 ```java
-    .retryCallback ((sMessageID, sURL, nTry, nMaxTries, nRetryIntervalMS, ex) -> {
+final EAS4UserMessageSendResult eResult =
+    aBuilder.sendMessageAndCheckForReceipt (ex -> {
+        // Sending failed — record failure in circuit breaker
         circuitBreakerManager.recordFailure (c3EndpointURL);
-        if (circuitBreakerManager.isOpen (c3EndpointURL))
-          return EContinue.BREAK;
-        return EContinue.CONTINUE;
-    })
+        // Also log or store the exception for error_details
+        LOGGER.error ("AS4 sending failed to " + c3EndpointURL, ex);
+    });
 ```
+
+The returned `EAS4UserMessageSendResult` is then used by phoss-ap to determine the overall outcome and update the `outbound_sending_attempt` and `outbound_transaction` accordingly.
 
 ### Phase4 Extension Points Summary
 
 ```
 Phase4PeppolSender.builder()
     │
-    ├─ .senderInterrupt()          ← Circuit breaker gate (pre-send)
+    ├─ .senderInterrupt()            ← Circuit breaker gate (pre-send)
+    ├─ .signalMsgConsumer()          ← Success tracking (receipt received)
     │
-    ├─ sendMessageAndCheckForReceipt()
-    │      │
-    │      ├─ HTTP transmission
-    │      │      │
-    │      │      ├─ On failure → .retryCallback()    ← Record failure
-    │      │      └─ On success → (proceed)
-    │      │
-    │      └─ .rawResponseConsumer()                  ← Record success
-    │
-    └─ Result returned to phoss-ap orchestration
+    └─ sendMessageAndCheckForReceipt(exceptionConsumer)
+           │
+           ├─ HTTP transmission
+           │      │
+           │      ├─ On success or failure → IAS4SignalMessageConsumer called
+           │      │                  → recordSuccess()
+           │      │
+           │      └─ On failure → Consumer<Phase4Exception> called
+           │                        → recordFailure()
+           │
+           └─ Returns EAS4UserMessageSendResult
 ```
 
 ### In-Memory Design
