@@ -127,6 +127,35 @@ The Peppol Network Policy defines three MLS milestones based on AS4 `MessageInfo
 | SLR MLS-1 (Latest MLS Sending) | 99.5% of MLS messages: M2 - M1 <= 20 minutes | `inbound_transaction.as4_timestamp` (M1) vs MLS `outbound_sending_attempt.as4_timestamp` (M2) |
 | SLR MLS-2 (Latest MLS Reception) | 99.5% of MLS messages: M3 - M1 <= 25 minutes | `inbound_transaction.as4_timestamp` (M1) vs `outbound_transaction.mls_received_dt` (M3) |
 
+## Multi-Instance Deployment
+
+phoss-ap supports running multiple instances against the same PostgreSQL database for high availability and horizontal scaling.
+
+### Work Distribution via `SKIP LOCKED`
+
+All DB-based schedulers and checks use PostgreSQL `SELECT ... FOR UPDATE SKIP LOCKED` to safely distribute work across instances without requiring leader election:
+
+- **Retry scheduler** (outbound sending and inbound forwarding): Each instance picks up eligible transactions independently. `SKIP LOCKED` ensures no two instances process the same transaction concurrently.
+- **Archival scheduler**: Each instance picks up completed transactions to archive. Same `SKIP LOCKED` approach prevents double-moves.
+- **Duplicate detection**: Protected by unique constraints on `as4_message_id` and `sbdh_instance_id`. Concurrent inserts are safe — the second insert fails and is handled gracefully.
+- **MLS correlation**: DB-based lookup by SBDH Instance Identifier. No instance-affinity required.
+
+### Reporting Submission (Leader-Based)
+
+Peppol reporting (TSR/EUSR) submission must happen exactly once per reporting period. This uses a leader-based approach controlled via configuration:
+
+- **`reporting.leader.enabled`**: When `true`, this instance acts as the reporting leader and submits Peppol reports on schedule. Default is `false`.
+
+Exactly one instance should have this set to `true`. All other instances set it to `false`.
+
+### Circuit Breaker (Per-Instance, In-Memory)
+
+The per-C3 circuit breaker is held in-memory per instance. Each instance independently tracks the health of C3 endpoints it communicates with. This is acceptable — each instance protects itself, and a restart clears all breaker state (which acts as a natural recovery).
+
+### Notifications
+
+Notifications are triggered by the instance that performs the action (e.g., the instance that exhausts retries triggers the permanent failure notification). Since work distribution via `SKIP LOCKED` ensures only one instance handles a given transaction, duplicate notifications do not occur.
+
 ## Archival
 
 Transactions that are fully completed successfully are moved from the primary DB tables to backup/archive tables to prevent table bloat. Failed transactions remain in the primary tables.

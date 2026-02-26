@@ -169,7 +169,7 @@ Retry behavior is defined via customizable Java interfaces. The following proper
 * **`retry.forwarding.initial-backoff.ms`**: Initial backoff interval in milliseconds between forwarding retries. Default is `60000` (1 minute).
 * **`retry.forwarding.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed forwarding attempt. Default is `2.0`.
 * **`retry.forwarding.max-backoff.ms`**: Maximum backoff interval in milliseconds for forwarding retries. Default is `3600000` (1 hour).
-* **`retry.scheduler.interval.ms`**: Interval in milliseconds at which the retry scheduler checks for transactions eligible for retry. Default is `60000` (1 minute).
+* **`retry.scheduler.interval.ms`**: Interval in milliseconds at which the retry scheduler checks for transactions eligible for retry. Default is `60000` (1 minute). Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
 
 ## Circuit Breaker
 
@@ -193,7 +193,8 @@ The actual verification logic is provided via the pluggable `IDocumentVerifier` 
 # <a name="reporting"></a>Reporting Configuration
 
 * **`peppol.reporting.senderid`**: The Peppol Participant ID used as the sender of Peppol Reporting messages (TSR/EUSR).
-* **`peppol.reporting.scheduled`**: Enable or disable scheduled automatic Peppol Reporting submission. Default is `true`.
+* **`peppol.reporting.scheduled`**: Enable or disable scheduled automatic Peppol Reporting submission. Default is `true`. In a multi-instance deployment, only the reporting leader instance should have this set to `true` (see `reporting.leader.enabled`).
+* **`reporting.leader.enabled`**: Controls whether this instance acts as the reporting leader. When `true`, this instance is responsible for submitting Peppol reports on schedule. In a multi-instance deployment, exactly one instance should have this set to `true`. Default is `false`.
 * **`peppol.reporting.schedule.day-of-month`**: Day of the month on which reporting is submitted (1-31). Default is `2`.
 * **`peppol.reporting.schedule.hour`**: Hour of the day at which reporting is submitted (0-23). Default is `5`.
 * **`peppol.reporting.schedule.minute`**: Minute of the hour at which reporting is submitted (0-59). Default is `0`.
@@ -205,7 +206,7 @@ The actual verification logic is provided via the pluggable `IDocumentVerifier` 
 
 # <a name="archival"></a>Archival Configuration
 
-* **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`.
+* **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
 * **`archival.scheduler.interval.ms`**: Interval in milliseconds at which the archival scheduler runs. Default is `3600000` (1 hour).
 
 # <a name="notification"></a>Notification Configuration

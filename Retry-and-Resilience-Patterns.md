@@ -22,6 +22,10 @@ The retry strategy is configurable via Java interfaces and the following propert
 
 Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retry_dt` on the parent `outbound_transaction` is computed using the backoff strategy and stored in the database, so the scheduler can efficiently query `WHERE status = 'failed' AND next_retry_dt <= NOW()`.
 
+### Multi-Instance Safety
+
+The retry scheduler uses `SELECT ... FOR UPDATE SKIP LOCKED` when picking up eligible transactions. This ensures that when multiple AP instances run concurrently, each transaction is retried by exactly one instance. No leader election is needed — all instances run the scheduler, and the database coordinates work distribution.
+
 ### phase4 Internal HTTP Retry Disabled
 
 phase4 offers its own internal HTTP retry mechanism (`HttpRetrySettings`). In phoss-ap this is **set to 0** (disabled), because all retry logic is handled at the application level by the phoss-ap retry scheduler. This ensures a clean separation: each phoss-ap retry attempt creates exactly one `outbound_sending_attempt` row with its own AS4 Message ID.
@@ -44,6 +48,10 @@ Analogous to outbound, configured via:
 - `retry.forwarding.max-backoff.ms` — Maximum backoff cap
 
 Each failed attempt creates a new `inbound_forwarding_attempt` row. The `next_retry_dt` on the parent `inbound_transaction` is updated accordingly.
+
+### Multi-Instance Safety
+
+Same `SKIP LOCKED` approach as outbound retry — safe for concurrent instances without coordination.
 
 ---
 
@@ -166,6 +174,7 @@ The circuit breaker state is held purely in-memory (`ConcurrentHashMap<String, C
 - State is lost on AP restart — this is intentional, as a restart is itself a recovery event.
 - No database persistence overhead for circuit breaker state.
 - Thread-safe for concurrent sending to different C3 endpoints.
+- In a multi-instance deployment, each instance maintains its own independent circuit breaker state. This is acceptable — each instance protects itself, and different instances may have different views of a C3 endpoint's health.
 
 ### Interaction with Application-Level Retry
 

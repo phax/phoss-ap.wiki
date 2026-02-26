@@ -126,6 +126,22 @@ The archive tables have the same column layout as their respective primary table
 - `inbound_transaction_archive` mirrors `inbound_transaction`
 - `inbound_forwarding_attempt_archive` mirrors `inbound_forwarding_attempt`
 
+## Multi-Instance Concurrency
+
+All DB-based schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` when picking up work items. This allows multiple AP instances to run concurrently against the same database without leader election:
+
+```sql
+-- Example: retry scheduler picking up eligible outbound transactions
+SELECT * FROM outbound_transaction
+ WHERE status = 'failed'
+   AND next_retry_dt <= NOW()
+ ORDER BY next_retry_dt
+ LIMIT :batchSize
+   FOR UPDATE SKIP LOCKED
+```
+
+Duplicate detection is protected by unique constraints on `as4_message_id` and `sbdh_instance_id` — concurrent inserts from different instances are safely handled by the database.
+
 ## Open Considerations
 
 - Index strategy for common query patterns (e.g., lookup by AS4 Message ID for reporting API, query failed transactions for retry scheduler, lookup by SBDH Instance ID)
