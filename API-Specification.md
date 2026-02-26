@@ -163,6 +163,7 @@ Returns the current status of a specific inbound transaction.
 - `forwardingAttempts` — List of forwarding attempts, each with:
   - `attemptDT` — Date/time of this forwarding attempt
   - `attemptStatus` — Outcome of this attempt (success, failed)
+  - `errorCode` — Machine-readable error code classifying the failure (null on success)
   - `errorDetails` — Error message or reason for failure (null on success)
 
 ### GET — List Inbound Transactions In Processing

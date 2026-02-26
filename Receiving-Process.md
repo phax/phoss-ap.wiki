@@ -174,4 +174,5 @@ sequenceDiagram
 | inbound_transaction_id | FK to the parent inbound transaction |
 | attempt_dt | Date and time of this forwarding attempt |
 | attempt_status | Outcome of this attempt (success, failed) |
+| error_code | Machine-readable error code classifying the failure (null on success) |
 | error_details | Error message or reason for failure |

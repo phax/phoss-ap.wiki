@@ -115,6 +115,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | inbound_transaction_id | FK | no | References `inbound_transaction.id` |
 | attempt_dt | timestamptz | no | Date and time of this forwarding attempt |
 | attempt_status | text | no | Outcome of this attempt (success, failed) |
+| error_code | text | yes | Machine-readable error code classifying the failure (e.g., connection_refused, timeout, http_error) |
 | error_details | text | yes | Error message or reason for failure |
 
 ## Archive Tables
