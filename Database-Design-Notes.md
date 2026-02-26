@@ -92,11 +92,9 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | as4_message_id | text | no | AS4 Message ID from the inbound message |
 | as4_timestamp | timestamptz | no | AS4 `MessageInfo/Timestamp` from the incoming AS4 message (UTC). For business documents this is MLS Milestone M1 (from C2); for MLS messages this is MLS Milestone M2 (from C3). |
 | sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
-| business_document_id | text | yes | ID from the business document |
 | c4_country_code | char(2) | yes | Country of the final receiver (C4), set via reporting |
 | is_duplicate_as4 | boolean | no | Duplicate detected on AS4 Message ID level (default false) |
 | is_duplicate_sbdh | boolean | no | Duplicate detected on SBDH Instance Identifier level (default false) |
-| is_duplicate_business | boolean | no | Duplicate detected on Business Document ID level (default false) |
 | status | text | no | received, rejected, forwarding, forwarded, forward_failed, permanently_failed |
 | attempt_count | int | no | Total number of forwarding attempts so far (default 0) |
 | received_dt | timestamptz | no | When the message was received via AS4 |

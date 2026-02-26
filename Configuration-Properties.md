@@ -202,7 +202,6 @@ The actual verification logic is provided via the pluggable `IDocumentVerifier` 
 
 * **`duplicate.detection.as4.mode`**: Behavior when an AS4 Message ID duplicate is detected. Either `reject` or `store_and_flag`. Default is `reject`.
 * **`duplicate.detection.sbdh.mode`**: Behavior when an SBDH Instance Identifier duplicate is detected. Either `reject` or `store_and_flag`. Default is `reject`.
-* **`duplicate.detection.business.mode`**: Behavior when a Business Document ID duplicate is detected. Either `reject` or `store_and_flag`. Default is `store_and_flag`.
 
 # <a name="archival"></a>Archival Configuration
 

@@ -119,7 +119,7 @@ The response code included in an MLS message sent by C3 back to C2.
 
 ## Duplicate Detection Mode
 
-Configurable behavior when a duplicate is detected on any of the three detection levels.
+Configurable behavior when a duplicate is detected on either detection level.
 
 | Name | Value | Description |
 |------|-------|-------------|

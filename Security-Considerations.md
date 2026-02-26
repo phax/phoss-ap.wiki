@@ -38,13 +38,12 @@ All data entering the AP via the REST API or AS4 must be validated before proces
 
 ## Duplicate Detection and Replay Prevention
 
-Three independent levels of duplicate detection protect against message replay and retransmission:
+Two independent levels of duplicate detection protect against message replay and retransmission:
 
 | Level | What it detects | Default mode |
 |-------|-----------------|--------------|
 | AS4 Message ID | Exact same AS4 message retransmitted | `reject` |
 | SBDH Instance Identifier | Same Peppol envelope resent (different AS4 Message ID) | `reject` |
-| Business Document ID | Same business document resent (different SBDH) | `store_and_flag` |
 
 Each level is independently configurable (`reject` or `store_and_flag`) via configuration properties. In `reject` mode, the duplicate is refused at the AS4 level. In `store_and_flag` mode, it is stored but flagged in the database for downstream review.
 

@@ -6,7 +6,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 
 ## Process Steps
 
-1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on three levels (AS4 Message ID, SBDH Instance Identifier, Business Document ID) — configurable: reject or store-and-flag.
+1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on two levels (AS4 Message ID, SBDH Instance Identifier) — configurable: reject or store-and-flag.
 2. **Verify receiver is serviced** - Check whether this AP services the addressed receiver participant for the given document type and process. This is implemented via a pluggable SPI (`IReceiverCheck` or similar) — e.g., by querying the AP's own SMP registration or a local configuration. If the receiver is not serviced, an AS4 error with code `EBMS:0004` / `PEPPOL:NOT_SERVICED` is returned to C2. No database entry is created.
 3. **Store in database** - The document, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
 4. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
@@ -35,7 +35,7 @@ sequenceDiagram
 
     RA->>PS: AS4 UserMessage
 
-    PS->>DB: 1. Duplicate check (AS4, SBDH, Business)
+    PS->>DB: 1. Duplicate check (AS4, SBDH)
     DB-->>PS: result
     note over PS: If duplicate and reject mode: return AS4 error
 
@@ -155,7 +155,6 @@ sequenceDiagram
 | c4_country_code | Country of the final receiver (C4), set via reporting |
 | is_duplicate_as4 | Duplicate detected on AS4 Message ID level |
 | is_duplicate_sbdh | Duplicate detected on SBDH Instance Identifier level |
-| is_duplicate_business | Duplicate detected on Business Document ID level |
 | status | received, rejected, forwarding, forwarded, forward_failed, permanently_failed |
 | attempt_count | Total number of forwarding attempts (default 0) |
 | received_dt | When the message was received via AS4 |

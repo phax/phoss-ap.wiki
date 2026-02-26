@@ -70,11 +70,10 @@ The verification step is optional — if no plugin is configured, processing con
 
 ## Duplicate Detection
 
-Duplicate detection operates on three independent levels:
+Duplicate detection operates on two independent levels:
 
 1. **AS4 Message ID**: Detects retransmission of the exact same AS4 message.
 2. **SBDH Instance Identifier**: Detects the same Peppol business envelope sent again (potentially with a different AS4 Message ID).
-3. **Business Document ID**: Detects the same business document (e.g., same invoice number) sent again (potentially with a new SBDH).
 
 Each level is tracked independently in the database. The behavior on detection is configurable:
 - **Reject**: Duplicate messages are rejected at the AS4 level.

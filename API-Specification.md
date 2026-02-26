@@ -149,7 +149,6 @@ Returns the current status of a specific inbound transaction.
 - `c4CountryCode` — C4 country code (null if not yet reported)
 - `isDuplicateAS4` — Duplicate detected on AS4 Message ID level
 - `isDuplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
-- `isDuplicateBusiness` — Duplicate detected on Business Document ID level
 - `status` — Current transaction status (received, rejected, forwarding, forwarded, forward_failed, permanently_failed)
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received
