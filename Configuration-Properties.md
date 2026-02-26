@@ -26,6 +26,7 @@ All configuration properties are resolved according to the rules described in ht
 * [Archival Configuration](#archival)
 * [Notification Configuration](#notification)
 * [HTTP Proxy Configuration](#httpproxy)
+* [Shutdown and Startup Recovery](#shutdown)
 * [Logging and Diagnostics](#logging)
 * [Spring Boot / Server Configuration](#server)
 
@@ -226,6 +227,13 @@ These settings are needed when the AP runs behind an outbound proxy server. They
 * **`http.proxy.password`**: Optional password for proxy authentication.
 * **`http.proxy.nonProxyHosts`**: Pipe-separated list of hosts that should bypass the proxy (e.g. `localhost|127.0.0.1`).
 
+# <a name="shutdown"></a>Shutdown and Startup Recovery
+
+* **`shutdown.timeout.ms`**: Maximum time in milliseconds to wait for in-flight sending and forwarding operations to complete during graceful shutdown. After this timeout, remaining tasks are interrupted. Default is `30000` (30 seconds).
+* **`startup.recovery.enabled`**: Enable or disable stale transaction recovery at startup. When `true`, transactions left in transient states (`sending`, `forwarding`) from a previous unclean shutdown are reset to their retry-eligible states (`failed`, `forward_failed`) with `next_retry_dt = NOW()`. Default is `true`.
+
+See also the Spring Boot properties `server.shutdown` and `spring.lifecycle.timeout-per-shutdown-phase` in the [Spring Boot / Server Configuration](#server) section.
+
 # <a name="logging"></a>Logging and Diagnostics
 
 * **`phase4.dump.path`**: Directory path where AS4 message dumps (request/response) are stored for debugging purposes. If not set, no dumps are created. Example: `/var/phoss-ap/data/phase4-dumps/`.
@@ -235,6 +243,8 @@ These settings are needed when the AP runs behind an outbound proxy server. They
 Standard Spring Boot properties for configuring the embedded server.
 
 * **`server.port`**: The HTTP port on which the AP listens. Default is `8080`.
+* **`server.shutdown`**: Shutdown mode. Set to `graceful` to enable graceful shutdown (stop accepting new requests, drain in-flight requests). Default is `immediate`.
+* **`spring.lifecycle.timeout-per-shutdown-phase`**: Maximum time Spring Boot waits for the servlet container to drain in-flight HTTP requests during graceful shutdown. Example: `30s`. Default is `30s`.
 * **`server.forward-headers-strategy`**: Strategy for handling forwarded headers when running behind a reverse proxy. Set to `native` when behind a proxy.
 * **`spring.servlet.multipart.max-file-size`**: Maximum file size for multipart uploads (document submission). Example: `100MB`.
 * **`spring.servlet.multipart.max-request-size`**: Maximum request size for multipart uploads. Example: `100MB`.

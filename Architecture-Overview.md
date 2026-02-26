@@ -162,11 +162,34 @@ Transactions that are fully completed successfully are moved from the primary DB
 
 ## Graceful Shutdown
 
-On shutdown, the AP:
-1. Stops accepting new inbound AS4 messages and new outbound API submissions.
-2. Finalizes any messages currently being processed (in-flight AS4 sends and forwarding operations).
+The AP uses Spring Boot's built-in graceful shutdown (`server.shutdown=graceful`) combined with Spring `SmartLifecycle` for phased, orderly termination.
 
-This ensures no transactions are left in an inconsistent state.
+### Shutdown Phases
+
+Shutdown proceeds in three phases:
+
+1. **Stop schedulers** — The retry scheduler (outbound + inbound), archival scheduler, and reporting submission (if leader) are stopped. No new work is picked up from the database. Any work items not yet claimed remain in the DB with their `next_retry_dt` intact and will be picked up after restart (or by another instance).
+
+2. **Stop accepting new requests** — Spring Boot's graceful shutdown stops the servlet container from accepting new HTTP connections. This covers both the REST API (new outbound submissions, reporting calls) and the phase4 AS4 servlet (new inbound AS4 messages). Requests already being processed continue to completion.
+
+3. **Await in-flight operations** — The bounded `ExecutorService` thread pools used for outbound AS4 sending and inbound forwarding are shut down via `shutdown()` + `awaitTermination(timeout)`. This gives in-flight operations time to complete within the configured timeout (`shutdown.timeout.ms`). If the timeout expires, `shutdownNow()` interrupts remaining tasks.
+
+### Stale Transaction Recovery at Startup
+
+If a shutdown is not clean (e.g., process kill, timeout exceeded, crash), some transactions may be left in transient states (`sending` or `forwarding`) that no instance is actively processing. On startup, the AP runs a recovery step:
+
+- `outbound_transaction` rows with `status = 'sending'` are reset to `failed` with `next_retry_dt = NOW()` so they become immediately eligible for retry.
+- `inbound_transaction` rows with `status = 'forwarding'` are reset to `forward_failed` with `next_retry_dt = NOW()`.
+
+This query runs once at boot time, before schedulers are started. In a multi-instance deployment, each instance runs this recovery — `SKIP LOCKED` is not needed here because only one instance will encounter the stale rows of its own previous incarnation (other instances' in-flight work is still in progress and locked by their transactions). However, the recovery uses `UPDATE ... WHERE status = 'sending'` which is idempotent, so concurrent execution by multiple instances at startup is safe.
+
+### Configuration
+
+| Property | Description | Default |
+|----------|-------------|---------|
+| `server.shutdown` | Spring Boot shutdown mode. Set to `graceful`. | `immediate` |
+| `spring.lifecycle.timeout-per-shutdown-phase` | Spring Boot timeout for the servlet container drain phase. | `30s` |
+| `shutdown.timeout.ms` | Maximum time in milliseconds to wait for in-flight sending/forwarding operations to complete. | `30000` |
 
 ## Forwarding Payload
 
