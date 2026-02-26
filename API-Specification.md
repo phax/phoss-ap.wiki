@@ -61,7 +61,6 @@ Returns the current status of a specific outbound transaction.
 - `documentType` — `raw_xml` or `prebuilt_sbd`
 - `documentSize` — Size of the document in bytes
 - `documentHash` — SHA-256 hash of the document payload
-- `businessDocumentID` — ID from the business document (null if not available)
 - `c1CountryCode` — Country of the sender (C1)
 - `status` — Current transaction status (pending, rejected, sending, sent, failed, permanently_failed)
 - `attemptCount` — Total number of sending attempts so far
@@ -145,7 +144,6 @@ Returns the current status of a specific inbound transaction.
 - `processID` — Peppol Process Identifier
 - `documentSize` — Size of the received SBD in bytes
 - `documentHash` — SHA-256 hash of the received SBD payload
-- `businessDocumentID` — ID from the business document (null if not available)
 - `c4CountryCode` — C4 country code (null if not yet reported)
 - `isDuplicateAS4` — Duplicate detected on AS4 Message ID level
 - `isDuplicateSBDH` — Duplicate detected on SBDH Instance Identifier level

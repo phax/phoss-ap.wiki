@@ -113,7 +113,6 @@ sequenceDiagram
 | document_bytes | The raw document/Peppol SBDH payload |
 | document_size | Size of the document in bytes |
 | document_hash | SHA-256 hash of the document payload for integrity verification |
-| business_document_id | Optional: ID from the business document |
 | c1_country_code | Country of the sender (C1) |
 | status | pending, rejected, sending, sent, failed, permanently_failed |
 | attempt_count | Total number of sending attempts (default 0) |

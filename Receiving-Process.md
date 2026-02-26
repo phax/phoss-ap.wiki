@@ -151,7 +151,6 @@ sequenceDiagram
 | as4_message_id | AS4 Message ID from the inbound message |
 | as4_timestamp | AS4 MessageInfo/Timestamp from the incoming AS4 message (UTC). MLS Milestone M1 for business documents; M2 for MLS messages. |
 | sbdh_instance_id | Peppol SBDH Instance Identifier |
-| business_document_id | Optional: ID from the business document |
 | c4_country_code | Country of the final receiver (C4), set via reporting |
 | is_duplicate_as4 | Duplicate detected on AS4 Message ID level |
 | is_duplicate_sbdh | Duplicate detected on SBDH Instance Identifier level |

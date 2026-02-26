@@ -44,7 +44,6 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | document_bytes | bytea | no | The raw document/Peppol SBDH payload |
 | document_size | bigint | no | Size of the document in bytes |
 | document_hash | char(64) | no | SHA-256 hash of the document payload for integrity verification |
-| business_document_id | text | yes | ID from the business document |
 | c1_country_code | char(2) | no | Country of the sender (C1) |
 | status | text | no | pending, rejected, sending, sent, failed, permanently_failed |
 | attempt_count | int | no | Total number of sending attempts so far (default 0) |

@@ -23,8 +23,8 @@ Indicates how the outbound document was submitted by the Sender Backend.
 
 | Name | Value | Description |
 |------|-------|-------------|
-| Raw XML | `raw` | Raw business document — the AP creates the SBDH envelope |
-| Pre-built SBD | `sbd` | Complete Standard Business Document with SBDH already present |
+| Raw XML | `raw_xml` | Raw business document — the AP creates the SBDH envelope |
+| Pre-built SBD | `prebuilt_sbd` | Complete Standard Business Document with SBDH already present |
 
 ---
 
