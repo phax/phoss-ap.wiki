@@ -8,7 +8,7 @@ This page assembles all parts of the phoss-ap architecture where security needs 
 
 ## API Authentication
 
-The REST API is the primary external interface for the Sender Backend (outbound submission) and the Receiver Backend (inbound reporting). All API endpoints must be protected.
+The REST API is the primary external interface for the Sender Backend (C2, outbound submission) and the Receiver Backend (C3, inbound reporting). All API endpoints must be protected.
 
 - **Authentication mechanism**: API token via `X-Token` HTTP header, configured via `phase4.api.requiredtoken`. The token must be present.
 - **Scope**: All outbound and inbound API endpoints (submit, status query, reporting).

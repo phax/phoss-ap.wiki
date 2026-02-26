@@ -27,8 +27,8 @@ phoss-ap operates exclusively on the **C2-to-C3 boundary**. It does not implemen
 - **Receiver Backend**: An internal system within C3 that receives documents from the AP after inbound reception.
 
 ```
-[Sender Backend] --> [phoss-ap (C2)] --AS4--> [Remote AP (C3)]
-[Remote AP (C2)] --AS4--> [phoss-ap (C3)] --> [Receiver Backend]
+[Sender Backend (C2)] --> [phoss-ap (C2)] --AS4--> [Remote AP (C3)]
+[Remote AP (C2)] --AS4--> [phoss-ap (C3)] --> [Receiver Backend (C3)]
 ```
 
 ## Sending Input Modes

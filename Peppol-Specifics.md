@@ -126,8 +126,8 @@ Peppol requires APs to submit periodic **Transaction Status Reports (TSR)** and 
 
 Peppol requires country codes for reporting purposes:
 
-- **C1 country code**: Country of the original sender. Provided by the Sender Backend at submission time (or extracted from SBDH). Stored in `outbound_transaction`.
-- **C4 country code**: Country of the final receiver. Provided by the Receiver Backend either synchronously (HTTP response) or asynchronously (reporting API call). Stored in `inbound_transaction`.
+- **C1 country code**: Country of the original sender (C1). Provided by the Sender Backend (C2) at submission time (or extracted from SBDH). Stored in `outbound_transaction`.
+- **C4 country code**: Country of the final receiver (C4). Provided by the Receiver Backend (C3) either synchronously (HTTP response) or asynchronously (reporting API call). Stored in `inbound_transaction`.
 
 **Difference in other networks**: These are Peppol reporting requirements. Other networks may not need corner-specific country tracking.
 
@@ -168,8 +168,8 @@ phoss-ap uses the Peppol 4-corner model throughout:
 | C2 | Sender Access Point |
 | C3 | Receiver Access Point |
 | C4 | Receiver (business entity) |
-| Sender Backend | System at C1/C2 that submits documents to the AP |
-| Receiver Backend | System at C3/C4 that receives documents from the AP |
+| Sender Backend | Internal system within C2 that submits documents to the AP |
+| Receiver Backend | Internal system within C3 that receives documents from the AP |
 
 **Difference in other networks**: Different terminology (e.g., "gateway", "connector", "node"), potentially a different number of corners (3-corner, 2-corner).
 
