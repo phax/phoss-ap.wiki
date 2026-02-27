@@ -109,7 +109,7 @@ sequenceDiagram
 | doc_type_id | Peppol Document Type Identifier |
 | process_id | Peppol Process Identifier |
 | sbdh_instance_id | Peppol SBDH Instance Identifier |
-| document_type | Type of the submitted document (raw_xml, prebuilt_sbd) |
+| source_type | How the document was submitted: raw_xml (AP creates SBDH) or prebuilt_sbd (SBDH already present) |
 | document_bytes | The raw document/Peppol SBDH payload |
 | document_size | Size of the document in bytes |
 | document_hash | SHA-256 hash of the document payload for integrity verification |

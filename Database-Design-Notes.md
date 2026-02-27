@@ -40,7 +40,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | doc_type_id | text | no | Peppol Document Type Identifier |
 | process_id | text | no | Peppol Process Identifier |
 | sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
-| document_type | text | no | Type of the submitted document (raw_xml, prebuilt_sbd) |
+| source_type | text | no | How the document was submitted: raw_xml (AP creates SBDH) or prebuilt_sbd (SBDH already present) |
 | document_bytes | bytea | no | The raw document/Peppol SBDH payload |
 | document_size | bigint | no | Size of the document in bytes |
 | document_hash | char(64) | no | SHA-256 hash of the document payload for integrity verification |

@@ -58,7 +58,7 @@ Returns the current status of a specific outbound transaction.
 - `receiverID` — Peppol Participant ID of the receiver
 - `docTypeID` — Peppol Document Type Identifier
 - `processID` — Peppol Process Identifier
-- `documentType` — `raw_xml` or `prebuilt_sbd`
+- `sourceType` — How the document was submitted: `raw_xml` (AP creates SBDH) or `prebuilt_sbd` (SBDH already present)
 - `documentSize` — Size of the document in bytes
 - `documentHash` — SHA-256 hash of the document payload
 - `c1CountryCode` — Country of the sender (C1)
