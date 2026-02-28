@@ -73,38 +73,38 @@ These properties configure the SMP client used for outbound SMP lookups (to reso
 
 PostgreSQL is the required database. The database schema is managed automatically via Flyway.
 
-JDBC configuration properties are defined by `JdbcConfigurationConfig` from ph-db. All properties use the prefix `jdbc.`.
+JDBC configuration properties are defined by `JdbcConfigurationConfig` from ph-db. All properties use the prefix `phossap.jdbc.`.
 
-* **`jdbc.database-type`**: The target database type. Must be `PostgreSQL`.
-* **`jdbc.driver`**: The JDBC driver class. For PostgreSQL use `org.postgresql.Driver`.
-* **`jdbc.url`**: The JDBC URL of the database. Example: `jdbc:postgresql://localhost:5432/phossap`.
-* **`jdbc.user`**: The database user.
-* **`jdbc.password`**: The password of the database user.
-* **`jdbc.schema`**: The database schema to use. Default is `public`.
-* **`jdbc.execution-time-warning.enabled`**: Enable or disable logging of long-running JDBC transactions. Default is `true`.
-* **`jdbc.execution-time-warning.ms`**: Threshold in milliseconds for the long-running JDBC transaction warning. Default is `1000`.
-* **`jdbc.debug.connections`**: Enable or disable debug logging of JDBC connection lifecycle (open/close). Default is `false`.
-* **`jdbc.debug.transactions`**: Enable or disable debug logging of JDBC transactions (begin/commit/rollback). Default is `false`.
-* **`jdbc.debug.sql`**: Enable or disable debug logging of executed SQL statements. Default is `false`.
+* **`phossap.jdbc.database-type`**: The target database type. Must be `PostgreSQL`.
+* **`phossap.jdbc.driver`**: The JDBC driver class. For PostgreSQL use `org.postgresql.Driver`.
+* **`phossap.jdbc.url`**: The JDBC URL of the database. Example: `jdbc:postgresql://localhost:5432/phossap`.
+* **`phossap.jdbc.user`**: The database user.
+* **`phossap.jdbc.password`**: The password of the database user.
+* **`phossap.jdbc.schema`**: The database schema to use. Default is `public`.
+* **`phossap.jdbc.execution-time-warning.enabled`**: Enable or disable logging of long-running JDBC transactions. Default is `true`.
+* **`phossap.jdbc.execution-time-warning.ms`**: Threshold in milliseconds for the long-running JDBC transaction warning. Default is `1000`.
+* **`phossap.jdbc.debug.connections`**: Enable or disable debug logging of JDBC connection lifecycle (open/close). Default is `false`.
+* **`phossap.jdbc.debug.transactions`**: Enable or disable debug logging of JDBC transactions (begin/commit/rollback). Default is `false`.
+* **`phossap.jdbc.debug.sql`**: Enable or disable debug logging of executed SQL statements. Default is `false`.
 
 ## Connection Pooling
 
-* **`jdbc.pooling.max-connections`**: Maximum number of active connections in the pool. Default is `8`.
-* **`jdbc.pooling.max-wait.millis`**: Maximum milliseconds to wait for a connection from the pool before throwing an exception. Default is `10000`.
-* **`jdbc.pooling.between-evictions-runs.millis`**: Milliseconds between runs of the idle connection evictor. Default is `300000`.
-* **`jdbc.pooling.min-evictable-idle.millis`**: Minimum idle time in milliseconds before a connection is eligible for eviction. Default is `1800000`.
-* **`jdbc.pooling.remove-abandoned-timeout.millis`**: Timeout in milliseconds before an abandoned connection can be removed. Default is `300000`.
+* **`phossap.jdbc.pooling.max-connections`**: Maximum number of active connections in the pool. Default is `8`.
+* **`phossap.jdbc.pooling.max-wait.millis`**: Maximum milliseconds to wait for a connection from the pool before throwing an exception. Default is `10000`.
+* **`phossap.jdbc.pooling.between-evictions-runs.millis`**: Milliseconds between runs of the idle connection evictor. Default is `300000`.
+* **`phossap.jdbc.pooling.min-evictable-idle.millis`**: Minimum idle time in milliseconds before a connection is eligible for eviction. Default is `1800000`.
+* **`phossap.jdbc.pooling.remove-abandoned-timeout.millis`**: Timeout in milliseconds before an abandoned connection can be removed. Default is `300000`.
 
 ## Flyway
 
 Configuration properties for Flyway database migrations, as defined by `FlywayConfigurationBuilderConfig` from ph-db. All properties use the prefix `flyway.` and fall back to the main JDBC properties if not explicitly set.
 
-* **`flyway.enabled`**: Enable or disable Flyway database migrations on startup. Default is `true`.
-* **`flyway.jdbc.url`**: Optional separate JDBC URL for Flyway migrations. Falls back to `jdbc.url` if not set.
-* **`flyway.jdbc.user`**: Optional separate database user for Flyway. Falls back to `jdbc.user` if not set.
-* **`flyway.jdbc.password`**: Optional separate database password for Flyway. Falls back to `jdbc.password` if not set.
-* **`flyway.jdbc.schema-create`**: Whether Flyway should attempt to create the database schema. Default is `false`.
-* **`flyway.baseline.version`**: The Flyway baseline version (integer). Used when baselining an existing database. Default is `0`.
+* **`phossap.flyway.enabled`**: Enable or disable Flyway database migrations on startup. Default is `true`.
+* **`phossap.flyway.jdbc.url`**: Optional separate JDBC URL for Flyway migrations. Falls back to `phossap.jdbc.url` if not set.
+* **`phossap.flyway.jdbc.user`**: Optional separate database user for Flyway. Falls back to `phossap.jdbc.user` if not set.
+* **`phossap.flyway.jdbc.password`**: Optional separate database password for Flyway. Falls back to `phossap.jdbc.password` if not set.
+* **`phossap.flyway.jdbc.schema-create`**: Whether Flyway should attempt to create the database schema. Default is `false`.
+* **`phossap.flyway.baseline.version`**: The Flyway baseline version (integer). Used when baselining an existing database. Default is `0`.
 
 # <a name="api"></a>API Configuration
 
@@ -121,12 +121,9 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 
 # <a name="forwarding"></a>Forwarding Configuration
 
-* **`forwarding.mode`**: The forwarding mode to use for delivering received documents to the Receiver Backend. One of: `http_post_async`, `http_post_sync`, `s3_link`, `sftp`. This is configured per AP instance — exactly one mode per deployment.
-
 ## <a name="forwarding-http"></a>HTTP POST Forwarding
 
-Applicable when `forwarding.mode` is `http_post_async` or `http_post_sync`.
-
+* **`forwarding.http.mode`**: Defines whether the mode is synchronous (`sync`) or asynchrounos (`async`) 
 * **`forwarding.http.endpoint`**: The URL of the Receiver Backend endpoint to POST the SBD to.
 
 The HTTP client used for forwarding is configured via `HttpClientSettingsConfig` from ph-web with the prefix `forwarding.`. All properties below are optional and have sensible defaults.
@@ -168,8 +165,6 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 
 ## <a name="forwarding-s3"></a>S3 Forwarding
 
-Applicable when `forwarding.mode` is `s3_link`.
-
 * **`forwarding.s3.bucket`**: The S3 bucket name where received SBDs are stored.
 * **`forwarding.s3.region`**: The AWS region of the S3 bucket (e.g. `eu-central-1`).
 * **`forwarding.s3.access-key-id`**: AWS access key ID for S3 access. Optional if using IAM roles.
@@ -177,8 +172,6 @@ Applicable when `forwarding.mode` is `s3_link`.
 * **`forwarding.s3.key-prefix`**: Optional prefix (folder path) for S3 object keys.
 
 ## <a name="forwarding-sftp"></a>SFTP Forwarding
-
-Applicable when `forwarding.mode` is `sftp`. Host connection properties follow the `SftpSettingsHost` model from ph-oton (`createFromConfig()`) using the prefix `forwarding.sftp.`.
 
 * **`forwarding.sftp.host`**: The hostname or IP address of the SFTP server.
 * **`forwarding.sftp.port`**: The port of the SFTP server. Default is `22`.
