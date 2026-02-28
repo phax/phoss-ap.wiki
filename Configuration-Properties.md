@@ -128,8 +128,43 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 Applicable when `forwarding.mode` is `http_post_async` or `http_post_sync`.
 
 * **`forwarding.http.endpoint`**: The URL of the Receiver Backend endpoint to POST the SBD to.
-* **`forwarding.http.connection-timeout.ms`**: Connection timeout in milliseconds for the HTTP POST. Default is `5000`.
-* **`forwarding.http.response-timeout.ms`**: Response timeout in milliseconds for the HTTP POST. Default is `30000`.
+
+The HTTP client used for forwarding is configured via `HttpClientSettingsConfig` from ph-web with the prefix `forwarding.`. All properties below are optional and have sensible defaults.
+
+### Timeouts
+
+* **`forwarding.http.timeout.connect.millis`** (or `.seconds`, `.minutes`, `.hours`): Connect timeout for the HTTP POST.
+* **`forwarding.http.timeout.response.millis`** (or `.seconds`, `.minutes`, `.hours`): Response/read timeout for the HTTP POST.
+* **`forwarding.http.timeout.connectionrequest.millis`** (or `.seconds`, `.minutes`, `.hours`): Timeout for obtaining a connection from the pool.
+
+### Retry
+
+* **`forwarding.http.retry.count`**: Number of HTTP-level retries (integer, >= 0). Not set by default.
+* **`forwarding.http.retry.interval.millis`** (or `.seconds`, `.minutes`, `.hours`): Interval between HTTP-level retries.
+* **`forwarding.http.retry.always`**: Whether to retry on all failures (boolean). Default is the HttpClient default.
+
+### Proxy
+
+* **`forwarding.http.proxy.enabled`**: Enable a separate HTTP proxy for forwarding requests. Default is `false`.
+* **`forwarding.http.proxy.host`**: Proxy hostname.
+* **`forwarding.http.proxy.port`**: Proxy port (integer).
+* **`forwarding.http.proxy.username`**: Proxy authentication username.
+* **`forwarding.http.proxy.password`**: Proxy authentication password.
+* **`forwarding.http.proxy.nonProxyHosts`**: Pipe-separated list of hosts that bypass the proxy.
+
+### TLS
+
+* **`forwarding.http.tls.checks.disabled`**: Disable all TLS checks (hostname + certificate). Default is `false`. **Security risk — use only for testing.**
+* **`forwarding.http.tls.hostname-check.disabled`**: Disable TLS hostname verification only. Default is `false`.
+* **`forwarding.http.tls.certificate-check.disabled`**: Disable TLS certificate verification only. Default is `false`.
+
+### Miscellaneous
+
+* **`forwarding.http.useragent`**: Custom User-Agent header for forwarding requests.
+* **`forwarding.http.follow-redirects`**: Whether to follow HTTP redirects. Default is the HttpClient default.
+* **`forwarding.http.keep-alive`**: Whether to use HTTP keep-alive connections. Default is the HttpClient default.
+* **`forwarding.http.dnsclientcache.use`**: Whether to use the DNS client cache.
+* **`forwarding.http.protocol-upgrade.enabled`**: Enable HTTP/2 protocol upgrade. Default is the HttpClient default.
 
 ## <a name="forwarding-s3"></a>S3 Forwarding
 
@@ -140,7 +175,6 @@ Applicable when `forwarding.mode` is `s3_link`.
 * **`forwarding.s3.access-key-id`**: AWS access key ID for S3 access. Optional if using IAM roles.
 * **`forwarding.s3.secret-access-key`**: AWS secret access key for S3 access. Optional if using IAM roles.
 * **`forwarding.s3.key-prefix`**: Optional prefix (folder path) for S3 object keys.
-* **`forwarding.s3.link.endpoint`**: The URL of the Receiver Backend endpoint to notify with the S3 reference.
 
 ## <a name="forwarding-sftp"></a>SFTP Forwarding
 
