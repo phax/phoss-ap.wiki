@@ -12,6 +12,7 @@ Spring is used **only** in the webapp module (Spring Boot application entry poin
 graph TD
     parent[phoss-ap-parent]
     api[phoss-ap-api]
+    basic[phoss-ap-basic]
     db[phoss-ap-db]
     core[phoss-ap-core]
     fhttp[phoss-ap-forwarding-http]
@@ -20,6 +21,7 @@ graph TD
     webapp[phoss-ap-webapp]
 
     api --> parent
+    basic --> parent
     db --> parent
     core --> parent
     fhttp --> parent
@@ -27,6 +29,7 @@ graph TD
     fsftp --> parent
     webapp --> parent
 
+    basic --> api
     db --> api
     core --> api
     core --> db
@@ -62,6 +65,14 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 - Callback interfaces (`onSuccessfulAS4Sending`, etc.)
 
 **Dependencies:** Minimal — ph-commons only.
+
+### phoss-ap-basic
+
+Basic implementations and utilities that build on the API layer. This module provides reusable building blocks that don't require database or framework dependencies.
+
+**Dependencies:** phoss-ap-api.
+
+**No Spring dependencies in this module.**
 
 ### phoss-ap-db
 
@@ -155,6 +166,7 @@ A deployment includes:
 ```
 phoss-ap-parent
   └── phoss-ap-api
+  └── phoss-ap-basic
   └── phoss-ap-db
   └── phoss-ap-core
   └── phoss-ap-forwarding-{http|s3|sftp}   (one of these)
