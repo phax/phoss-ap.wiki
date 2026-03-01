@@ -7,7 +7,7 @@ phoss-ap is an open-source Peppol Access Point built on [phase4](https://github.
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
 | AS4 Engine | phase4 | AS4 message sending and receiving |
-| Database | PostgreSQL | Persistent storage of transactions, metadata, and reporting data |
+| Database | PostgreSQL | Persistent storage of transaction metadata, file path references, and reporting data |
 | API | Spring Boot REST | Inbound API for triggering sends and reporting |
 | Verification | Pluggable SPI (optional) | Validation of outbound and inbound documents before processing |
 | Forwarding | Pluggable (per instance) | Delivering received documents to the Receiver Backend |
@@ -63,8 +63,8 @@ This check occurs **before** database storage and document verification, ensurin
 
 Both outbound and inbound documents can optionally be verified before further processing. Verification is implemented via a generic plugin-like SPI (`IDocumentVerifier` or similar) defined in phoss-ap-api.
 
-- **Outbound**: After storing the document in the database, the verification plugin is invoked before AS4 sending. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no sending attempt is made.
-- **Inbound**: After storing the received document in the database, the verification plugin is invoked before forwarding to the Receiver Backend. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no forwarding attempt is made.
+- **Outbound**: After storing the document to disk and recording its path in the database, the verification plugin is invoked before AS4 sending. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no sending attempt is made.
+- **Inbound**: After storing the received document to disk and recording its path in the database, the verification plugin is invoked before forwarding to the Receiver Backend. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no forwarding attempt is made.
 
 The verification step is optional — if no plugin is configured, processing continues without verification. Multiple verification plugins can be chained (all must pass).
 
@@ -158,7 +158,7 @@ Notifications are triggered by the instance that performs the action (e.g., the 
 
 ## Archival
 
-Transactions that are fully completed successfully are moved from the primary DB tables to backup/archive tables to prevent table bloat. Failed transactions remain in the primary tables.
+Transactions that are fully completed successfully are moved from the primary DB tables to backup/archive tables to prevent table bloat. The archive rows reference the same document files on disk via `document_path`. Failed transactions remain in the primary tables. File cleanup for archived documents is a separate future concern.
 
 ## Graceful Shutdown
 

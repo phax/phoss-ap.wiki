@@ -8,7 +8,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 
 1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on two levels (AS4 Message ID, SBDH Instance Identifier) — configurable: reject or store-and-flag.
 2. **Verify receiver is serviced** - Check whether this AP services the addressed receiver participant for the given document type and process. This is implemented via a pluggable SPI (`IReceiverCheck` or similar) — e.g., by querying the AP's own SMP registration or a local configuration. If the receiver is not serviced, an AS4 error with code `EBMS:0004` / `PEPPOL:NOT_SERVICED` is returned to C2. No database entry is created.
-3. **Store in database** - The document, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
+3. **Store document and metadata** - The document is written to disk under `storage.inbound.path` and the file path, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
 4. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
 5. **Optional verification** - The received document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no forwarding attempt is made. An MLS response with code RE (Rejection) is sent back to C2.
 6. **Forward to Receiver Backend** - Deliver the SBD via the configured forwarding mode (per AP instance):
@@ -43,7 +43,7 @@ sequenceDiagram
     RC-->>PS: result
     note over PS: If not serviced: return AS4 error PEPPOL:NOT_SERVICED
 
-    PS->>DB: 3. Store doc in inbound_transaction (incl. MLS config)
+    PS->>DB: 3. Store doc to disk + insert inbound_transaction (incl. MLS config)
     note over PS: If store fails: return AS4 error
     DB-->>PS: stored OK
 
@@ -145,7 +145,7 @@ sequenceDiagram
 | receiver_id | Peppol Participant ID of the receiver |
 | doc_type_id | Peppol Document Type Identifier |
 | process_id | Peppol Process Identifier |
-| document_bytes | The raw received SBD (SBDH + business document) |
+| document_path | Absolute path to the document file on disk |
 | document_size | Size of the received SBD in bytes |
 | document_hash | SHA-256 hash of the received SBD payload for integrity verification |
 | as4_message_id | AS4 Message ID from the inbound message |

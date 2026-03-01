@@ -36,6 +36,7 @@ graph TD
     fhttp --> api
     fs3 --> api
     fsftp --> api
+    fsftp --> basic
     webapp --> core
     webapp -.-> fhttp
     webapp -.-> fs3
@@ -70,6 +71,10 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 
 Basic implementations and utilities that build on the API layer. This module provides reusable building blocks that don't require database or framework dependencies.
 
+**Contains:**
+- `DocumentStorageHelper` — utility for writing, reading, and deleting document files on disk (used by both core and forwarding modules)
+- HTTP proxy configuration helper
+
 **Dependencies:** phoss-ap-api.
 
 **No Spring dependencies in this module.**
@@ -97,8 +102,8 @@ Database access layer for PostgreSQL using ph-db (JDBC wrapper).
 Core business logic and orchestration. This is the central module that ties together AS4 sending/receiving, DB operations, retry scheduling, MLS handling, and reporting.
 
 **Contains:**
-- Outbound orchestration: receive from API → store → verify (optional) → send via phase4 → record attempt → trigger reporting
-- Inbound orchestration: receive via phase4 servlet → duplicate check → receiver check → store → verify (optional) → forward → record attempt → reporting
+- Outbound orchestration: receive from API → store document to disk → record in DB → verify (optional) → send via phase4 → record attempt → trigger reporting
+- Inbound orchestration: receive via phase4 servlet → duplicate check → receiver check → store document to disk → record in DB → verify (optional) → forward → record attempt → reporting
 - MLS handling: generate MLS responses (as C3), receive and correlate MLS responses (as C2)
 - Retry scheduler: periodic retry of failed outbound sends and failed inbound forwarding
 - Archival scheduler: move completed transactions to archive tables
@@ -141,7 +146,7 @@ SFTP forwarding implementation.
 **Contains:**
 - SFTP uploader — uploads the SBD to a configured SFTP server using ph-jsch abstractions (`SftpRunner`, `ISftp`, `ISessionFactory`)
 
-**Dependencies:** phoss-ap-api, ph-jsch (`com.helger.web:ph-jsch`).
+**Dependencies:** phoss-ap-api, phoss-ap-basic, ph-jsch (`com.helger.web:ph-jsch`).
 
 **No Spring dependencies in this module.**
 

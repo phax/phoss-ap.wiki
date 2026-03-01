@@ -7,7 +7,7 @@ The sending process handles outbound Peppol document transmission from the Sende
 ## Process Steps
 
 1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, or pre-built SBD). Optionally includes an MLS_TO override.
-2. **Store in database** - The document and metadata are persisted to the `outbound_transaction` table in PostgreSQL.
+2. **Store document and metadata** - The document is written to disk under `storage.outbound.path` and the file path and metadata are persisted to the `outbound_transaction` table in PostgreSQL.
 3. **Optional verification** - The document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no sending attempt is made.
 4. **AS4 sending via phase4** - SMP lookup, SBDH creation (if needed, including MLS_TO in SBDH extensions), AS4 message construction, signing, and transmission. The synchronous AS4 receipt is checked.
 5. **Record sending attempt** - Insert a row into `outbound_sending_attempt` with the outcome (AS4 Message ID, Receipt Message ID, HTTP status code, or error details). Update the parent `outbound_transaction` status accordingly.
@@ -110,7 +110,7 @@ sequenceDiagram
 | process_id | Peppol Process Identifier |
 | sbdh_instance_id | Peppol SBDH Instance Identifier |
 | source_type | How the document was submitted: raw_xml (AP creates SBDH) or prebuilt_sbd (SBDH already present) |
-| document_bytes | The raw document/Peppol SBDH payload |
+| document_path | Absolute path to the document file on disk |
 | document_size | Size of the document in bytes |
 | document_hash | SHA-256 hash of the document payload for integrity verification |
 | c1_country_code | Country of the sender (C1) |

@@ -98,14 +98,21 @@ All external communication should use TLS:
 
 ### Database
 
-- **Document payloads** (`document_bytes`): Both outbound and inbound documents are stored as `bytea` in PostgreSQL. These may contain sensitive business data (invoices, orders, etc.).
+- **Document paths** (`document_path`): The database stores absolute file paths referencing document files on disk. The actual document content (which may contain sensitive business data such as invoices and orders) is stored as files in the configured storage directories (`storage.inbound.path`, `storage.outbound.path`).
 - **Document hashes** (`document_hash`): SHA-256 hashes stored for integrity verification.
-- **Metadata**: Sender/receiver IDs, document type IDs, and process IDs are stored alongside the payload.
+- **Metadata**: Sender/receiver IDs, document type IDs, and process IDs are stored alongside the file path reference.
 - **Recommendation**: Enable PostgreSQL Transparent Data Encryption (TDE) or full-disk encryption for the database volume. Restrict database access to the AP service account with least-privilege permissions.
+
+### Document storage directories
+
+- **Inbound documents** are stored under `storage.inbound.path` (default `/var/phoss-ap/inbound`).
+- **Outbound documents** are stored under `storage.outbound.path` (default `/var/phoss-ap/outbound`).
+- **Risk**: These directories contain the full document payloads — invoices, orders, and other sensitive business data.
+- **Recommendation**: Restrict file system permissions on the storage directories to the AP service account only. Use full-disk encryption or an encrypted file system for the storage volume. Apply the same backup and retention policies as for the database.
 
 ### Archive tables
 
-- Completed transactions are moved to archive tables. The same security requirements apply — archived data retains the full payload and metadata.
+- Completed transactions are moved to archive tables. The archive rows reference the same document files on disk via `document_path`. The same security requirements apply to both the archived database rows and the referenced files.
 - Permanently failed and rejected transactions remain in the primary tables.
 
 ### phase4 message dumps

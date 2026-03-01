@@ -12,6 +12,7 @@ All configuration properties are resolved according to the rules described in ht
 * [SMP Client Configuration](#smpclient)
 * [Database Configuration](#database)
 * [API Configuration](#api)
+* [Document Storage](#storage)
 * [Sending Configuration](#sending)
 * [Receiving Configuration](#receiving)
 * [Forwarding Configuration](#forwarding)
@@ -110,6 +111,13 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 
 * **`phase4.endpoint.address`**: The public AS4 endpoint URL of this AP (e.g. `https://ap.example.com/as4`). Used by phase4 for endpoint comparison and in reporting.
 * **`phase4.api.requiredtoken`**: The API token required for authenticating REST API calls (sent via `X-Token` header). If empty or not set, API authentication is disabled.
+
+# <a name="storage"></a>Document Storage
+
+Document payloads (SBD files) are stored as flat files on disk rather than in the database. The following properties configure the base directories for inbound and outbound document files.
+
+* **`storage.inbound.path`**: Absolute path to the directory where inbound document files are stored. Default is `/var/phoss-ap/inbound`. The directory is created automatically if it does not exist.
+* **`storage.outbound.path`**: Absolute path to the directory where outbound document files are stored. Default is `/var/phoss-ap/outbound`. The directory is created automatically if it does not exist.
 
 # <a name="sending"></a>Sending Configuration
 
