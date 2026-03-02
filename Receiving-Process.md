@@ -11,11 +11,11 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 3. **Store document and metadata** - The document is written to disk under `storage.inbound.path` and the file path, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in PostgreSQL.
 4. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
 5. **Optional verification** - The received document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no forwarding attempt is made. An MLS response with code RE (Rejection) is sent back to C2.
-6. **Forward to Receiver Backend** - Deliver the SBD via the configured forwarding mode (per AP instance):
-   - HTTP POST (async reporting)
-   - HTTP POST with sync response (C4 country code in response)
-   - S3 + link forwarding
-   - SFTP
+6. **Forward to Receiver Backend** - Deliver the SBD via the forwarding mode configured by the `forwarding.mode` property:
+   - `http_post_async` — HTTP POST (async reporting)
+   - `http_post_sync` — HTTP POST with sync response (C4 country code in response)
+   - `s3_link` — S3 + link forwarding
+   - `sftp` — SFTP
 7. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
 8. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
 9. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).

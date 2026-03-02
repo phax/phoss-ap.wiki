@@ -10,7 +10,7 @@ phoss-ap is an open-source Peppol Access Point built on [phase4](https://github.
 | Database | PostgreSQL | Persistent storage of transaction metadata, file path references, and reporting data |
 | API | Spring Boot REST | Inbound API for triggering sends and reporting |
 | Verification | Pluggable SPI (optional) | Validation of outbound and inbound documents before processing |
-| Forwarding | Pluggable (per instance) | Delivering received documents to the Receiver Backend |
+| Forwarding | Config-driven (`forwarding.mode`) | Delivering received documents to the Receiver Backend |
 | Retry | Customizable Java interfaces | Automatic retry of failed sends and failed forwarding |
 | Notifications | Generic Java interface | Alerting on permanent failures |
 | Reporting | peppol-reporting | Peppol TSR/EUSR generation |
@@ -40,7 +40,7 @@ The AP accepts outbound documents from the Sender Backend via its API in two for
 
 ## Receiving Forwarding Modes
 
-Received documents are forwarded to the Receiver Backend. The forwarding mode is configured **per AP instance** (one mode per deployment):
+Received documents are forwarded to the Receiver Backend. The forwarding mode is selected at runtime via the `forwarding.mode` configuration property. All implementations are included in a single `phoss-ap-forwarding` module. Valid modes:
 
 1. **HTTP POST (async reporting)**: Document is POSTed to the Receiver Backend. The Receiver Backend calls the reporting API asynchronously later.
 2. **HTTP POST (sync reporting)**: Document is POSTed to the Receiver Backend. The Receiver Backend responds synchronously with the C4 country code, and the AP triggers reporting immediately.

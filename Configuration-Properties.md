@@ -129,9 +129,10 @@ Document payloads (SBD files) are stored as flat files on disk rather than in th
 
 # <a name="forwarding"></a>Forwarding Configuration
 
+* **`forwarding.mode`**: (Required) Selects the active forwarding implementation. One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`. Must be explicitly configured — there is no default.
+
 ## <a name="forwarding-http"></a>HTTP POST Forwarding
 
-* **`forwarding.http.mode`**: Defines whether the mode is synchronous (`sync`) or asynchrounos (`async`) 
 * **`forwarding.http.endpoint`**: The URL of the Receiver Backend endpoint to POST the SBD to.
 
 The HTTP client used for forwarding is configured via `HttpClientSettingsConfig` from ph-web with the prefix `forwarding.`. All properties below are optional and have sensible defaults.
@@ -228,12 +229,10 @@ The actual verification logic is provided via the pluggable `IDocumentVerifier` 
 
 # <a name="reporting"></a>Reporting Configuration
 
-* **`peppol.reporting.senderid`**: The Peppol Participant ID used as the sender of Peppol Reporting messages (TSR/EUSR).
-* **`peppol.reporting.scheduled`**: Enable or disable scheduled automatic Peppol Reporting submission. Default is `true`. In a multi-instance deployment, only the reporting leader instance should have this set to `true` (see `reporting.leader.enabled`).
-* **`reporting.leader.enabled`**: Controls whether this instance acts as the reporting leader. When `true`, this instance is responsible for submitting Peppol reports on schedule. In a multi-instance deployment, exactly one instance should have this set to `true`. Default is `false`.
+* **`peppol.reporting.schedule.enabled`**: Enable or disable the reporting schedule. Default is `true`.
 * **`peppol.reporting.schedule.day-of-month`**: Day of the month on which reporting is submitted (1-31). Default is `2`.
-* **`peppol.reporting.schedule.hour`**: Hour of the day at which reporting is submitted (0-23). Default is `5`.
-* **`peppol.reporting.schedule.minute`**: Minute of the hour at which reporting is submitted (0-59). Default is `0`.
+* **`peppol.reporting.schedule.hour`**: Hour of the day at which reporting is submitted (0-23). Default is `6`.
+* **`peppol.reporting.schedule.minute`**: Minute of the hour at which reporting is submitted (0-59). Default is `7`.
 
 # <a name="duplicatedetection"></a>Duplicate Detection Configuration
 

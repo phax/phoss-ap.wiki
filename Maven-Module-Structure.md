@@ -14,37 +14,29 @@ graph TD
     api[phoss-ap-api]
     basic[phoss-ap-basic]
     db[phoss-ap-db]
+    fwd[phoss-ap-forwarding]
     core[phoss-ap-core]
-    fhttp[phoss-ap-forwarding-http]
-    fs3[phoss-ap-forwarding-s3]
-    fsftp[phoss-ap-forwarding-sftp]
     webapp[phoss-ap-webapp]
 
     api --> parent
     basic --> parent
     db --> parent
+    fwd --> parent
     core --> parent
-    fhttp --> parent
-    fs3 --> parent
-    fsftp --> parent
     webapp --> parent
 
     basic --> api
     db --> api
+    fwd --> api
+    fwd --> basic
     core --> api
     core --> db
-    fhttp --> api
-    fs3 --> api
-    fsftp --> api
-    fsftp --> basic
+    core --> fwd
     webapp --> core
-    webapp -.-> fhttp
-    webapp -.-> fs3
-    webapp -.-> fsftp
+    webapp --> fwd
 ```
 
 Straight lines mean "depends on".
-Dashed lines indicate that exactly one forwarding module is included per deployment.
 
 ## Modules
 
@@ -115,38 +107,17 @@ Core business logic and orchestration. This is the central module that ties toge
 
 **No Spring dependencies in this module.**
 
-### phoss-ap-forwarding-http
+### phoss-ap-forwarding
 
-HTTP POST forwarding implementation.
+All forwarding implementations in a single module. The active forwarding mode is selected at runtime via the `forwarding.mode` configuration property.
 
 **Contains:**
 - HTTP POST forwarder (async reporting variant) — posts SBD to configured endpoint
 - HTTP POST forwarder (sync reporting variant) — posts SBD, reads C4 country code from response
-
-**Dependencies:** phoss-ap-api, Apache HttpClient.
-
-**No Spring dependencies in this module.**
-
-### phoss-ap-forwarding-s3
-
-S3 storage + link forwarding implementation.
-
-**Contains:**
 - S3 uploader — stores the SBD in a configured S3 bucket
-- Link forwarder — notifies the Receiver Backend with the S3 reference/URL
+- SFTP uploader — uploads the SBD to a configured SFTP server using ph-jsch abstractions
 
-**Dependencies:** phoss-ap-api, AWS SDK for S3.
-
-**No Spring dependencies in this module.**
-
-### phoss-ap-forwarding-sftp
-
-SFTP forwarding implementation.
-
-**Contains:**
-- SFTP uploader — uploads the SBD to a configured SFTP server using ph-jsch abstractions (`SftpRunner`, `ISftp`, `ISessionFactory`)
-
-**Dependencies:** phoss-ap-api, phoss-ap-basic, ph-jsch (`com.helger.web:ph-jsch`).
+**Dependencies:** phoss-ap-api, phoss-ap-basic, Apache HttpClient, AWS SDK for S3, ph-jsch (`com.helger.web:ph-jsch`).
 
 **No Spring dependencies in this module.**
 
@@ -162,7 +133,7 @@ The Spring Boot application that assembles everything into a runnable deployment
 - Security / authentication (API token handling)
 - Wiring: connects Spring Boot to the non-Spring core via dependency injection of manager instances
 
-**Dependencies:** phoss-ap-core, Spring Boot, exactly one of the forwarding modules (phoss-ap-forwarding-http, phoss-ap-forwarding-s3, or phoss-ap-forwarding-sftp).
+**Dependencies:** phoss-ap-core, phoss-ap-forwarding, Spring Boot.
 
 ## Deployment Assembly
 
@@ -173,9 +144,9 @@ phoss-ap-parent
   └── phoss-ap-api
   └── phoss-ap-basic
   └── phoss-ap-db
+  └── phoss-ap-forwarding
   └── phoss-ap-core
-  └── phoss-ap-forwarding-{http|s3|sftp}   (one of these)
   └── phoss-ap-webapp
 ```
 
-The forwarding module is selected at build time via Maven profiles or by including the appropriate dependency in the webapp POM.
+All forwarding implementations are included in the single `phoss-ap-forwarding` module. The active forwarding mode is selected at runtime via the `forwarding.mode` configuration property.
