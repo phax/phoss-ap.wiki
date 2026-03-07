@@ -28,6 +28,37 @@ Peppol mandates the use of a **Standard Business Document Header (SBDH)** as the
 - SBDH extensions carry Peppol-specific fields (e.g., `MLS_TO`, C1 country code)
 - The **SBDH Instance Identifier** is the primary correlation key across MLS, reporting, and duplicate detection
 
+### SBDH Parameters for Non-XML Payloads (e.g., Factur-X PDF)
+
+For standard XML business documents (e.g., UBL Invoice), the SBDH `<Standard>`, `<TypeVersion>`, and `<Type>` elements are **auto-derived** from the Peppol Document Type Identifier. However, for binary payloads such as PDF documents, these values must be **explicitly provided** because they cannot be inferred from the document type alone.
+
+The AP supports four optional SBDH override parameters on the raw document submission API:
+
+| Parameter | Purpose | Example value |
+|-----------|---------|---------------|
+| `sbdhStandard` | SBDH `<Standard>` element | `urn:peppol:doctype:pdf+xml` |
+| `sbdhTypeVersion` | SBDH `<TypeVersion>` element | `0` |
+| `sbdhType` | SBDH `<Type>` element | `factur-x` |
+| `payloadMimeType` | MIME type for binary wrapping | `application/pdf` |
+
+When `payloadMimeType` is set:
+- The payload is wrapped as `<BinaryContent>` (base64-encoded) instead of inline XML
+- The `sbdhStandard`, `sbdhTypeVersion`, and `sbdhType` parameters should all be provided
+- The SBDH is constructed using these explicit values
+
+**Example: Sending a Factur-X PDF**
+```
+POST /api/outbound/submit/{senderID}/{receiverID}/{docTypeID}/{processID}/{c1CountryCode}
+    ?sbdhStandard=urn:peppol:doctype:pdf+xml
+    &sbdhTypeVersion=0
+    &sbdhType=factur-x
+    &payloadMimeType=application/pdf
+
+Body: <raw PDF bytes>
+```
+
+When these parameters are omitted (the default), standard XML payload handling applies and SBDH fields are auto-derived from the document type identifier.
+
 **Difference in other networks**: Different envelope formats (or none). SBDH extensions are Peppol-specific.
 
 ---

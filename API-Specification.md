@@ -19,8 +19,12 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - `processID` — Peppol Process Identifier
 - `countryC1` — Country code of the sender (C1)
 - `mlsTo` (optional) — Alternative Peppol participant ID to receive MLS responses
+- `sbdhStandard` (optional) — SBDH Standard override for non-XML payloads (e.g., `urn:peppol:doctype:pdf+xml` for PDF). When omitted, auto-derived from the document type identifier.
+- `sbdhTypeVersion` (optional) — SBDH TypeVersion override (e.g., `0`). When omitted, auto-derived from the document type identifier.
+- `sbdhType` (optional) — SBDH Type override (e.g., `factur-x`). When omitted, auto-derived from the document type identifier.
+- `payloadMimeType` (optional) — MIME type for binary payloads (e.g., `application/pdf`). When set, the payload is treated as binary content and wrapped in `<BinaryContent>` instead of XML. When omitted, the payload is treated as XML.
 
-**Request body**: The raw business document (e.g., UBL Invoice XML)
+**Request body**: The raw business document (e.g., UBL Invoice XML) or binary payload (e.g., PDF bytes when `payloadMimeType` is set)
 
 **Response**:
 - `status` — `queued` or `not_queued`
