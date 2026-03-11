@@ -29,6 +29,7 @@ All configuration properties are resolved according to the rules described in ht
 * [HTTP Proxy Configuration](#httpproxy)
 * [Shutdown and Startup Recovery](#shutdown)
 * [Logging and Diagnostics](#logging)
+* [Sentry Error Tracking](#sentry)
 * [Spring Boot / Server Configuration](#server)
 
 # <a name="general"></a>General Configuration
@@ -271,6 +272,17 @@ See also the Spring Boot properties `server.shutdown` and `spring.lifecycle.time
 # <a name="logging"></a>Logging and Diagnostics
 
 * **`phase4.dump.path`**: Directory path where AS4 message dumps (request/response) are stored for debugging purposes. If not set, no dumps are created. Example: `/var/phoss-ap/data/phase4-dumps/`.
+
+# <a name="sentry"></a>Sentry Error Tracking
+
+Optional integration with [Sentry](https://sentry.io/) for real-time error tracking and alerting. Sentry is fully disabled by default and activates only when the `sentry.dsn` property is set and the `sentry-logback` dependency is on the classpath.
+
+When active, a Logback `SentryAppender` is registered automatically. Additionally, a `SentryNotificationHandler` is registered that reports business-level failure events (e.g. sending failures, forwarding failures, verification rejections, reporting failures) to Sentry with structured attributes.
+
+* **`sentry.dsn`**: The Sentry Data Source Name (DSN) for your project (e.g. `https://<key>@sentry.io/<project>`). If not set, Sentry is fully disabled. **Treat as a secret** — place it in `application-private.properties` or inject via environment variable.
+* **`sentry.send-default-pii`**: Enable sending of Personally Identifiable Information such as request headers and IP addresses. See the [Sentry PII documentation](https://docs.sentry.io/platforms/java/guides/spring-boot/data-management/data-collected/) for details. Default is `true`.
+* **`sentry.logging.minimum-event-level`**: The minimum Logback level at which log events are sent to Sentry as events. Default is `ERROR`.
+* **`sentry.logging.minimum-breadcrumb-level`**: The minimum Logback level at which log events are captured as Sentry breadcrumbs. Default is `INFO`.
 
 # <a name="server"></a>Spring Boot / Server Configuration
 
