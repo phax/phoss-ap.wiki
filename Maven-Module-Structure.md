@@ -15,6 +15,7 @@ graph TD
     basic[phoss-ap-basic]
     db[phoss-ap-db]
     fwd[phoss-ap-forwarding]
+    sentry[phoss-ap-sentry]
     core[phoss-ap-core]
     webapp[phoss-ap-webapp]
 
@@ -22,6 +23,7 @@ graph TD
     basic --> parent
     db --> parent
     fwd --> parent
+    sentry --> parent
     core --> parent
     webapp --> parent
 
@@ -29,11 +31,13 @@ graph TD
     db --> api
     fwd --> api
     fwd --> basic
+    sentry --> api
     core --> api
     core --> db
     core --> fwd
     webapp --> core
     webapp --> fwd
+    webapp --> sentry
 ```
 
 Straight lines mean "depends on".
@@ -107,6 +111,17 @@ Core business logic and orchestration. This is the central module that ties toge
 
 **No Spring dependencies in this module.**
 
+### phoss-ap-sentry
+
+Optional Sentry error tracking integration. This module provides a notification handler that reports business-level failure events to Sentry with structured attributes.
+
+**Contains:**
+- `APNotificationHandlerSentry` — implementation of `INotificationHandlerSPI` that logs failure events (sending failures, forwarding failures, verification rejections, reporting failures) to Sentry
+
+**Dependencies:** phoss-ap-api, `io.sentry:sentry`.
+
+**No Spring dependencies in this module.** The Spring wiring (Logback appender registration, conditional activation via `sentry.dsn`) lives in phoss-ap-webapp.
+
 ### phoss-ap-forwarding
 
 All forwarding implementations in a single module. The active forwarding mode is selected at runtime via the `forwarding.mode` configuration property.
@@ -133,7 +148,7 @@ The Spring Boot application that assembles everything into a runnable deployment
 - Security / authentication (API token handling)
 - Wiring: connects Spring Boot to the non-Spring core via dependency injection of manager instances
 
-**Dependencies:** phoss-ap-core, phoss-ap-forwarding, Spring Boot.
+**Dependencies:** phoss-ap-core, phoss-ap-forwarding, phoss-ap-sentry, Spring Boot.
 
 ## Deployment Assembly
 
@@ -145,6 +160,7 @@ phoss-ap-parent
   └── phoss-ap-basic
   └── phoss-ap-db
   └── phoss-ap-forwarding
+  └── phoss-ap-sentry
   └── phoss-ap-core
   └── phoss-ap-webapp
 ```
