@@ -245,12 +245,6 @@ The actual verification logic is provided via the pluggable `IDocumentVerifier` 
 * **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
 * **`archival.scheduler.interval.ms`**: Interval in milliseconds at which the archival scheduler runs. Default is `3600000` (1 hour).
 
-# <a name="notification"></a>Notification Configuration
-
-Notification dispatch is handled via a generic Java interface (`INotificationHandler`). The following properties configure the default implementation.
-
-* **`notification.enabled`**: Enable or disable failure notifications. Default is `true`.
-
 # <a name="httpproxy"></a>HTTP Proxy Configuration
 
 These settings are needed when the AP runs behind an outbound proxy server. They affect AS4 sending, SMP lookups, CRL downloads, and reporting submission.
