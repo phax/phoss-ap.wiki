@@ -71,6 +71,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | attempt_dt | timestamptz | no | Date and time of this sending attempt |
 | attempt_status | text | no | Outcome of this attempt (success, failed) |
 | error_details | text | yes | Error message or reason for failure |
+| sending_report | text | yes | Phase4 Peppol sending report as JSON (contains full details of the AS4 exchange including lookup results, timing, and the AS4 receipt) |
 
 ## Inbound Transaction Fields (one row per received document)
 
