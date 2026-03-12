@@ -16,6 +16,7 @@ graph TD
     db[phoss-ap-db]
     fwd[phoss-ap-forwarding]
     sentry[phoss-ap-sentry]
+    validation[phoss-ap-validation]
     core[phoss-ap-core]
     webapp[phoss-ap-webapp]
 
@@ -32,12 +33,15 @@ graph TD
     fwd --> api
     fwd --> basic
     sentry --> api
+    validation --> api
+    validation --> basic
     core --> api
     core --> db
     core --> fwd
     webapp --> core
     webapp --> fwd
     webapp --> sentry
+    webapp --> validation
 ```
 
 Straight lines mean "depends on".
@@ -122,6 +126,18 @@ Optional Sentry error tracking integration. This module provides a notification 
 
 **No Spring dependencies in this module.** The Spring wiring (Logback appender registration, conditional activation via `sentry.dsn`) lives in phoss-ap-webapp.
 
+### phoss-ap-validation
+
+Optional module providing document verification via the phorm Validation Service. Implements both `IInboundDocumentVerifierSPI` and `IOutboundDocumentVerifierSPI` in a single shared class (`ValidationServiceDocumentVerifier`).
+
+**Contains:**
+- `ValidationServiceDocumentVerifier` — calls the phorm Validation Service's `/api/dd_and_validate/` endpoint, parses the phive JSON response, and rejects documents with `INVALID` overall conformance
+- ServiceLoader registration files for both inbound and outbound verifier SPIs
+
+**Dependencies:** phoss-ap-api, phoss-ap-basic, ph-httpclient, ph-json, phive-result.
+
+**No Spring dependencies in this module.**
+
 ### phoss-ap-forwarding
 
 All forwarding implementations in a single module. The active forwarding mode is selected at runtime via the `forwarding.mode` configuration property.
@@ -161,6 +177,7 @@ phoss-ap-parent
   └── phoss-ap-db
   └── phoss-ap-forwarding
   └── phoss-ap-sentry
+  └── phoss-ap-validation
   └── phoss-ap-core
   └── phoss-ap-webapp
 ```

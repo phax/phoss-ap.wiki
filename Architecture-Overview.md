@@ -64,9 +64,15 @@ This check occurs **before** database storage and document verification, ensurin
 Both outbound and inbound documents can optionally be verified before further processing. Verification is implemented via a generic plugin-like SPI (`IDocumentVerifier` or similar) defined in phoss-ap-api.
 
 - **Outbound**: After storing the document to disk and recording its path in the database, the verification plugin is invoked before AS4 sending. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no sending attempt is made.
-- **Inbound**: After storing the received document to disk and recording its path in the database, the verification plugin is invoked before forwarding to the Receiver Backend. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no forwarding attempt is made.
+- **Inbound**: After storing the received document to disk and recording its path in the database, the verification plugin is invoked before forwarding to the Receiver Backend. If verification fails, the transaction is marked as `rejected`, a notification is triggered, an MLS response with code RE (Rejection) with business rule violation issues is sent back to C2, and no forwarding attempt is made.
 
 The verification step is optional — if no plugin is configured, processing continues without verification. Multiple verification plugins can be chained (all must pass).
+
+### Built-in Validation Service Integration
+
+The `phoss-ap-validation` module provides a built-in verification implementation that calls the "phorm Validation Service". It uses the `/api/dd_and_validate/` endpoint which auto-detects the document type and validates it against the appropriate Peppol BIS rules. The validation response is parsed via `PhiveJsonHelper.getAsValidationResultList` from the phive library. If the overall conformance is `INVALID`, the document is rejected.
+
+This implementation is shared for both inbound and outbound verification — both SPI interfaces are implemented by the same class (`ValidationServiceDocumentVerifier`).
 
 ## Duplicate Detection
 

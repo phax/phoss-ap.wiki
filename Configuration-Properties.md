@@ -222,8 +222,10 @@ Per-C3 circuit breaker for outbound AS4 sending. Implemented in-memory using Fai
 
 * **`verification.outbound.enabled`**: Enable or disable optional verification of outbound documents before AS4 sending. Default is `false`.
 * **`verification.inbound.enabled`**: Enable or disable optional verification of inbound documents before forwarding. Default is `false`.
+* **`verification.phorm.url`**: Base URL of the phorm Validation Service used for document verification (e.g. `http://localhost:8080`). Default is `http://localhost:8080`.
+* **`verification.phorm.token`**: The `X-Token` header value required by the phorm Validation Service for authentication. If empty, no token is sent.
 
-The actual verification logic is provided via the pluggable `IDocumentVerifier` SPI. These properties only control whether the verification step is invoked.
+The built-in verification implementation (`phoss-ap-validation` module) calls the phorm Validation Service's `/api/dd_and_validate/` endpoint. The service auto-detects the document type and validates it against Peppol BIS rules. If the overall validation conformance is `INVALID`, the document is rejected. Custom verification logic can also be provided via the pluggable `IDocumentVerifier` SPI.
 
 # <a name="mls"></a>MLS Configuration
 
