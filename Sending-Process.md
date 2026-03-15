@@ -114,10 +114,10 @@ sequenceDiagram
 | document_size | Size of the document in bytes |
 | document_hash | SHA-256 hash of the document payload for integrity verification |
 | c1_country_code | Country of the sender (C1) |
-| sbdh_standard | SBDH Standard override for non-XML payloads (e.g. `urn:peppol:doctype:pdf+xml`). Null if auto-derived. |
-| sbdh_type_version | SBDH TypeVersion override (e.g. `0`). Null if auto-derived. |
-| sbdh_type | SBDH Type override (e.g. `factur-x`). Null if auto-derived. |
-| payload_mime_type | MIME type for binary payloads (e.g. `application/pdf`). Null for XML payloads. |
+| sbdh_standard | SBDH Standard override for non-XML payloads (e.g. `urn:peppol:doctype:pdf+xml`). Null if auto-derived. Set via `sbdhStandard` query parameter on the submit endpoint. |
+| sbdh_type_version | SBDH TypeVersion override (e.g. `0`). Null if auto-derived. Set via `sbdhTypeVersion` query parameter on the submit endpoint. |
+| sbdh_type | SBDH Type override (e.g. `factur-x`). Null if auto-derived. Set via `sbdhType` query parameter on the submit endpoint. |
+| payload_mime_type | MIME type for binary payloads (e.g. `application/pdf`). Null for XML payloads. Set via `payloadMimeType` query parameter on the submit endpoint. When set, the payload is wrapped in `<BinaryContent>` instead of being embedded as XML. |
 | status | pending, rejected, sending, sent, failed, permanently_failed |
 | attempt_count | Total number of sending attempts (default 0) |
 | created_dt | When the transaction was initially created |

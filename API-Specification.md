@@ -12,17 +12,20 @@ The AP exposes REST APIs for outbound document submission, status queries, and i
 
 Submits a raw business document for outbound transmission. The AP creates the SBDH envelope.
 
-**Parameters** (path or query):
+**Path parameters** (required):
 - `senderID` — Peppol Participant ID of the sender
 - `receiverID` — Peppol Participant ID of the receiver
 - `docTypeID` — Peppol Document Type Identifier
 - `processID` — Peppol Process Identifier
 - `countryC1` — Country code of the sender (C1)
-- `mlsTo` (optional) — Alternative Peppol participant ID to receive MLS responses
-- `sbdhStandard` (optional) — SBDH Standard override for non-XML payloads (e.g., `urn:peppol:doctype:pdf+xml` for PDF). When omitted, auto-derived from the document type identifier.
-- `sbdhTypeVersion` (optional) — SBDH TypeVersion override (e.g., `0`). When omitted, auto-derived from the document type identifier.
-- `sbdhType` (optional) — SBDH Type override (e.g., `factur-x`). When omitted, auto-derived from the document type identifier.
-- `payloadMimeType` (optional) — MIME type for binary payloads (e.g., `application/pdf`). When set, the payload is treated as binary content and wrapped in `<BinaryContent>` instead of XML. When omitted, the payload is treated as XML.
+
+**Query parameters** (optional):
+- `sbdhInstanceID` — Custom SBDH Instance Identifier. When omitted, a random UUID-based identifier is generated.
+- `mlsTo` — Alternative Peppol participant ID to receive MLS responses
+- `sbdhStandard` — SBDH Standard override for non-XML payloads (e.g., `urn:peppol:doctype:pdf+xml` for PDF). When omitted, auto-derived from the document type identifier.
+- `sbdhTypeVersion` — SBDH TypeVersion override (e.g., `0`). When omitted, auto-derived from the document type identifier.
+- `sbdhType` — SBDH Type override (e.g., `factur-x`). When omitted, auto-derived from the document type identifier.
+- `payloadMimeType` — MIME type for binary payloads (e.g., `application/pdf`). When set, the payload is treated as binary content and wrapped in `<BinaryContent>` instead of XML. When omitted, the payload is treated as XML.
 
 **Request body**: The raw business document (e.g., UBL Invoice XML) or binary payload (e.g., PDF bytes when `payloadMimeType` is set)
 
@@ -230,6 +233,5 @@ Returns the MLS-2 SLA report measuring **M3 - M1**: the time between successfull
 
 ## Notes
 
-- URL paths and exact parameter encoding (path vs query) will be defined during implementation.
-- Authentication/authorization mechanism for the APIs is TBD (e.g., API token via `X-Token` header as in the standalone project).
+- All API endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. If the token is not configured, API authentication is disabled.
 - All responses are JSON.
