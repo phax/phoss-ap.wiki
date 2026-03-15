@@ -9,8 +9,9 @@ phoss-ap is an open-source Peppol Access Point built on [phase4](https://github.
 | AS4 Engine | phase4 | AS4 message sending and receiving |
 | Database | PostgreSQL | Persistent storage of transaction metadata, file path references, and reporting data |
 | API | Spring Boot REST | Inbound API for triggering sends and reporting |
+| Document Storage | `IDocumentStorageProvider` | Reading, writing, and deleting document files (default: local filesystem) |
 | Verification | Pluggable SPI (optional) | Validation of outbound and inbound documents before processing |
-| Forwarding | Config-driven (`forwarding.mode`) | Delivering received documents to the Receiver Backend |
+| Forwarding | `IDocumentForwarder` (`forwarding.mode`) | Delivering received documents to the Receiver Backend |
 | Retry | Customizable Java interfaces | Automatic retry of failed sends and failed forwarding |
 | Notifications | Generic Java interface | Alerting on permanent failures |
 | Reporting | peppol-reporting | Peppol TSR/EUSR generation |
