@@ -2,6 +2,7 @@ Welcome to the phoss-ap wiki!
 
 ## Table of Contents
 
+* [Running phoss AP](Running-phoss-AP)
 * [Architecture Overview](Architecture-Overview)
 * [Sending Process](Sending-Process)
 * [Receiving Process](Receiving-Process)

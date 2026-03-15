@@ -57,7 +57,7 @@ The root POM. Acts as the BOM for all dependency version management (phase4, pep
 Java interfaces, shared model classes, and enums. This is the contract layer that all other modules depend on.
 
 **Contains:**
-- `IDocumentStorageProvider` — interface for reading, writing, and deleting document files (implemented by phoss-ap-basic, accessible via `APBasicMetaManager`)
+- `IDocumentPayloadManager` — interface for reading, writing, and deleting document files (implemented by phoss-ap-basic, accessible via `APBasicMetaManager`)
 - `IDocumentForwarder` — interface for forwarding received documents to the Receiver Backend (implemented by phoss-ap-forwarding)
 - Notification interface — generic failure notification SPI
 - Retry strategy interface — customizable retry behavior (max attempts, backoff)
@@ -73,7 +73,7 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 Basic implementations and utilities that build on the API layer. This module provides reusable building blocks that don't require database or framework dependencies.
 
 **Contains:**
-- `DocumentStorageProviderFileSystem` — default implementation of `IDocumentStorageProvider` that stores documents as flat files on the local filesystem, organized by date/hour directories (used by both core and forwarding modules via `APBasicMetaManager.getDocStorageProvider()`)
+- `DocumentStorageProviderFileSystem` — default implementation of `IDocumentPayloadManager` that stores documents as flat files on the local filesystem, organized by date/hour directories (used by both core and forwarding modules via `APBasicMetaManager.getDocPayloadMgr()`)
 - `APBasicMetaManager` — singleton providing access to the document storage provider, identifier factory, and timestamp manager
 - HTTP proxy configuration helper
 

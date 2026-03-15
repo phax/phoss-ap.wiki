@@ -1,0 +1,318 @@
+# Running phoss AP
+
+This page describes how to build and run the phoss AP application.
+
+## Prerequisites
+
+- **Java 21** or later
+- **Apache Maven 3.9+**
+- **PostgreSQL 14+** (required as the database backend)
+- **Docker** (optional, for database or containerized deployment)
+
+## Building from Source
+
+```bash
+git clone https://github.com/phax/phoss-ap.git
+cd phoss-ap
+mvn clean package
+```
+
+This produces an executable Spring Boot JAR at `phoss-ap-webapp/target/phoss-ap-webapp-<version>.jar`.
+
+To skip tests during the build:
+
+```bash
+mvn clean package -DskipTests
+```
+
+## Database Setup
+
+phoss AP requires a PostgreSQL database. The schema is created automatically via Flyway on first startup.
+
+### Option 1: Docker (recommended for development)
+
+A Docker Compose file is included for quickly starting a PostgreSQL instance:
+
+```bash
+docker compose -f unittest-db-docker-compose.yml up -d
+```
+
+This starts PostgreSQL on port 5432 with:
+- Database: `phoss-ap`
+- User: `peppol`
+- Password: `peppol`
+
+To stop and remove the database:
+
+```bash
+docker compose -f unittest-db-docker-compose.yml down
+```
+
+### Option 2: Existing PostgreSQL
+
+Create a database and user manually:
+
+```sql
+CREATE DATABASE "phoss-ap";
+CREATE USER peppol WITH PASSWORD 'peppol';
+GRANT ALL PRIVILEGES ON DATABASE "phoss-ap" TO peppol;
+```
+
+Then configure the connection in `application.properties`:
+
+```properties
+phossap.jdbc.url=jdbc:postgresql://your-host:5432/phoss-ap
+phossap.jdbc.user=peppol
+phossap.jdbc.password=peppol
+phossap.jdbc.schema=ap
+```
+
+---
+
+## Running the Application
+
+### Standalone JAR
+
+The simplest way to run phoss AP:
+
+```bash
+java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+```
+
+The application starts on port 8080 by default. The AS4 endpoint is available at `http://localhost:8080/as4`.
+
+### Custom Configuration
+
+phoss AP uses the [ph-config](https://github.com/phax/ph-commons/wiki/ph-config) configuration resolution. Properties can be provided in several ways:
+
+**1. Private properties file** (recommended for secrets):
+
+Create `application-private.properties` in the classpath or working directory:
+
+```properties
+peppol.seatid=POP000306
+org.apache.wss4j.crypto.merlin.keystore.file=/path/to/your-keystore.p12
+org.apache.wss4j.crypto.merlin.keystore.password=your-password
+phase4.api.requiredtoken=your-secret-token
+sentry.dsn=https://key@sentry.io/project
+```
+
+Run with the Spring profile:
+
+```bash
+java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar \
+  --spring.profiles.active=private
+```
+
+**2. System properties** (command line):
+
+```bash
+java -Dpeppol.seatid=POP000306 \
+     -Dphossap.jdbc.url=jdbc:postgresql://db-host:5432/phoss-ap \
+     -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+```
+
+**3. Environment variables**:
+
+Properties can also be provided as environment variables by replacing dots with underscores and uppercasing (Spring Boot relaxed binding):
+
+```bash
+export PHOSSAP_JDBC_URL=jdbc:postgresql://db-host:5432/phoss-ap
+export PEPPOL_SEATID=POP000306
+java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+```
+
+### JVM Tuning
+
+For production deployments:
+
+```bash
+java -Xms512m -Xmx2g \
+     -Djava.security.egd=file:/dev/urandom \
+     -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+```
+
+---
+
+## Docker Deployment
+
+### Building the Docker Image
+
+The `Dockerfile` uses a multi-stage build that compiles the application from source inside Docker — no local build tools are required:
+
+```bash
+docker build -t phelger/phoss-ap .
+```
+
+### Running with Docker
+
+```bash
+docker run -d \
+  --name phoss-ap \
+  -p 8080:8080 \
+  -e PHOSSAP_JDBC_URL=jdbc:postgresql://host.docker.internal:5432/phoss-ap \
+  -e PHOSSAP_JDBC_USER=peppol \
+  -e PHOSSAP_JDBC_PASSWORD=peppol \
+  -e PEPPOL_SEATID=POP000306 \
+  -v /path/to/keystore:/config/keystore.p12:ro \
+  -v /path/to/data:/var/phoss-ap/data \
+  phelger/phoss-ap
+```
+
+### Docker Compose (full stack)
+
+A `docker-compose.yml` for running phoss AP with PostgreSQL:
+
+```yaml
+services:
+  postgres:
+    image: postgres:latest
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: phoss-ap
+      POSTGRES_USER: peppol
+      POSTGRES_PASSWORD: peppol
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  phoss-ap:
+    image: phelger/phoss-ap
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      PHOSSAP_JDBC_URL: jdbc:postgresql://postgres:5432/phoss-ap
+      PHOSSAP_JDBC_USER: peppol
+      PHOSSAP_JDBC_PASSWORD: peppol
+      PEPPOL_STAGE: test
+      PEPPOL_SEATID: POP000306
+      PHASE4_ENDPOINT_ADDRESS: https://your-ap.example.com/as4
+      FORWARDING_MODE: http_post_async
+      FORWARDING_HTTP_ENDPOINT: http://your-backend:8888/forwarding
+    volumes:
+      - ap-data:/var/phoss-ap/data
+      - ./keystore.p12:/config/keystore.p12:ro
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:
+  ap-data:
+```
+
+Start:
+
+```bash
+docker compose up -d
+```
+
+---
+
+## Minimum Configuration for Production
+
+The following properties **must** be configured before running in production:
+
+| Property | Description |
+|----------|-------------|
+| `peppol.stage` | Set to `prod` for the production Peppol network |
+| `peppol.seatid` | Your assigned Peppol Seat ID (e.g. `POP000306`) |
+| `peppol.owner.countrycode` | 2-letter country code of the AP operator |
+| `phase4.endpoint.address` | The public AS4 endpoint URL (e.g. `https://ap.example.com/as4`) |
+| `org.apache.wss4j.crypto.merlin.keystore.file` | Path to your Peppol AP certificate keystore |
+| `org.apache.wss4j.crypto.merlin.keystore.password` | Keystore password |
+| `org.apache.wss4j.crypto.merlin.keystore.alias` | Key alias within the keystore |
+| `org.apache.wss4j.crypto.merlin.keystore.private.password` | Private key password |
+| `org.apache.wss4j.crypto.merlin.truststore.file` | Set to `truststore/2025/ap-prod-truststore.p12` for production |
+| `smpclient.truststore.path` | Set to `truststore/2025/smp-prod-truststore.p12` for production |
+| `phossap.jdbc.url` | PostgreSQL JDBC URL |
+| `phossap.jdbc.user` | Database user |
+| `phossap.jdbc.password` | Database password |
+| `phase4.api.requiredtoken` | A strong, random API token |
+| `forwarding.mode` | One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp` |
+| `forwarding.http.endpoint` | (if HTTP mode) URL of the Receiver Backend |
+
+See [Configuration Properties](Configuration-Properties) for the full reference.
+
+---
+
+## Health Check
+
+The Spring Boot Actuator health endpoint is available at:
+
+```
+GET http://localhost:8080/actuator/health
+```
+
+This can be used for Docker health checks, load balancer probes, and monitoring.
+
+---
+
+## Multi-Instance Deployment
+
+phoss AP supports running multiple instances against the same PostgreSQL database. All schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` for safe concurrent work distribution. See [Architecture Overview](Architecture-Overview#multi-instance-deployment) for details.
+
+Key settings for multi-instance:
+- **`reporting.leader.enabled`**: Set to `true` on exactly one instance to submit Peppol reports. All other instances set it to `false`.
+- **`startup.recovery.enabled`**: Should be `true` on all instances (default).
+
+---
+
+## Reverse Proxy
+
+When running behind a reverse proxy (nginx, Apache, etc.), configure:
+
+```properties
+server.forward-headers-strategy=native
+phase4.endpoint.address=https://your-public-hostname/as4
+```
+
+Example nginx configuration:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name ap.example.com;
+
+    location / {
+        proxy_pass http://localhost:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 100M;
+    }
+}
+```
+
+---
+
+## Troubleshooting
+
+### Database Connection Failures
+
+If the AP fails to start with a database connection error:
+1. Verify PostgreSQL is running and accessible on the configured host/port
+2. Check that the database, user, and schema exist
+3. If using Docker, ensure the PostgreSQL container is fully started before the AP container
+
+### AS4 Message Dumps
+
+Enable AS4 message dumps for debugging:
+
+```properties
+phase4.dump.path=/var/phoss-ap/data/phase4-dumps/
+```
+
+This writes all incoming and outgoing AS4 messages to disk for inspection.
+
+### Debug Logging
+
+Enable SQL and transaction debug logging:
+
+```properties
+phossap.jdbc.debug.sql=true
+phossap.jdbc.debug.transactions=true
+phossap.jdbc.debug.connections=true
+```
