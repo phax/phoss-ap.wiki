@@ -192,6 +192,42 @@ This includes transactions with status: `received`, `forwarding`, `forward_faile
 
 ---
 
+## MLS APIs
+
+### GET — List Inbound Transactions Missing MLS Response
+
+Returns all inbound business document transactions for which no MLS response has been sent yet (`mls_response_code IS NULL`). Excludes incoming MLS messages themselves.
+
+**Response**: List of inbound transactions (same fields as the inbound status response).
+
+Useful for monitoring whether all received business documents have been properly acknowledged via MLS.
+
+### GET — MLS-1 SLA Report (Receiving Side)
+
+Returns the MLS-1 SLA report measuring **M2 - M1**: the time between receiving the original business document at this AP (M1) and successfully sending the MLS response back to C2 (M2). Per Peppol Network Policy, 99.5% must be within 20 minutes.
+
+**Response**:
+- `totalCount` — Total number of MLS responses measured
+- `withinSlaCount` — Number of responses within the 20-minute threshold
+- `compliancePercent` — Actual compliance percentage
+- `targetPercent` — Required target (99.5)
+- `thresholdSeconds` — SLA threshold in seconds (1200)
+- `meetingSla` — Whether the target is met (`true` / `false`)
+- `entries` — List of individual measurements, each with:
+  - `sbdhInstanceID` — SBDH Instance Identifier of the original business document
+  - `m1` — M1 timestamp (AS4 timestamp of the received business document)
+  - `m2OrM3` — M2 timestamp (AS4 timestamp of the successful MLS response sending attempt)
+  - `durationSeconds` — Duration in seconds (M2 - M1)
+  - `withinSla` — Whether this entry is within the threshold
+
+### GET — MLS-2 SLA Report (Sending Side)
+
+Returns the MLS-2 SLA report measuring **M3 - M1**: the time between successfully sending a business document from this AP (M1) and receiving the MLS response from C3 (M3). Per Peppol Network Policy, 99.5% must be within 25 minutes.
+
+**Response**: Same structure as MLS-1 report, but with `thresholdSeconds` = 1500 (25 minutes) and `m2OrM3` representing M3 (the MLS reception timestamp).
+
+---
+
 ## Notes
 
 - URL paths and exact parameter encoding (path vs query) will be defined during implementation.

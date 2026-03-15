@@ -117,6 +117,8 @@ MLS is a Peppol-defined asynchronous feedback mechanism:
 - C3 sends an MLS response back to C2 after processing an inbound document
 - MLS is itself sent as a regular Peppol AS4 message (reusing the sending infrastructure)
 - Three response codes: **RE** (Rejection), **AP** (Approved), **AB** (Accepted Blind)
+- The choice between AP and AB depends on the forwarding mode: HTTP modes provide delivery confirmation (AP), while SFTP and S3 do not (AB)
+- RE is sent on verification failure (status reason BV) and on permanent forwarding failure (status reason FD)
 - **MLS_TO**: Alternative participant ID for MLS routing (per-transaction, from SBDH extension)
 - **MLS_TYPE**: Controls when MLS is sent — `FAILURE_ONLY` or `ALWAYS_SEND` (per AP instance)
 

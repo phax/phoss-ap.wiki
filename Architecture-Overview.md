@@ -91,11 +91,11 @@ MLS is an asynchronous response mechanism defined by Peppol that allows the rece
 
 ### MLS Response Codes
 
-| Code | Meaning | Description |
-|------|---------|-------------|
-| RE | Rejection | Document failed validation or delivery to C4 permanently |
-| AP | Approved | Successful delivery with confirmation from C4 |
-| AB | Accepted Blind | Document forwarded without delivery confirmation capability |
+| Code | Meaning | When sent |
+|------|---------|-----------|
+| RE | Rejection | Document failed verification (status reason BV) or permanent forwarding failure to C4 (status reason FD) |
+| AP | Approved | Successful delivery with confirmation — used when forwarding mode is HTTP (`http_post_sync`, `http_post_async`) |
+| AB | Accepted Blind | Document forwarded without delivery confirmation — used when forwarding mode is SFTP or S3 |
 
 ### MLS Flow
 

@@ -117,6 +117,19 @@ The response code included in an MLS message sent by C3 back to C2. Mapped from 
 
 ---
 
+## MLS Status Reason Code
+
+The reason code included in an MLS rejection response line item, describing why the document was rejected. Mapped from `EPeppolMLSStatusReasonCode` in peppol-commons.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Business Rule Violation (Fatal) | `BV` | Fatal business rule violation — document does not conform to required business rules |
+| Business Rule Warning | `BW` | Business rule warning — non-fatal issue, may accompany a BV but cannot trigger rejection alone |
+| Failure of Delivery | `FD` | Permanent inability to forward the document to C4 (used with error field `NA`) |
+| Syntax Violation | `SV` | XML schema or syntax validation failure |
+
+---
+
 ## Duplicate Detection Mode
 
 Configurable behavior when a duplicate is detected on either detection level.

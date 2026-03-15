@@ -19,8 +19,13 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 7. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
 8. **If forwarding fails** - The document will be retried by a periodic scheduler. Each retry creates a new `inbound_forwarding_attempt` row.
 9. **Reporting** - Either triggered synchronously (from HTTP POST response containing C4 country code) or asynchronously (Receiver Backend calls reporting API with SBDH Instance ID + C4 country code).
-10. **On permanent forwarding failure** - Notification via generic interface.
-11. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response (RE, AP, or AB) and sends it back to C2. The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
+10. **On permanent forwarding failure** - Notification via generic interface. An MLS response with code RE (Rejection) and status reason FD (Failure of Delivery) is sent back to C2.
+11. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response and sends it back to C2. The response code depends on the outcome and forwarding mode:
+    - **RE** (Rejection) — On verification failure (status reason BV) or permanent forwarding failure (status reason FD)
+    - **AP** (Approved) — On successful forwarding via HTTP (`http_post_sync` or `http_post_async`), since HTTP provides delivery confirmation
+    - **AB** (Accepted Blind) — On successful forwarding via SFTP or S3, since these modes do not provide delivery confirmation
+
+    The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
 
 ## Sequence Diagram: Receiving and Forwarding
 
