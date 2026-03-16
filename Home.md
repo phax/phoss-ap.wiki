@@ -1,7 +1,10 @@
 Welcome to the phoss-ap wiki!
 
+**Latest release: 0.1.0 (2026-0x-xx)** - See [[News and noteworthy]] for details.
+
 ## Table of Contents
 
+* [News and noteworthy](News-and-noteworthy)
 * [Running phoss AP](Running-phoss-AP)
 * [Architecture Overview](Architecture-Overview)
 * [Sending Process](Sending-Process)
