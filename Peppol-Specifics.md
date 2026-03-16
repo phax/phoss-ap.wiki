@@ -236,7 +236,7 @@ The following Maven dependencies are Peppol-specific:
 | Property | Purpose |
 |----------|---------|
 | `peppol.stage` | test or prod (selects PKI and SML) |
-| `peppol.seatid` | This AP's Peppol Seat ID |
+| `peppol.owner.seatid` | This AP's Peppol Seat ID |
 | `peppol.owner.countrycode` | Country code of the AP operator |
 | `peppol.sending.enabled` | Enable/disable outbound sending |
 | `peppol.receiving.enabled` | Enable/disable inbound receiving |

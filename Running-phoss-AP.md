@@ -90,7 +90,7 @@ phoss AP uses the [ph-config](https://github.com/phax/ph-commons/wiki/ph-config)
 Create `application-private.properties` in the classpath or working directory:
 
 ```properties
-peppol.seatid=POP000306
+peppol.owner.seatid=POP000306
 org.apache.wss4j.crypto.merlin.keystore.file=/path/to/your-keystore.p12
 org.apache.wss4j.crypto.merlin.keystore.password=your-password
 phase4.api.requiredtoken=your-secret-token
@@ -107,7 +107,7 @@ java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar \
 **2. System properties** (command line):
 
 ```bash
-java -Dpeppol.seatid=POP000306 \
+java -Dpeppol.owner.seatid=POP000306 \
      -Dphossap.jdbc.url=jdbc:postgresql://db-host:5432/phoss-ap \
      -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
 ```
@@ -118,7 +118,7 @@ Properties can also be provided as environment variables by replacing dots with 
 
 ```bash
 export PHOSSAP_JDBC_URL=jdbc:postgresql://db-host:5432/phoss-ap
-export PEPPOL_SEATID=POP000306
+export PEPPOL_OWNER_SEATID=POP000306
 java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
 ```
 
@@ -153,7 +153,7 @@ docker run -d \
   -e PHOSSAP_JDBC_URL=jdbc:postgresql://host.docker.internal:5432/phoss-ap \
   -e PHOSSAP_JDBC_USER=peppol \
   -e PHOSSAP_JDBC_PASSWORD=peppol \
-  -e PEPPOL_SEATID=POP000306 \
+  -e PEPPOL_OWNER_SEATID=POP000306 \
   -v /path/to/keystore:/config/keystore.p12:ro \
   -v /path/to/data:/var/phoss-ap/data \
   phelger/phoss-ap
@@ -187,7 +187,7 @@ services:
       PHOSSAP_JDBC_USER: peppol
       PHOSSAP_JDBC_PASSWORD: peppol
       PEPPOL_STAGE: test
-      PEPPOL_SEATID: POP000306
+      PEPPOL_OWNER_SEATID: POP000306
       PHASE4_ENDPOINT_ADDRESS: https://your-ap.example.com/as4
       FORWARDING_MODE: http_post_async
       FORWARDING_HTTP_ENDPOINT: http://your-backend:8888/forwarding
@@ -217,7 +217,7 @@ The following properties **must** be configured before running in production:
 | Property | Description |
 |----------|-------------|
 | `peppol.stage` | Set to `prod` for the production Peppol network |
-| `peppol.seatid` | Your assigned Peppol Seat ID (e.g. `POP000306`) |
+| `peppol.owner.seatid` | Your assigned Peppol Seat ID (e.g. `POP000306`) |
 | `peppol.owner.countrycode` | 2-letter country code of the AP operator |
 | `phase4.endpoint.address` | The public AS4 endpoint URL (e.g. `https://ap.example.com/as4`) |
 | `org.apache.wss4j.crypto.merlin.keystore.file` | Path to your Peppol AP certificate keystore |

@@ -42,7 +42,7 @@ All configuration properties are resolved according to the rules described in ht
 # <a name="peppol"></a>Peppol Configuration
 
 * **`peppol.stage`**: The Peppol network stage. Either `test` or `prod`. Determines which PKI certificates and SML endpoints are used.
-* **`peppol.seatid`**: The Peppol Seat ID of this AP (e.g. `POP000000`). Used in reporting and MLS processing.
+* **`peppol.owner.seatid`**: The Peppol Seat ID of this AP (e.g. `POP000000`). Used in reporting and MLS processing.
 * **`peppol.owner.countrycode`**: The 2-letter country code of the AP operator. Used as C2 or C3 country in reporting context.
 * **`peppol.smp.url`**: The URL of this AP's own SMP (e.g. `http://localhost:8080`). Optional. When set together with `phase4.endpoint.address`, incoming messages are verified against the SMP registration using phase4's built-in receiver check. If not set, receiver checks are disabled.
 * **`peppol.identifier.mode`**: The Peppol identifier validation mode. Either `strict` or `lax`. In `strict` mode (default), all Peppol identifier rules are enforced. In `lax` mode, identifier validation is more lenient. Default is `strict`.
@@ -270,6 +270,9 @@ See also the Spring Boot properties `server.shutdown` and `spring.lifecycle.time
 # <a name="logging"></a>Logging and Diagnostics
 
 * **`phase4.dump.path`**: Directory path where AS4 message dumps (request/response) are stored for debugging purposes. If not set, no dumps are created. Example: `/var/phoss-ap/data/phase4-dumps/`.
+* **`phase4.dump.mode`**: Controls the file layout of AS4 message dumps. Either `direction` or `grouped`. Default is `direction`.
+    * `direction` — the existing behavior: dumps are placed into separate `incoming/` and `outgoing/` subdirectories.
+    * `grouped` — correlated messages of a single AS4 exchange (UserMessage + SignalMessage) are placed together in a shared directory under `grouped/<date>/<correlation-id>/`. For inbound exchanges the correlation ID is the internal unique request ID; for outbound exchanges it is the sanitized AS4 Message ID.
 
 # <a name="sentry"></a>Sentry Error Tracking
 
