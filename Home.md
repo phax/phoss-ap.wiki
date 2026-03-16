@@ -17,4 +17,5 @@ Welcome to the phoss-ap wiki!
 * [Retry and Resilience Patterns](Retry-and-Resilience-Patterns)
 * [Security Considerations](Security-Considerations)
 * [Peppol Specifics](Peppol-Specifics)
+* [Migrating from phase4-peppol-standalone](Migrating-from-phase4-peppol-standalone)
 * [Contributing](Contributing)

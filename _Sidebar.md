@@ -12,4 +12,5 @@
 * [[Maven Module Structure]]
 * [[Security Considerations]]
 * [[Peppol Specifics]]
+* [[Migrating from phase4-peppol-standalone]]
 * [[Contributing]]
