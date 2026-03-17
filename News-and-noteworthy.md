@@ -1,6 +1,6 @@
 # Releases
 
-v0.1.0 - 2026-0x-xx
+v0.1.0 - 2026-03-17
 * Initial release as open-source
 * Requires Java 21 or later
 * Based on Spring Boot 4.x
