@@ -13,6 +13,8 @@ All configuration properties are resolved according to the rules described in ht
 * [Database Configuration](#database)
 * [API Configuration](#api)
 * [Document Storage](#storage)
+    * [S3 Storage Backend](#storage-s3)
+* [Outbound S3 Submission](#outbound-s3)
 * [Sending Configuration](#sending)
 * [Receiving Configuration](#receiving)
 * [Forwarding Configuration](#forwarding)
@@ -117,10 +119,36 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 
 # <a name="storage"></a>Document Storage
 
-Document payloads (SBD files) are stored as flat files on disk rather than in the database. The following properties configure the base directories for inbound and outbound document files.
+Document payloads (SBD files) are stored outside the database. The storage backend is selected via `storage.mode` — either the local filesystem (default) or Amazon S3.
 
-* **`storage.inbound.path`**: Absolute path to the directory where inbound document files are stored. Default is `/var/phoss-ap/inbound`. The directory is created automatically if it does not exist.
-* **`storage.outbound.path`**: Absolute path to the directory where outbound document files are stored. Default is `/var/phoss-ap/outbound`. The directory is created automatically if it does not exist.
+* **`storage.mode`**: The document storage backend. Either `filesystem` (default) or `s3`. When set to `s3`, documents are stored in an S3 bucket and their paths are recorded as `s3://bucket/key` URIs in the database. When set to `filesystem`, documents are stored as flat files on disk.
+* **`storage.inbound.path`**: Base path for inbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `/var/phoss-ap/inbound`.
+* **`storage.outbound.path`**: Base path for outbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `/var/phoss-ap/outbound`.
+
+## <a name="storage-s3"></a>S3 Storage Backend (since 0.1.1)
+
+These properties configure the S3 bucket used as the document storage backend when `storage.mode=s3`. All document payloads (both inbound and outbound) are stored in this bucket. Document paths in the database are recorded as `s3://bucket/key` URIs.
+
+* **`storage.s3.bucket`**: (Required when `storage.mode=s3`) The S3 bucket name for document storage.
+* **`storage.s3.region`**: (Required when `storage.mode=s3`) The AWS region of the S3 bucket (e.g. `eu-central-1`).
+* **`storage.s3.access-key-id`**: AWS access key ID for S3 access. Optional — if not set, the default AWS credential chain is used (IAM roles, environment variables, etc.).
+* **`storage.s3.secret-access-key`**: AWS secret access key for S3 access. Optional — if not set, the default AWS credential chain is used.
+
+**Note:** The S3 storage backend is independent of the S3 forwarding mode (`forwarding.mode=s3_link`). S3 storage affects where the AP persists document payloads internally, while S3 forwarding controls how received documents are delivered to the Receiver Backend. Both can be used simultaneously.
+
+# <a name="outbound-s3"></a>Outbound S3 Submission (since 0.1.1)
+
+These properties configure the AP's ability to fetch outbound documents from an S3 bucket provided by the Sender Backend, instead of receiving the document payload inline via the HTTP request body.
+
+When enabled, the Sender Backend uploads the document to its own S3 bucket and then calls the `POST /api/outbound/submit-s3` endpoint with the S3 bucket/key reference plus Peppol metadata. The AP fetches the document from S3 and processes it through the normal outbound pipeline.
+
+* **`outbound.s3.enabled`**: Enable or disable the `/api/outbound/submit-s3` endpoint. Default is `false`.
+* **`outbound.s3.bucket`**: Default S3 bucket from which the AP fetches sender-uploaded documents. Can be overridden per request in the JSON body. Optional if always specified in the request.
+* **`outbound.s3.region`**: (Required when `outbound.s3.enabled=true`) The AWS region of the sender's S3 bucket (e.g. `eu-central-1`).
+* **`outbound.s3.access-key-id`**: AWS access key ID for accessing the sender's S3 bucket. Optional — if not set, the default AWS credential chain is used.
+* **`outbound.s3.secret-access-key`**: AWS secret access key for accessing the sender's S3 bucket. Optional — if not set, the default AWS credential chain is used.
+
+**Note:** The sender's S3 bucket (configured here) may differ from the AP's storage S3 bucket (configured under `storage.s3.*`). The outbound S3 submission endpoint fetches from the sender's bucket and stores through the AP's own `IDocumentPayloadManager` (which may itself be S3-backed or filesystem-backed).
 
 # <a name="sending"></a>Sending Configuration
 

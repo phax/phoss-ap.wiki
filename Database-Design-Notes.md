@@ -41,7 +41,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | process_id | text | no | Peppol Process Identifier |
 | sbdh_instance_id | text | no | Peppol SBDH Instance Identifier |
 | source_type | text | no | How the document was submitted: payload_only (AP creates SBDH) or prebuilt_sbd (SBDH already present) |
-| document_path | text | no | Absolute path to the document file on disk |
+| document_path | text | no | Path to the document file — filesystem path or `s3://bucket/key` URI depending on `storage.mode` |
 | document_size | bigint | no | Size of the document in bytes |
 | document_hash | char(64) | no | SHA-256 hash of the document payload for integrity verification |
 | c1_country_code | char(2) | no | Country of the sender (C1) |
@@ -86,7 +86,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | receiver_id | text | no | Peppol Participant ID of the receiver |
 | doc_type_id | text | no | Peppol Document Type Identifier |
 | process_id | text | no | Peppol Process Identifier |
-| document_path | text | no | Absolute path to the document file on disk |
+| document_path | text | no | Path to the document file — filesystem path or `s3://bucket/key` URI depending on `storage.mode` |
 | document_size | bigint | no | Size of the received SBD in bytes |
 | document_hash | char(64) | no | SHA-256 hash of the received SBD payload for integrity verification |
 | as4_message_id | text | no | AS4 Message ID from the inbound message |

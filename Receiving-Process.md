@@ -150,7 +150,7 @@ sequenceDiagram
 | receiver_id | Peppol Participant ID of the receiver |
 | doc_type_id | Peppol Document Type Identifier |
 | process_id | Peppol Process Identifier |
-| document_path | Absolute path to the document file on disk |
+| document_path | Path to the document file — either an absolute filesystem path or an `s3://bucket/key` URI depending on `storage.mode` |
 | document_size | Size of the received SBD in bytes |
 | document_hash | SHA-256 hash of the received SBD payload for integrity verification |
 | as4_message_id | AS4 Message ID from the inbound message |

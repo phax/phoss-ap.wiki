@@ -73,11 +73,12 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 Basic implementations and utilities that build on the API layer. This module provides reusable building blocks that don't require database or framework dependencies.
 
 **Contains:**
-- `DocumentStorageProviderFileSystem` — default implementation of `IDocumentPayloadManager` that stores documents as flat files on the local filesystem, organized by date/hour directories (used by both core and forwarding modules via `APBasicMetaManager.getDocPayloadMgr()`)
-- `APBasicMetaManager` — singleton providing access to the document storage provider, identifier factory, and timestamp manager
+- `DocumentPayloadManagerFileSystem` — default implementation of `IDocumentPayloadManager` that stores documents as flat files on the local filesystem, organized by date/hour directories
+- `DocumentPayloadManagerS3` — alternative implementation of `IDocumentPayloadManager` that stores documents in Amazon S3, using `s3://bucket/key` URIs as opaque document paths
+- `APBasicMetaManager` — singleton providing access to the document storage provider (selected via `storage.mode` configuration), identifier factory, and timestamp manager
 - HTTP proxy configuration helper
 
-**Dependencies:** phoss-ap-api.
+**Dependencies:** phoss-ap-api, AWS SDK for S3.
 
 **No Spring dependencies in this module.**
 

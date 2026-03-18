@@ -1,5 +1,16 @@
 # Releases
 
+v0.1.1 - work in progress
+* Added S3 as an alternative document storage backend via `storage.mode=s3` (new `DocumentPayloadManagerS3` implementation of `IDocumentPayloadManager`)
+* Document paths in the database are now opaque strings — either absolute filesystem paths or `s3://bucket/key` URIs depending on the configured storage mode
+* Added new `EStorageMode` enum (`FILE_SYSTEM`, `S3`) for type-safe storage mode configuration
+* Added new REST endpoint `POST /api/outbound/submit-s3` for submitting outbound documents by S3 reference instead of inlining the payload
+* Added new `OutboundS3SubmitRequest` JSON DTO for the S3 submission endpoint
+* Added configuration properties: `storage.mode`, `storage.s3.*` (bucket, region, access-key-id, secret-access-key), `outbound.s3.*` (enabled, bucket, region, access-key-id, secret-access-key)
+* Changed `IDocumentPayloadManager.renameFile()` return type from `File` to `String` to support non-filesystem storage backends
+* `storage.inbound.path` and `storage.outbound.path` are now used by all storage modes as base path components
+* Added AWS S3 SDK dependency to `phoss-ap-basic` module
+
 v0.1.0 - 2026-03-17
 * Initial release as open-source
 * Requires Java 21 or later

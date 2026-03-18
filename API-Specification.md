@@ -38,6 +38,37 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - Document validation failure (if verification is enabled)
 - AP is shutting down (not accepting new messages)
 
+### POST — Submit Document (from S3 reference)
+
+Since v0.1.1.
+
+Submits a document for outbound transmission by referencing an S3 object instead of inlining the payload. The Sender Backend uploads the document to S3 first, then calls this endpoint with the S3 reference and Peppol metadata. The AP fetches the document from S3 and processes it through the normal outbound pipeline.
+
+Requires `outbound.s3.enabled=true` in configuration.
+
+**Request body** (JSON):
+- `senderID` (required) — Peppol Participant ID of the sender
+- `receiverID` (required) — Peppol Participant ID of the receiver
+- `docTypeID` (required) — Peppol Document Type Identifier
+- `processID` (required) — Peppol Process Identifier
+- `c1CountryCode` (required) — Country code of the sender (C1)
+- `s3Key` (required) — The S3 object key of the uploaded document
+- `s3Bucket` (optional) — The S3 bucket where the document was uploaded. Defaults to the configured `outbound.s3.bucket`.
+- `sbdhInstanceID` (optional) — Custom SBDH Instance Identifier. When omitted, a random UUID-based identifier is generated.
+- `mlsTo` (optional) — Alternative Peppol participant ID to receive MLS responses
+- `sbdhStandard` (optional) — SBDH Standard override for non-XML payloads
+- `sbdhTypeVersion` (optional) — SBDH TypeVersion override
+- `sbdhType` (optional) — SBDH Type override
+- `payloadMimeType` (optional) — MIME type for binary payloads (e.g., `application/pdf`)
+
+**Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON on success.
+
+**Error cases**:
+- Outbound S3 submission is disabled (`outbound.s3.enabled=false`)
+- Missing required fields
+- S3 bucket/key not accessible or document not found
+- Invalid Peppol identifiers
+
 ### POST — Submit Document (pre-built SBD)
 
 Submits a complete Standard Business Document (with SBDH already present).

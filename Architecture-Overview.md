@@ -9,7 +9,7 @@ phoss-ap is an open-source Peppol Access Point built on [phase4](https://github.
 | AS4 Engine | phase4 | AS4 message sending and receiving |
 | Database | PostgreSQL | Persistent storage of transaction metadata, file path references, and reporting data |
 | API | Spring Boot REST | Inbound API for triggering sends and reporting |
-| Document Storage | `IDocumentPayloadManager` | Reading, writing, and deleting document files (default: local filesystem) |
+| Document Storage | `IDocumentPayloadManager` | Reading, writing, and deleting document files (filesystem or S3, selected via `storage.mode`) |
 | Verification | Pluggable SPI (optional) | Validation of outbound and inbound documents before processing |
 | Forwarding | `IDocumentForwarder` (`forwarding.mode`) | Delivering received documents to the Receiver Backend |
 | Retry | Customizable Java interfaces | Automatic retry of failed sends and failed forwarding |
@@ -34,10 +34,11 @@ phoss-ap operates exclusively on the **C2-to-C3 boundary**. It does not implemen
 
 ## Sending Input Modes
 
-The AP accepts outbound documents from the Sender Backend via its API in two forms:
+The AP accepts outbound documents from the Sender Backend via its API in three forms:
 
 1. **Raw business document + metadata**: The AP creates the SBDH envelope. The Sender Backend provides sender ID, receiver ID, document type ID, process ID, and C1 country code as API parameters.
 2. **Pre-built SBD**: The Sender Backend provides a complete Standard Business Document (with SBDH). All metadata (including C1 country code) is extracted from the SBDH.
+3. **S3 reference + metadata**: The Sender Backend uploads the document to an S3 bucket and calls the AP with a JSON body containing Peppol identifiers and the S3 bucket/key reference. The AP fetches the document from S3 and processes it like a raw document submission. Requires `outbound.s3.enabled=true`.
 
 ## Receiving Forwarding Modes
 

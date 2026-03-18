@@ -6,7 +6,7 @@ The sending process handles outbound Peppol document transmission from the Sende
 
 ## Process Steps
 
-1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, or pre-built SBD). Optionally includes an MLS_TO override.
+1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, pre-built SBD, or S3 reference + metadata). Optionally includes an MLS_TO override. When an S3 reference is provided, the AP fetches the document from the sender's S3 bucket before proceeding.
 2. **Store document and metadata** - The document is written to disk under `storage.outbound.path` and the file path and metadata are persisted to the `outbound_transaction` table in PostgreSQL.
 3. **Optional verification** - The document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no sending attempt is made.
 4. **AS4 sending via phase4** - SMP lookup, SBDH creation (if needed, including MLS_TO in SBDH extensions), AS4 message construction, signing, and transmission. The synchronous AS4 receipt is checked.
@@ -26,7 +26,7 @@ sequenceDiagram
     participant P4 as phase4
     participant RA as Remote AP (C3)
 
-    SB->>AP: 1. Submit doc (raw+meta or SBD, optional mlsTo)
+    SB->>AP: 1. Submit doc (raw+meta, SBD, or S3 ref+meta; optional mlsTo)
     AP->>DB: 2. Insert into outbound_transaction
     DB-->>AP: stored OK
 
@@ -110,7 +110,7 @@ sequenceDiagram
 | process_id | Peppol Process Identifier |
 | sbdh_instance_id | Peppol SBDH Instance Identifier |
 | source_type | How the document was submitted: payload_only (AP creates SBDH) or prebuilt_sbd (SBDH already present) |
-| document_path | Absolute path to the document file on disk |
+| document_path | Path to the document file — either an absolute filesystem path or an `s3://bucket/key` URI depending on `storage.mode` |
 | document_size | Size of the document in bytes |
 | document_hash | SHA-256 hash of the document payload for integrity verification |
 | c1_country_code | Country of the sender (C1) |
