@@ -1,6 +1,6 @@
 # Releases
 
-v0.1.1 - work in progress
+v0.1.1 - 2026-03-18
 * Added S3 as an alternative document storage backend via `storage.mode=s3` (new `DocumentPayloadManagerS3` implementation of `IDocumentPayloadManager`)
 * Document paths in the database are now opaque strings — either absolute filesystem paths or `s3://bucket/key` URIs depending on the configured storage mode
 * Added new `EStorageMode` enum (`FILE_SYSTEM`, `S3`) for type-safe storage mode configuration
