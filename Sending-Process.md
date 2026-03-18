@@ -26,7 +26,7 @@ sequenceDiagram
     participant P4 as phase4
     participant RA as Remote AP (C3)
 
-    SB->>AP: 1. Submit doc (raw+meta, SBD, or S3 ref+meta; optional mlsTo)
+    SB->>AP: 1. Submit doc (raw+meta, SBD, or S3 ref+meta, optional mlsTo)
     AP->>DB: 2. Insert into outbound_transaction
     DB-->>AP: stored OK
 
