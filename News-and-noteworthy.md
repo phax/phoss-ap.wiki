@@ -1,5 +1,8 @@
 # Releases
 
+v0.1.2 - work in progress
+* Upgraded Jackson from 2.x to 3.1.0 (new `tools.jackson.core` groupId)
+
 v0.1.1 - 2026-03-18
 * Added S3 as an alternative document storage backend via `storage.mode=s3` (new `DocumentPayloadManagerS3` implementation of `IDocumentPayloadManager`)
 * Document paths in the database are now opaque strings — either absolute filesystem paths or `s3://bucket/key` URIs depending on the configured storage mode
