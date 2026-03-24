@@ -2,6 +2,12 @@
 
 v0.1.2 - work in progress
 * Upgraded Jackson from 2.x to 3.1.0 (new `tools.jackson.core` groupId)
+* Moved all client-relevant REST API DTOs from `phoss-ap-webapp` to new `com.helger.phoss.ap.api.dto` package in `phoss-ap-api`, so that API clients can depend on `phoss-ap-api` alone without pulling in the webapp or Spring Boot
+  * `OutboundS3SubmitRequest` — S3 submission request body
+  * `OutboundTransactionResponse` — outbound transaction status (includes `fromDomain()`)
+  * `InboundTransactionResponse` — inbound transaction status (includes `fromDomain()`)
+  * `ReportResponse` — inbound reporting response
+  * `MlsSlaReportResponse` (with nested `MlsSlaEntryResponse`) — MLS SLA compliance report
 
 v0.1.1 - 2026-03-18
 * Added S3 as an alternative document storage backend via `storage.mode=s3` (new `DocumentPayloadManagerS3` implementation of `IDocumentPayloadManager`)
