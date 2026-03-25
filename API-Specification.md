@@ -10,6 +10,8 @@ The AP exposes REST APIs for outbound document submission, status queries, and i
 
 ### POST — Submit Document (raw business document + metadata)
 
+**Path**: `/api/outbound/submit/{senderID}/{receiverID}/{docTypeID}/{processID}/{c1CountryCode}`
+
 Submits a raw business document for outbound transmission. The AP creates the SBDH envelope.
 
 **Path parameters** (required):
@@ -39,6 +41,8 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - AP is shutting down (not accepting new messages)
 
 ### POST — Submit Document (from S3 reference)
+
+**Path**: `/api/outbound/submit-s3`
 
 Since v0.1.1.
 
@@ -71,6 +75,8 @@ Requires `outbound.s3.enabled=true` in configuration.
 
 ### POST — Submit Document (pre-built SBD)
 
+**Path**: `/api/outbound/submit-sbd`
+
 Submits a complete Standard Business Document (with SBDH already present).
 
 **Parameters** (path or query):
@@ -83,6 +89,8 @@ Submits a complete Standard Business Document (with SBDH already present).
 All metadata (sender ID, receiver ID, document type, process, C1 country code) is extracted from the SBDH.
 
 ### GET — Query Outbound Transaction Status
+
+**Path**: `/api/outbound/status/{sbdhInstanceID}`
 
 Returns the current status of a specific outbound transaction.
 
@@ -122,6 +130,8 @@ Returns the current status of a specific outbound transaction.
 
 ### GET — List Outbound Transactions In Transmission
 
+**Path**: `/api/outbound/in-transmission`
+
 Returns all outbound transactions that are not yet in a final state.
 
 **Response**: List of outbound transactions with summary fields:
@@ -145,11 +155,13 @@ This includes transactions with status: `pending`, `sending`, `failed` (awaiting
 
 ### POST — Report Inbound Message for Peppol Reporting
 
+**Path**: `/api/inbound/report`
+
 Triggers the creation of a Peppol Reporting record for a previously received inbound message. Called by the Receiver Backend after it has successfully processed the document.
 
-**Parameters** (path or query):
+**Query parameters** (required):
 - `sbdhInstanceID` — The SBDH Instance Identifier of the inbound message
-- `countryC4` — Country code of the final receiver (C4)
+- `c4CountryCode` — Country code of the final receiver (C4)
 
 **Response**:
 - `status` — `ok` or `error`
@@ -162,6 +174,8 @@ Triggers the creation of a Peppol Reporting record for a previously received inb
 4. Updates `reporting_status` to `reported`.
 
 ### GET — Query Inbound Transaction Status
+
+**Path**: `/api/inbound/status/{sbdhInstanceID}`
 
 Returns the current status of a specific inbound transaction.
 
@@ -204,6 +218,8 @@ Returns the current status of a specific inbound transaction.
 
 ### GET — List Inbound Transactions In Processing
 
+**Path**: `/api/inbound/in-processing`
+
 Returns all inbound transactions that are not yet in a final state.
 
 **Response**: List of inbound transactions with summary fields:
@@ -230,6 +246,8 @@ This includes transactions with status: `received`, `forwarding`, `forward_faile
 
 ### GET — List Inbound Transactions Missing MLS Response
 
+**Path**: `/api/mls/missing`
+
 Returns all inbound business document transactions for which no MLS response has been sent yet (`mls_response_code IS NULL`). Excludes incoming MLS messages themselves.
 
 **Response**: List of inbound transactions (same fields as the inbound status response).
@@ -237,6 +255,8 @@ Returns all inbound business document transactions for which no MLS response has
 Useful for monitoring whether all received business documents have been properly acknowledged via MLS.
 
 ### GET — MLS-1 SLA Report (Receiving Side)
+
+**Path**: `/api/mls/sla/mls1`
 
 Returns the MLS-1 SLA report measuring **M2 - M1**: the time between receiving the original business document at this AP (M1) and successfully sending the MLS response back to C2 (M2). Per Peppol Network Policy, 99.5% must be within 20 minutes.
 
@@ -256,9 +276,57 @@ Returns the MLS-1 SLA report measuring **M2 - M1**: the time between receiving t
 
 ### GET — MLS-2 SLA Report (Sending Side)
 
+**Path**: `/api/mls/sla/mls2`
+
 Returns the MLS-2 SLA report measuring **M3 - M1**: the time between successfully sending a business document from this AP (M1) and receiving the MLS response from C3 (M3). Per Peppol Network Policy, 99.5% must be within 25 minutes.
 
 **Response**: Same structure as MLS-1 report, but with `thresholdSeconds` = 1500 (25 minutes) and `m2OrM3` representing M3 (the MLS reception timestamp).
+
+---
+
+## Peppol Reporting APIs
+
+### GET — Create TSR (Transaction Statistics Report)
+
+**Path**: `/api/reporting/create-tsr/{year}/{month}`
+
+Creates a TSR (Transaction Statistics Report) for the provided year/month. Returns the report as XML.
+
+**Path parameters** (required):
+- `year` — The year (e.g., `2026`)
+- `month` — The month (e.g., `3`)
+
+**Response**: TSR XML document (`application/xml`)
+
+**Note**: Requires a Peppol Reporting backend to be configured.
+
+### GET — Create EUSR (End User Statistics Report)
+
+**Path**: `/api/reporting/create-eusr/{year}/{month}`
+
+Creates an EUSR (End User Statistics Report) for the provided year/month. Returns the report as XML.
+
+**Path parameters** (required):
+- `year` — The year (e.g., `2026`)
+- `month` — The month (e.g., `3`)
+
+**Response**: EUSR XML document (`application/xml`)
+
+**Note**: Requires a Peppol Reporting backend to be configured.
+
+### GET — Create, Validate, Store and Send Reports
+
+**Path**: `/api/reporting/do-peppol-reporting/{year}/{month}`
+
+Creates, validates, stores and sends both TSR and EUSR reports for the provided year/month in one call.
+
+**Path parameters** (required):
+- `year` — The year (e.g., `2026`)
+- `month` — The month (e.g., `3`)
+
+**Response**: XML result (`application/xml`)
+
+**Note**: Requires a Peppol Reporting backend to be configured.
 
 ---
 
