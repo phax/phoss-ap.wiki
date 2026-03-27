@@ -1,6 +1,9 @@
 # Releases
 
-v0.1.2 - work in progress
+v0.1.3 - work in progress
+* Added management status endpoint `GET /management/status` returning non-sensitive configuration, version information, and runtime metadata as JSON ([#13](https://github.com/phax/phoss-ap/issues/13))
+
+v0.1.2 - 2026-03-27
 * Added new configuration property `mls.sending.enabled` (default `true`) to globally disable all outbound MLS sending — useful for testing or during initial rollout
 * Added `"retry": "none"` support in `http_post_sync` forwarding responses — the Receiver Backend can now suppress retry attempts for permanently unprocessable documents
 * Added new configuration property `archival.scheduler.batch-size` (default `100`) to control how many transactions are archived per scheduler cycle; values < 1 are rejected at startup

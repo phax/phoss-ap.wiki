@@ -330,7 +330,61 @@ Creates, validates, stores and sends both TSR and EUSR reports for the provided 
 
 ---
 
+## Management APIs
+
+### GET — Status
+
+**Path**: `/management/status`
+
+Returns non-sensitive configuration values, version information, and runtime metadata as a JSON object. Intended for health probes, dashboards, and operational tooling.
+
+**Authentication**: None — the management path is not protected by the API token. Restrict access at the reverse proxy level if needed.
+
+**Response**: `application/json`
+
+**Example response** (abbreviated):
+
+```json
+{
+  "build.version": "0.1.2",
+  "build.timestamp": "2026-03-27T14:30:00Z",
+  "startup.datetime": "2026-03-27T14:31:05+00:00",
+  "status.datetime": "2026-03-27T15:00:00+00:00",
+  "version.java": "21.0.2",
+  "version.phase4": "4.4.1",
+  "version.peppol-commons": "12.4.0",
+  "peppol.stage": "test",
+  "peppol.owner.seatid": "POP000001",
+  "peppol.owner.countrycode": "AT",
+  "peppol.identifier.mode": "strict",
+  "peppol.sending.enabled": true,
+  "peppol.receiving.enabled": true,
+  "forwarding.mode": "http_post_sync",
+  "storage.mode": "filesystem",
+  "mls.sending.enabled": true,
+  "mls.type": "ALWAYS_SEND",
+  "verification.inbound.enabled": false,
+  "verification.outbound.enabled": false,
+  "peppol.reporting.schedule.enabled": true,
+  "proxy.http.configured": false,
+  "proxy.http.username.configured": false,
+  "duplicate.detection.as4.mode": "reject",
+  "duplicate.detection.sbdh.mode": "reject"
+}
+```
+
+When the status endpoint is disabled via `management.status.enabled=false`, the response is:
+
+```json
+{
+  "status.enabled": false
+}
+```
+
+---
+
 ## Notes
 
-- All API endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. If the token is not configured, API authentication is disabled.
+- All `/api/*` endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. If the token is not configured, API authentication is disabled.
+- The `/management/*` endpoints do not require API token authentication.
 - All responses are JSON.

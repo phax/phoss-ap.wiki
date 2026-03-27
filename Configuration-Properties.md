@@ -30,6 +30,7 @@ All configuration properties are resolved according to the rules described in ht
 * [Notification Configuration](#notification)
 * [HTTP Proxy Configuration](#httpproxy)
 * [Shutdown and Startup Recovery](#shutdown)
+* [Management Status Endpoint](#management)
 * [Logging and Diagnostics](#logging)
 * [Sentry Error Tracking](#sentry)
 * [Spring Boot / Server Configuration](#server)
@@ -297,6 +298,14 @@ These settings are needed when the AP runs behind an outbound proxy server. They
 * **`startup.recovery.enabled`**: Enable or disable stale transaction recovery at startup. When `true`, transactions left in transient states (`sending`, `forwarding`) from a previous unclean shutdown are reset to their retry-eligible states (`failed`, `forward_failed`) with `next_retry_dt = NOW()`. Default is `true`.
 
 See also the Spring Boot properties `server.shutdown` and `spring.lifecycle.timeout-per-shutdown-phase` in the [Spring Boot / Server Configuration](#server) section.
+
+# <a name="management"></a>Management Status Endpoint
+
+The AP exposes a JSON status endpoint at `GET /management/status` that returns non-sensitive configuration values, version information, and runtime metadata. It is intended for health probes, dashboards, and operational tooling.
+
+* **`management.status.enabled`** (since v0.1.3): Enable or disable the status endpoint. When `false`, the endpoint returns `{"status.enabled": false}` instead of the full status data. Default is `true`.
+
+See [[API Specification]] for the full response schema.
 
 # <a name="logging"></a>Logging and Diagnostics
 
