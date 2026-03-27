@@ -258,7 +258,8 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
 # <a name="mls"></a>MLS Configuration
 
-* **`mls.type`**: The MLS sending strategy for this AP instance (as C3). Either `FAILURE_ONLY` or `ALWAYS_SEND`. Default is `ALWAYS_SEND`. This value is captured per inbound transaction at reception time.
+* **`mls.sending.enabled`** (since v0.1.2): Global switch to enable or disable all outbound MLS sending. When set to `false`, the AP will not send any MLS responses (neither success nor failure) for inbound transactions. Default is `true`.
+* **`mls.type`**: The MLS sending strategy for this AP instance (as C3). Either `FAILURE_ONLY` or `ALWAYS_SEND`. Default is `ALWAYS_SEND`. This value is captured per inbound transaction at reception time. Only effective when `mls.sending.enabled` is `true`.
 
 # <a name="reporting"></a>Reporting Configuration
 
