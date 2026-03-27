@@ -3,6 +3,8 @@
 v0.1.2 - work in progress
 * Added new configuration property `mls.sending.enabled` (default `true`) to globally disable all outbound MLS sending — useful for testing or during initial rollout
 * Added `"retry": "none"` support in `http_post_sync` forwarding responses — the Receiver Backend can now suppress retry attempts for permanently unprocessable documents
+* Added new configuration property `archival.scheduler.batch-size` (default `100`) to control how many transactions are archived per scheduler cycle; values < 1 are rejected at startup
+* Added new configuration property `retry.scheduler.batch-size` (default `50`) to control how many transactions are retried per scheduler cycle; values < 1 are rejected at startup
 * Added MLS correlation tracking: incoming MLS responses now record the inbound transaction ID (`mls_inbound_transaction_id`) for full audit trail
 * The `peppol.receiving.enabled=false` flag is now enforced — incoming AS4 messages are rejected immediately when receiving is disabled
 * Added logging configuration template in `application.properties` with commented-out options for file output, daily rotation and retention
