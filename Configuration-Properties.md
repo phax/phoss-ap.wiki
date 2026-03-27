@@ -230,7 +230,7 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 Retry behavior is defined via customizable Java interfaces. The following properties configure the default retry strategy.
 
 * **`retry.sending.max-attempts`**: Maximum number of AS4 sending attempts for outbound transactions before marking as permanently failed. Default is `3`.
-* **`retry.sending.initial-backoff.ms`**: Initial backoff interval in milliseconds between sending retries. Default is `60000` (1 minute).
+* **`retry.sending.initial-backoff.ms`**: Initial backoff interval in milliseconds between sending retries. Default is `180000` (3 minutes).
 * **`retry.sending.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed attempt (exponential backoff). Default is `2.0`.
 * **`retry.sending.max-backoff.ms`**: Maximum backoff interval in milliseconds. Default is `3600000` (1 hour).
 * **`retry.forwarding.max-attempts`**: Maximum number of forwarding attempts for inbound transactions before marking as permanently failed. Default is `3`.
