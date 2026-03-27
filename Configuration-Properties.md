@@ -238,7 +238,7 @@ Retry behavior is defined via customizable Java interfaces. The following proper
 * **`retry.forwarding.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed forwarding attempt. Default is `2.0`.
 * **`retry.forwarding.max-backoff.ms`**: Maximum backoff interval in milliseconds for forwarding retries. Default is `3600000` (1 hour).
 * **`retry.scheduler.interval.ms`**: Interval in milliseconds at which the retry scheduler checks for transactions eligible for retry. Default is `60000` (1 minute). Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
-* **`retry.scheduler.batch-size`** (since v0.1.2): Maximum number of transactions to retry per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `50`.
+* **`retry.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to retry per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `50`.
 
 ## Circuit Breaker
 
@@ -259,7 +259,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
 # <a name="mls"></a>MLS Configuration
 
-* **`mls.sending.enabled`** (since v0.1.2): Global switch to enable or disable all outbound MLS sending. When set to `false`, the AP will not send any MLS responses (neither success nor failure) for inbound transactions. Default is `true`.
+* **`mls.sending.enabled`** (since 0.1.2): Global switch to enable or disable all outbound MLS sending. When set to `false`, the AP will not send any MLS responses (neither success nor failure) for inbound transactions. Default is `true`.
 * **`mls.type`**: The MLS sending strategy for this AP instance (as C3). Either `FAILURE_ONLY` or `ALWAYS_SEND`. Default is `ALWAYS_SEND`. This value is captured per inbound transaction at reception time. Only effective when `mls.sending.enabled` is `true`.
 
 # <a name="reporting"></a>Reporting Configuration
@@ -278,7 +278,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
 * **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
 * **`archival.scheduler.interval.ms`**: Interval in milliseconds at which the archival scheduler runs. Default is `3600000` (1 hour).
-* **`archival.scheduler.batch-size`** (since v0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
+* **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
 
 # <a name="httpproxy"></a>HTTP Proxy Configuration
 
