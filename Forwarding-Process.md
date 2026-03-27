@@ -89,11 +89,29 @@ The SBD is POSTed to the Receiver Backend. The response must contain a JSON obje
 }
 ```
 
-Only the `countryCodeC4` field is read by the AP. Any additional fields are ignored.
+Only the `countryCodeC4` and `retry` fields are read by the AP. Any additional fields are ignored.
+
+#### Suppressing retries
+
+If the Receiver Backend determines that a document cannot be processed and retrying would not help (e.g., invalid content, duplicate document, permanent rejection), it can return an HTTP 2xx response with `"retry": "none"` to prevent the AP from scheduling retry attempts:
+
+```json
+{
+  "retry": "none",
+  "errorMessage": "Duplicate document — already processed"
+}
+```
+
+When the AP receives `"retry": "none"`, the transaction immediately transitions to **PERMANENTLY_FAILED** without any retry, and an MLS rejection (RE) is sent back to C2. The optional `errorMessage` field is recorded as the failure reason.
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `retry` | No | Set to `"none"` to suppress retries. If absent or any other value, normal retry behavior applies. |
+| `errorMessage` | No | Human-readable reason for the failure. Recorded in the forwarding attempt details. |
 
 #### Error response example
 
-If the Receiver Backend cannot process the document, it should return an HTTP error status (4xx or 5xx). Optionally, a JSON body can be included:
+If the Receiver Backend cannot process the document, it can also return an HTTP error status (4xx or 5xx). Optionally, a JSON body can be included:
 
 ```json
 {
@@ -103,7 +121,7 @@ If the Receiver Backend cannot process the document, it should return an HTTP er
 }
 ```
 
-The AP treats any non-2xx status as a forwarding failure and schedules a retry.
+The AP treats any non-2xx status as a forwarding failure and schedules a retry. To prevent retries, use a 2xx response with `"retry": "none"` instead (see above).
 
 ### Reporting
 
@@ -213,6 +231,7 @@ Each forwarding mode produces specific error codes on failure:
 |------|-----------|---------|
 | HTTP | `http_status` | Non-2xx HTTP status code |
 | HTTP | `http_response_error` | Response body could not be parsed as JSON (sync mode) |
+| HTTP | `http_sync_no_retry` | Receiver returned `"retry": "none"` in sync response (no retry) |
 | HTTP | `http_io_error` | Network or I/O error during HTTP communication |
 | HTTP | `http_error` | Unexpected exception during HTTP forwarding |
 | HTTP | `http_configuration_error` | Invalid forwarding mode configuration |
