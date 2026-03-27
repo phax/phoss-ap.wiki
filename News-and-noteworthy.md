@@ -1,13 +1,34 @@
 # Releases
 
 v0.1.2 - work in progress
-* Upgraded Jackson from 2.x to 3.1.0 (new `tools.jackson.core` groupId)
+* Added new configuration property `mls.sending.enabled` (default `true`) to globally disable all outbound MLS sending — useful for testing or during initial rollout
+* Added `"retry": "none"` support in `http_post_sync` forwarding responses — the Receiver Backend can now suppress retry attempts for permanently unprocessable documents
+* Added MLS correlation tracking: incoming MLS responses now record the inbound transaction ID (`mls_inbound_transaction_id`) for full audit trail
+* The `peppol.receiving.enabled=false` flag is now enforced — incoming AS4 messages are rejected immediately when receiving is disabled
+* Added logging configuration template in `application.properties` with commented-out options for file output, daily rotation and retention
+* Improved error diagnostics: AS4 private key loading failures now include the attempted key alias in the error message
+* Improved `Phase4PeppolSendingReport` to always include the AS4 sending result code, even on failure
+* Fixed NPE in `OutboundOrchestrator` when AS4 sending returns a negative result code without an accompanying exception
+* Fixed NPE in `OutboundOrchestrator` error message construction when exception is null
+* Fixed test backend to use configured country code for `http_post_async` forwarding responses instead of hardcoding `AT` (#10)
 * Moved all client-relevant REST API DTOs from `phoss-ap-webapp` to new `com.helger.phoss.ap.api.dto` package in `phoss-ap-api`, so that API clients can depend on `phoss-ap-api` alone without pulling in the webapp or Spring Boot
   * `OutboundS3SubmitRequest` — S3 submission request body
   * `OutboundTransactionResponse` — outbound transaction status (includes `fromDomain()`)
   * `InboundTransactionResponse` — inbound transaction status (includes `fromDomain()`)
   * `ReportResponse` — inbound reporting response
   * `MlsSlaReportResponse` (with nested `MlsSlaEntryResponse`) — MLS SLA compliance report
+* Updated dependencies:
+  * Upgraded Jackson from 2.x to 3.1.0 (new `tools.jackson.core` groupId)
+  * Spring Boot 4.0.3 → 4.0.5
+  * phase4 4.3.2 → 4.4.1
+  * peppol-commons 12.3.12 → 12.4.0
+  * ph-web 11.2.4 → 11.2.5
+  * Flyway 12.1.0 → 12.2.0
+  * AWS SDK 2.42.13 → 2.42.22
+  * Sentry 8.35.0 → 8.37.1
+  * JAXB 4.0.6 → 4.0.7
+  * commons-compress 1.28.0, commons-lang3 3.20.0
+  * Imported parent POMs for `ph-db`, `phase4` and `peppol-reporting` for centralized dependency management
 
 v0.1.1 - 2026-03-18
 * Added S3 as an alternative document storage backend via `storage.mode=s3` (new `DocumentPayloadManagerS3` implementation of `IDocumentPayloadManager`)
