@@ -9,6 +9,7 @@ Welcome to the phoss-ap wiki!
 * [Architecture Overview](Architecture-Overview)
   * [Sending Process](Sending-Process)
   * [Receiving Process](Receiving-Process)
+  * [Forwarding Process](Forwarding-Process)
   * [Retry and Resilience Patterns](Retry-and-Resilience-Patterns)
 * [API Specification](API-Specification)
 * [Code Lists](Code-Lists)

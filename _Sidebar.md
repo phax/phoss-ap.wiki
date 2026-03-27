@@ -4,6 +4,7 @@
 * [[Architecture Overview]]
   * [[Sending Process]]
   * [[Receiving Process]]
+  * [[Forwarding Process]]
   * [[Retry and Resilience Patterns]]
 * [[API Specification]]
 * [[Configuration Properties]]
