@@ -2,6 +2,7 @@
 
 v0.1.3 - work in progress
 * Added management status endpoint `GET /management/status` returning non-sensitive configuration, version information, and runtime metadata as JSON ([#13](https://github.com/phax/phoss-ap/issues/13))
+* Added new configuration property `peppol.dns.servers` to specify custom DNS servers for Peppol NAPTR lookups
 
 v0.1.2 - 2026-03-27
 * Added new configuration property `mls.sending.enabled` (default `true`) to globally disable all outbound MLS sending — useful for testing or during initial rollout
