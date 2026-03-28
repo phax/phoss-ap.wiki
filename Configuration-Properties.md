@@ -47,7 +47,11 @@ All configuration properties are resolved according to the rules described in ht
 * **`peppol.stage`**: The Peppol network stage. Either `test` or `prod`. Determines which PKI certificates and SML endpoints are used.
 * **`peppol.owner.seatid`**: The Peppol Seat ID of this AP (e.g. `POP000000`). Used in reporting and MLS processing.
 * **`peppol.owner.countrycode`**: The 2-letter country code of the AP operator. Used as C2 or C3 country in reporting context.
-* **`peppol.smp.url`**: The URL of this AP's own SMP (e.g. `http://localhost:8080`). Optional. When set together with `phase4.endpoint.address`, incoming messages are verified against the SMP registration using phase4's built-in receiver check. If not set, receiver checks are disabled.
+* **`peppol.receiver-check.mode`** (since v0.1.3): Controls how incoming messages are verified against SMP registrations. Possible values:
+  * `none` (default) — Receiver checks are disabled.
+  * `smp` — Uses a fixed SMP URL for verification. Requires `peppol.smp.url` and `phase4.endpoint.address` to be set.
+  * `sml` — Uses dynamic per-participant SMP resolution via the SML derived from the configured `peppol.stage`. Requires `phase4.endpoint.address` to be set.
+* **`peppol.smp.url`**: The URL of this AP's own SMP (e.g. `http://localhost:8080`). Required when `peppol.receiver-check.mode=smp`.
 * **`peppol.dns.servers`** (since v0.1.3): Comma-separated list of DNS server hostnames or IP addresses to use for Peppol NAPTR lookups (e.g. `8.8.8.8,8.8.4.4`). Optional. When not set, the system default DNS resolver is used.
 * **`peppol.identifier.mode`**: The Peppol identifier validation mode. Either `strict` or `lax`. In `strict` mode (default), all Peppol identifier rules are enforced. In `lax` mode, identifier validation is more lenient. Default is `strict`.
 

@@ -130,6 +130,18 @@ The reason code included in an MLS rejection response line item, describing why 
 
 ---
 
+## Receiver Check Mode
+
+Controls how the AP verifies that it is the intended recipient for incoming AS4 messages by cross-checking against SMP registrations. Configured via `peppol.receiver-check.mode`. Since v0.1.3.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| None | `none` | Receiver checks are disabled (default) |
+| SMP | `smp` | Uses a fixed SMP URL for verification. Requires `peppol.smp.url` and `phase4.endpoint.address` |
+| SML | `sml` | Uses dynamic per-participant SMP resolution via the SML derived from `peppol.stage`. Requires `phase4.endpoint.address` |
+
+---
+
 ## Duplicate Detection Mode
 
 Configurable behavior when a duplicate is detected on either detection level.
