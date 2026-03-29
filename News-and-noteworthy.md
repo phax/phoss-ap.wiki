@@ -6,6 +6,7 @@ v0.1.4 - work in progress
 * Added new `phoss-ap-dirsender` module — optional directory-based batch sender that watches a directory for pre-built SBD XML files, submits them via the normal outbound pipeline, and moves processed files to `success/` or `error/` subdirectories with JSON result files. Includes crash-safe `pending/` intermediate directory with startup recovery and periodic cleanup.
 * Added new configuration properties: `dirsender.enabled`, `dirsender.directory`, `dirsender.scan-interval.ms`, `dirsender.initial-delay.ms`
 * Added support for custom HTTP headers on forwarding requests via `forwarding.http.headers.{n}.name` / `.value` indexed configuration — useful for Bearer tokens, API keys, or custom metadata headers
+* AS4 message dumps now include a `metadata.json` file with incoming message metadata (remote address, timestamps, unique ID, etc.) — applies to both `direction` and `grouped` dump modes
 * Changed default document storage paths from `/var/phoss-ap/inbound` and `/var/phoss-ap/outbound` to `${user.home}/phoss-ap/inbound` and `${user.home}/phoss-ap/outbound`
 * The management status endpoint now includes the DDD library version
 * Added `ddd` library dependency (v0.8.2) for document type auto-detection
