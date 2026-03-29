@@ -1,9 +1,18 @@
 # Releases
 
-v0.1.3 - work in progress
+v0.1.3 - 2026-03-29
+* Added configurable C4 country code determination modes via `forwarding.c4countrycode.modes` — supports `receiver_pid` (derive from receiver participant ID scheme) and `business_card` (look up from Peppol Directory Business Card via SMP). Multiple modes can be chained as a fallback sequence. The asynchronous reporting API always remains available as the final fallback.
+* Added new REST endpoint `GET /api/inbound/missing-c4-country-code` to list all forwarded transactions still missing a C4 country code
+* Added new REST endpoint `GET /api/inbound/missing-c4-country-code/{sbdhInstanceID}` to check if a specific transaction is missing a C4 country code (200 = missing, 204 = already set, 404 = not found)
+* Added `c4CountryCode` field to the `InboundTransactionResponse` DTO — previously omitted from the JSON response
 * Added management status endpoint `GET /management/status` returning non-sensitive configuration, version information, and runtime metadata as JSON ([#13](https://github.com/phax/phoss-ap/issues/13))
+* Added new configuration property `peppol.receiver-check.mode` with values `none` (default), `smp`, and `sml` to explicitly control receiver check behavior. The `sml` mode uses dynamic per-participant SMP resolution via the SML ([#12](https://github.com/phax/phoss-ap/issues/12), requires phase4 4.4.2+)
 * Added new configuration property `peppol.dns.servers` to specify custom DNS servers for Peppol NAPTR lookups
-* Added new configuration property `peppol.receiver-check.mode` with values `none` (default), `smp`, and `sml` to explicitly control receiver check behavior. The `sml` mode uses dynamic per-participant SMP resolution via the SML (requires phase4 4.4.2+)
+* Added new configuration property `management.status.enabled` (default `true`) to disable the status endpoint
+* Changed default `retry.sending.initial-backoff.ms` from 60 seconds to 180 seconds (3 minutes)
+* Fixed `HttpDocumentForwarder` not applying configured `HttpClientSettings` (proxy, timeouts, TLS) — the settings were loaded from configuration but never passed to the `HttpClientManager`
+* Updated dependencies:
+  * phase4 4.4.1 → 4.4.2
 
 v0.1.2 - 2026-03-27
 * Added new configuration property `mls.sending.enabled` (default `true`) to globally disable all outbound MLS sending — useful for testing or during initial rollout
