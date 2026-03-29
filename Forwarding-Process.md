@@ -199,6 +199,41 @@ POST /api/inbound/report?sbdhInstanceID={id}&c4CountryCode={code}
 
 ---
 
+## C4 Country Code Determination (since v0.1.3)
+
+The C4 country code is required for Peppol Reporting (TSR/EUSR). In `http_post_sync` mode, the Receiver Backend provides it in the response. For all other modes (and as a fallback for `http_post_sync`), additional automatic determination modes can be configured via `forwarding.c4countrycode.modes`.
+
+### Determination Order
+
+After a successful forwarding, the AP determines the C4 country code as follows:
+
+1. **Synchronous response** — If the forwarding response contains a `countryCodeC4` value (`http_post_sync` mode only), it is used immediately.
+2. **Configured automatic modes** — If no country code was obtained from step 1, the modes listed in `forwarding.c4countrycode.modes` are tried in order:
+   - `receiver_pid` — Derives the country code from the receiver's Peppol Participant Identifier scheme. The first 4 digits of the receiver value (the ISO 6523 code) are mapped to a country code via the predefined participant identifier scheme registry. Only works for country-specific schemes (e.g. `0007` → SE for Sweden). International schemes like `0088` (EAN/GTIN) do not yield a country code.
+   - `business_card` — Looks up the receiver's Peppol Directory Business Card from the SMP (resolved via SML). The country code of the first business entity is returned. Business Cards are cached for 1 hour. Requires `peppol.stage` to be configured.
+3. **Asynchronous reporting API** — If no country code was determined by the above, the Receiver Backend must provide it via the reporting API:
+   ```
+   POST /api/inbound/report?sbdhInstanceID={id}&c4CountryCode={code}
+   ```
+
+When a country code is determined (from any source), the AP immediately stores it and creates the Peppol Reporting record.
+
+### Configuration Example
+
+```properties
+# Try participant ID scheme first, then Business Card, with async API as final fallback
+forwarding.c4countrycode.modes=receiver_pid,business_card
+```
+
+### Querying Missing C4 Country Codes
+
+Two API endpoints are available to monitor which transactions are still missing a C4 country code:
+
+- `GET /api/inbound/missing-c4-country-code` — Returns all forwarded transactions where the C4 country code has not yet been determined.
+- `GET /api/inbound/missing-c4-country-code/{sbdhInstanceID}` — Returns the transaction details for a specific SBDH Instance ID (check the `c4CountryCode` field — `null` means missing).
+
+---
+
 ## Forwarding Lifecycle
 
 Every forwarding attempt follows the same lifecycle regardless of mode:

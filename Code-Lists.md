@@ -6,7 +6,7 @@ This page defines all code lists (enumerations / value sets) used across the pho
 
 ---
 
-## Transaction Type
+## Transaction Type (since v0.1.0)
 
 Distinguishes the purpose of an outbound transaction.
 
@@ -17,7 +17,7 @@ Distinguishes the purpose of an outbound transaction.
 
 ---
 
-## Document Type
+## Document Type (since v0.1.0)
 
 Indicates how the outbound document was submitted by the Sender Backend.
 
@@ -28,7 +28,7 @@ Indicates how the outbound document was submitted by the Sender Backend.
 
 ---
 
-## Outbound Transaction Status
+## Outbound Transaction Status (since v0.1.0)
 
 Lifecycle status of an outbound transaction (business document or MLS response).
 
@@ -43,7 +43,7 @@ Lifecycle status of an outbound transaction (business document or MLS response).
 
 ---
 
-## Inbound Transaction Status
+## Inbound Transaction Status (since v0.1.0)
 
 Lifecycle status of an inbound transaction.
 
@@ -58,7 +58,7 @@ Lifecycle status of an inbound transaction.
 
 ---
 
-## Attempt Status
+## Attempt Status (since v0.1.0)
 
 Outcome of a single sending or forwarding attempt.
 
@@ -69,7 +69,7 @@ Outcome of a single sending or forwarding attempt.
 
 ---
 
-## Reporting Status
+## Reporting Status (since v0.1.0)
 
 Whether a Peppol Reporting record has been created for a transaction.
 
@@ -80,7 +80,7 @@ Whether a Peppol Reporting record has been created for a transaction.
 
 ---
 
-## MLS Reception Status
+## MLS Reception Status (since v0.1.0)
 
 Status of MLS response reception for an outbound business document (as C2).
 
@@ -94,7 +94,7 @@ Status of MLS response reception for an outbound business document (as C2).
 
 ---
 
-## MLS Sending Strategy
+## MLS Sending Strategy (since v0.1.0)
 
 Controls when the AP (as C3) sends an MLS response back to C2. Configured per AP instance, captured per inbound transaction at reception time. Mapped from `EPeppolMLSType` in peppol-commons (`com.helger.peppol.sbdh.EPeppolMLSType`). Values are case-sensitive. Default is `ALWAYS_SEND`.
 
@@ -105,7 +105,7 @@ Controls when the AP (as C3) sends an MLS response back to C2. Configured per AP
 
 ---
 
-## MLS Response Code
+## MLS Response Code (since v0.1.0)
 
 The response code included in an MLS message sent by C3 back to C2. Mapped from `EPeppolMLSResponseCode` in peppol-commons (`com.helger.peppol.mls.EPeppolMLSResponseCode`).
 
@@ -117,7 +117,7 @@ The response code included in an MLS message sent by C3 back to C2. Mapped from 
 
 ---
 
-## MLS Status Reason Code
+## MLS Status Reason Code (since v0.1.0)
 
 The reason code included in an MLS rejection response line item, describing why the document was rejected. Mapped from `EPeppolMLSStatusReasonCode` in peppol-commons.
 
@@ -130,9 +130,9 @@ The reason code included in an MLS rejection response line item, describing why 
 
 ---
 
-## Receiver Check Mode
+## Receiver Check Mode (since v0.1.3)
 
-Controls how the AP verifies that it is the intended recipient for incoming AS4 messages by cross-checking against SMP registrations. Configured via `peppol.receiver-check.mode`. Since v0.1.3.
+Controls how the AP verifies that it is the intended recipient for incoming AS4 messages by cross-checking against SMP registrations. Configured via `peppol.receiver-check.mode`.
 
 | Name | Value | Description |
 |------|-------|-------------|
@@ -142,7 +142,7 @@ Controls how the AP verifies that it is the intended recipient for incoming AS4 
 
 ---
 
-## Duplicate Detection Mode
+## Duplicate Detection Mode (since v0.1.0)
 
 Configurable behavior when a duplicate is detected on either detection level.
 
@@ -153,7 +153,7 @@ Configurable behavior when a duplicate is detected on either detection level.
 
 ---
 
-## Forwarding Mode
+## Forwarding Mode (since v0.1.0)
 
 The method used to deliver received documents to the Receiver Backend. Configured per AP instance.
 
@@ -166,7 +166,18 @@ The method used to deliver received documents to the Receiver Backend. Configure
 
 ---
 
-## Submit Response Status
+## C4 Country Code Determination Mode (since v0.1.3)
+
+Additional modes for automatically determining the C4 country code during inbound forwarding. Multiple modes can be configured as a comma-separated fallback chain via `forwarding.c4countrycode.modes`. The asynchronous reporting API (`POST /api/inbound/report`) always remains available as a fallback regardless of which modes are configured.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Receiver Participant ID | `receiver_pid` | Derive from the receiver's Peppol Participant Identifier scheme. The ISO 6523 code prefix is mapped to a country code via the predefined scheme registry. Only works for country-specific schemes (e.g. `0007` for Sweden); international schemes like `0088` will not yield a result. |
+| Business Card Cache | `business_card` | Look up the country code from the receiver's Peppol Directory Business Card (fetched from SMP via SML, cached for 1 hour). Requires `peppol.stage` to be configured. |
+
+---
+
+## Submit Response Status (since v0.1.0)
 
 Response status returned by the outbound submit APIs.
 

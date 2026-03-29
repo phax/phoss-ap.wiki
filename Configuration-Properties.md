@@ -167,6 +167,7 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 # <a name="forwarding"></a>Forwarding Configuration
 
 * **`forwarding.mode`**: (Required) Selects the active forwarding implementation. One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`. Must be explicitly configured — there is no default.
+* **`forwarding.c4countrycode.modes`** (since v0.1.3): Comma-separated list of modes to try (in order) for automatically determining the C4 country code after successful inbound forwarding. Available modes: `receiver_pid` (derive from receiver participant ID scheme), `business_card` (look up from Peppol Directory Business Card via SMP). The asynchronous reporting API (`POST /api/inbound/report`) always remains available as an additional fallback. Default is empty (no automatic determination). Example: `receiver_pid,business_card`.
 
 ## <a name="forwarding-http"></a>HTTP POST Forwarding
 

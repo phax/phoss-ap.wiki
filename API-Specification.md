@@ -240,6 +240,30 @@ Returns all inbound transactions that are not yet in a final state.
 
 This includes transactions with status: `received`, `forwarding`, `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, and `permanently_failed`.
 
+### GET — List Inbound Transactions Missing C4 Country Code (since v0.1.3)
+
+**Path**: `/api/inbound/missing-c4-country-code`
+
+Returns all forwarded inbound transactions for which the C4 country code has not yet been determined. Only includes transactions in status `forwarded` where reporting is still `pending`.
+
+**Response**: List of inbound transactions (same fields as the inbound status response). Check the `c4CountryCode` field — it will be `null` for all returned entries.
+
+Useful for monitoring whether all forwarded transactions have received a C4 country code (either via automatic determination or the async reporting API).
+
+### GET — Check Specific Transaction for Missing C4 Country Code (since v0.1.3)
+
+**Path**: `/api/inbound/missing-c4-country-code/{sbdhInstanceID}`
+
+Checks whether a specific inbound transaction is still missing a C4 country code.
+
+**Parameters**:
+- `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Response**:
+- **200 OK** — The C4 country code is still missing. Returns the full inbound transaction details (same fields as the inbound status response).
+- **204 No Content** — The transaction exists and the C4 country code is already set (not missing).
+- **404 Not Found** — No transaction with this SBDH Instance ID exists.
+
 ---
 
 ## MLS APIs
