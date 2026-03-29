@@ -1,5 +1,9 @@
 # Releases
 
+v0.1.4 - work in progress
+* Added new `phoss-ap-dirsender` module — optional directory-based batch sender that watches a directory for pre-built SBD XML files, submits them via the normal outbound pipeline, and moves processed files to `success/` or `error/` subdirectories with JSON result files. Includes crash-safe `pending/` intermediate directory with startup recovery and periodic cleanup.
+* Added new configuration properties: `dirsender.enabled`, `dirsender.directory`, `dirsender.scan-interval.ms`, `dirsender.initial-delay.ms`
+
 v0.1.3 - 2026-03-29
 * Added configurable C4 country code determination modes via `forwarding.c4countrycode.modes` — supports `receiver_pid` (derive from receiver participant ID scheme) and `business_card` (look up from Peppol Directory Business Card via SMP). Multiple modes can be chained as a fallback sequence. The asynchronous reporting API always remains available as the final fallback.
 * Added new REST endpoint `GET /api/inbound/missing-c4-country-code` to list all forwarded transactions still missing a C4 country code

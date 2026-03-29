@@ -27,6 +27,7 @@ All configuration properties are resolved according to the rules described in ht
 * [Reporting Configuration](#reporting)
 * [Duplicate Detection Configuration](#duplicatedetection)
 * [Archival Configuration](#archival)
+* [Directory Sender Configuration](#dirsender)
 * [Notification Configuration](#notification)
 * [HTTP Proxy Configuration](#httpproxy)
 * [Shutdown and Startup Recovery](#shutdown)
@@ -286,6 +287,19 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 * **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
 * **`archival.scheduler.interval.ms`**: Interval in milliseconds at which the archival scheduler runs. Default is `3600000` (1 hour).
 * **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
+
+# <a name="dirsender"></a>Directory Sender Configuration (since v0.1.4)
+
+Optional directory-based batch sender that watches a directory for pre-built SBD (Standard Business Document) XML files and submits them via the normal outbound pipeline. Files are moved to `success/` or `error/` subdirectories after processing, with a JSON result file written alongside each. A `pending/` subdirectory is used during processing to prevent duplicate pickup.
+
+* **`dirsender.enabled`**: Enable or disable the directory sender. Default is `false`.
+* **`dirsender.directory`**: (Required when enabled) Absolute path to the watch directory. The directory must exist. Subdirectories `pending/`, `success/`, and `error/` are created automatically.
+* **`dirsender.scan-interval.ms`**: Interval in milliseconds between directory scans. Default is `30000` (30 seconds).
+* **`dirsender.initial-delay.ms`**: Delay in milliseconds before the first scan after startup. Default is `30000` (30 seconds).
+
+Only files with the `.xml` extension in the watch directory root are picked up. Files must be complete, valid Peppol SBD documents (SBDH envelope + business document). Raw business documents without SBDH are not supported — use the REST API (`POST /api/outbound/submit/...`) for those.
+
+On startup, files found in the `pending/` directory from a previous run are recovered: the database is checked to determine whether each file was already submitted, and files are moved to the appropriate target directory. Files with no database entry are moved back to the watch directory for reprocessing.
 
 # <a name="httpproxy"></a>HTTP Proxy Configuration
 

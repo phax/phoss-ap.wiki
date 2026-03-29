@@ -17,6 +17,7 @@ graph TD
     fwd[phoss-ap-forwarding]
     sentry[phoss-ap-sentry]
     validation[phoss-ap-validation]
+    dirsender[phoss-ap-dirsender]
     core[phoss-ap-core]
     webapp[phoss-ap-webapp]
 
@@ -25,6 +26,7 @@ graph TD
     db --> parent
     fwd --> parent
     sentry --> parent
+    dirsender --> parent
     core --> parent
     webapp --> parent
 
@@ -35,6 +37,7 @@ graph TD
     sentry --> api
     validation --> api
     validation --> basic
+    dirsender --> core
     core --> api
     core --> db
     core --> fwd
@@ -42,6 +45,7 @@ graph TD
     webapp --> fwd
     webapp --> sentry
     webapp --> validation
+    webapp --> dirsender
 ```
 
 Straight lines mean "depends on".
@@ -141,6 +145,20 @@ Optional module providing document verification via the phorm Validation Service
 
 **No Spring dependencies in this module.**
 
+### phoss-ap-dirsender
+
+Optional directory-based batch sender for pre-built SBD files. Watches a configurable directory for `*.xml` files, submits each via the existing outbound pipeline (`OutboundOrchestrator`), and moves processed files to `success/` or `error/` subdirectories with accompanying JSON result files. Disabled by default.
+
+**Contains:**
+- `DirectorySenderScheduler` — timer lifecycle (start/stop), startup recovery of files stuck in `pending/`
+- `DirectoryScanTask` — periodic scan for new files + cleanup of pending files that reached a final DB state
+- `DirectoryFileProcessor` — single-file processing: move to `pending/`, submit SBD, send via AS4, move to `success/` or `error/`
+- `APDirSenderConfig` — configuration accessor for `dirsender.*` properties
+
+**Dependencies:** phoss-ap-core.
+
+**No Spring dependencies in this module.**
+
 ### phoss-ap-forwarding
 
 All forwarding implementations in a single module. The active forwarding mode is selected at runtime via the `forwarding.mode` configuration property.
@@ -179,6 +197,7 @@ phoss-ap-parent
   └── phoss-ap-basic
   └── phoss-ap-db
   └── phoss-ap-forwarding
+  └── phoss-ap-dirsender
   └── phoss-ap-sentry
   └── phoss-ap-validation
   └── phoss-ap-core
