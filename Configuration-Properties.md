@@ -129,8 +129,8 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 Document payloads (SBD files) are stored outside the database. The storage backend is selected via `storage.mode` — either the local filesystem (default) or Amazon S3.
 
 * **`storage.mode`**: The document storage backend. Either `filesystem` (default) or `s3`. When set to `s3`, documents are stored in an S3 bucket and their paths are recorded as `s3://bucket/key` URIs in the database. When set to `filesystem`, documents are stored as flat files on disk.
-* **`storage.inbound.path`**: Base path for inbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `/var/phoss-ap/inbound`.
-* **`storage.outbound.path`**: Base path for outbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `/var/phoss-ap/outbound`.
+* **`storage.inbound.path`**: Base path for inbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/inbound`.
+* **`storage.outbound.path`**: Base path for outbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/outbound`.
 
 ## <a name="storage-s3"></a>S3 Storage Backend (since 0.1.1)
 
@@ -173,6 +173,24 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 ## <a name="forwarding-http"></a>HTTP POST Forwarding
 
 * **`forwarding.http.endpoint`**: The URL of the Receiver Backend endpoint to POST the SBD to.
+
+### Custom HTTP Headers (since v0.1.4)
+
+Custom HTTP headers can be added to every forwarding request using indexed properties. This is useful for authentication (e.g., Bearer tokens, API keys) or passing custom metadata to the Receiver Backend.
+
+* **`forwarding.http.headers.{n}.name`**: The header name (case-insensitive). `{n}` is a 1-based index.
+* **`forwarding.http.headers.{n}.value`**: The header value.
+
+Headers are read sequentially starting from index 1. The sequence stops at the first missing `.name` entry.
+
+**Example:**
+
+```properties
+forwarding.http.headers.1.name=Authorization
+forwarding.http.headers.1.value=Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+forwarding.http.headers.2.name=X-Tenant-ID
+forwarding.http.headers.2.value=customer-42
+```
 
 The HTTP client used for forwarding is configured via `HttpClientSettingsConfig` from ph-web with the prefix `forwarding.`. All properties below are optional and have sensible defaults.
 

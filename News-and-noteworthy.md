@@ -1,8 +1,14 @@
 # Releases
 
 v0.1.4 - work in progress
+* Added new REST endpoint `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` for submitting raw XML documents with automatic document type and process detection via the DDD (Document Details Determinator) library — no need to specify `docTypeID` or `processID`
+* Added `DDDHelper` utility in phoss-ap-core for DDD integration
 * Added new `phoss-ap-dirsender` module — optional directory-based batch sender that watches a directory for pre-built SBD XML files, submits them via the normal outbound pipeline, and moves processed files to `success/` or `error/` subdirectories with JSON result files. Includes crash-safe `pending/` intermediate directory with startup recovery and periodic cleanup.
 * Added new configuration properties: `dirsender.enabled`, `dirsender.directory`, `dirsender.scan-interval.ms`, `dirsender.initial-delay.ms`
+* Added support for custom HTTP headers on forwarding requests via `forwarding.http.headers.{n}.name` / `.value` indexed configuration — useful for Bearer tokens, API keys, or custom metadata headers
+* Changed default document storage paths from `/var/phoss-ap/inbound` and `/var/phoss-ap/outbound` to `${user.home}/phoss-ap/inbound` and `${user.home}/phoss-ap/outbound`
+* The management status endpoint now includes the DDD library version
+* Added `ddd` library dependency (v0.8.2) for document type auto-detection
 
 v0.1.3 - 2026-03-29
 * Added configurable C4 country code determination modes via `forwarding.c4countrycode.modes` — supports `receiver_pid` (derive from receiver participant ID scheme) and `business_card` (look up from Peppol Directory Business Card via SMP). Multiple modes can be chained as a fallback sequence. The asynchronous reporting API always remains available as the final fallback.

@@ -88,6 +88,34 @@ Submits a complete Standard Business Document (with SBDH already present).
 
 All metadata (sender ID, receiver ID, document type, process, C1 country code) is extracted from the SBDH.
 
+### POST — Submit Document (auto-detect document type) (since v0.1.4)
+
+**Path**: `/api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}`
+
+Submits a raw business document for outbound transmission with automatic document type and process detection. The AP uses the DDD (Document Details Determinator) library to analyze the XML and determine the Peppol Document Type Identifier and Process Identifier automatically.
+
+**Path parameters** (required):
+- `senderID` — Peppol Participant ID of the sender
+- `receiverID` — Peppol Participant ID of the receiver
+- `c1CountryCode` — Country code of the sender (C1)
+
+**Query parameters** (optional):
+- `sbdhInstanceID` — Custom SBDH Instance Identifier. When omitted, a random UUID-based identifier is generated.
+- `mlsTo` — Alternative Peppol participant ID to receive MLS responses
+
+**Request body**: The raw business document (e.g., UBL Invoice XML, CII CrossIndustryInvoice XML)
+
+**Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON on success.
+
+**Error cases**:
+- Empty request body (`400`)
+- Request body is not valid XML (`400`)
+- Unable to determine document type from the XML (`400`) — the document does not match any known Peppol format
+- DDD determined document type but not the process identifier (`400`)
+- Invalid sender or receiver participant ID (`400`)
+
+**Note**: Unlike the full `/api/outbound/submit/...` endpoint, this endpoint does not support binary payloads or SBDH overrides (`sbdhStandard`, `sbdhTypeVersion`, `sbdhType`, `payloadMimeType`) — it is designed for standard Peppol XML documents where the document type can be inferred from the XML content.
+
 ### GET — Query Outbound Transaction Status
 
 **Path**: `/api/outbound/status/{sbdhInstanceID}`
