@@ -163,7 +163,7 @@ The method used to deliver received documents to the Receiver Backend. Configure
 | HTTP POST (sync) | `http_post_sync` | SBD is POSTed to the Receiver Backend; C4 country code is returned synchronously in the response |
 | S3 + Link | `s3_link` | SBD is stored in S3; a link/reference is forwarded to the Receiver Backend |
 | SFTP | `sftp` | SBD is uploaded to the Receiver Backend via SFTP |
-| Filesystem | `filesystem` | SBD is written to a local directory on the filesystem (since v0.1.4) |
+| Filesystem | `filesystem` | SBD is written to a local directory on the filesystem (since v0.2.0) |
 
 ---
 

@@ -200,7 +200,7 @@ POST /api/inbound/report?sbdhInstanceID={id}&c4CountryCode={code}
 
 ---
 
-## Filesystem (`filesystem`) (since v0.1.4)
+## Filesystem (`filesystem`) (since v0.2.0)
 
 The SBD is written to a local directory on the filesystem. The Receiver Backend is expected to pick up documents independently (e.g., via a file watcher or polling mechanism). A metadata JSON file is written alongside each SBD.
 

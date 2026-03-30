@@ -1,6 +1,6 @@
 # Releases
 
-v0.1.4 - work in progress
+v0.2.0 - work in progress
 * Added new REST endpoint `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` for submitting raw XML documents with automatic document type and process detection via the DDD (Document Details Determinator) library — no need to specify `docTypeID` or `processID`
 * Added `DDDHelper` utility in phoss-ap-core for DDD integration
 * Added new `phoss-ap-dirsender` module — optional directory-based batch sender that watches a directory for pre-built SBD XML files, submits them via the normal outbound pipeline, and moves processed files to `success/` or `error/` subdirectories with JSON result files. Includes crash-safe `pending/` intermediate directory with startup recovery and periodic cleanup.

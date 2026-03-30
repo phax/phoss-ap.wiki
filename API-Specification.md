@@ -88,7 +88,7 @@ Submits a complete Standard Business Document (with SBDH already present).
 
 All metadata (sender ID, receiver ID, document type, process, C1 country code) is extracted from the SBDH.
 
-### POST — Submit Document (auto-detect document type) (since v0.1.4)
+### POST — Submit Document (auto-detect document type) (since v0.2.0)
 
 **Path**: `/api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}`
 

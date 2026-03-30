@@ -175,7 +175,7 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 
 * **`forwarding.http.endpoint`**: The URL of the Receiver Backend endpoint to POST the SBD to.
 
-### Custom HTTP Headers (since v0.1.4)
+### Custom HTTP Headers (since v0.2.0)
 
 Custom HTTP headers can be added to every forwarding request using indexed properties. This is useful for authentication (e.g., Bearer tokens, API keys) or passing custom metadata to the Receiver Backend.
 
@@ -252,7 +252,7 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.sftp.maxconnections`**: Maximum number of parallel SFTP connections. Default is defined by `ISftpSettingsHost.DEFAULT_MAX_CONNECTIONS`.
 * **`forwarding.sftp.directory`**: The remote directory on the SFTP server where SBDs are uploaded.
 
-## <a name="forwarding-filesystem"></a>Filesystem Forwarding (since v0.1.4)
+## <a name="forwarding-filesystem"></a>Filesystem Forwarding (since v0.2.0)
 
 Writes the received SBD to a local directory. Useful for integrations where the Receiver Backend picks up files from a shared filesystem or NFS mount.
 
@@ -322,7 +322,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 * **`archival.scheduler.interval.ms`**: Interval in milliseconds at which the archival scheduler runs. Default is `3600000` (1 hour).
 * **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
 
-# <a name="dirsender"></a>Directory Sender Configuration (since v0.1.4)
+# <a name="dirsender"></a>Directory Sender Configuration (since v0.2.0)
 
 Optional directory-based batch sender that watches a directory for pre-built SBD (Standard Business Document) XML files and submits them via the normal outbound pipeline. Files are moved to `success/` or `error/` subdirectories after processing, with a JSON result file written alongside each. A `pending/` subdirectory is used during processing to prevent duplicate pickup.
 
