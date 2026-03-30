@@ -167,6 +167,17 @@ The method used to deliver received documents to the Receiver Backend. Configure
 
 ---
 
+## Forwarding Filesystem Layout (since v0.2.0)
+
+File layout for the `filesystem` forwarding mode. Controls whether files are stored in a flat directory or in per-transaction subdirectories. Configured via `forwarding.filesystem.layout`.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Flat | `flat` | All files in a single flat directory (default) |
+| Per-transaction | `per-transaction` | One subdirectory per transaction |
+
+---
+
 ## C4 Country Code Determination Mode (since v0.1.3)
 
 Additional modes for automatically determining the C4 country code during inbound forwarding. Multiple modes can be configured as a comma-separated fallback chain via `forwarding.c4countrycode.modes`. The asynchronous reporting API (`POST /api/inbound/report`) always remains available as a fallback regardless of which modes are configured.

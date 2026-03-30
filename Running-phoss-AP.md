@@ -73,10 +73,10 @@ phossap.jdbc.schema=ap
 
 ### Standalone JAR
 
-The simplest way to run phoss AP:
+The simplest way to run phoss AP (replace `x.y.z` with the actual version number, e.g. `0.2.0`):
 
 ```bash
-java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+java -jar phoss-ap-webapp/target/phoss-ap-webapp-x.y.z.jar
 ```
 
 The application starts on port 8080 by default. The AS4 endpoint is available at `http://localhost:8080/as4`.
@@ -100,7 +100,7 @@ sentry.dsn=https://key@sentry.io/project
 Run with the Spring profile:
 
 ```bash
-java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar \
+java -jar phoss-ap-webapp/target/phoss-ap-webapp-x.y.z.jar \
   --spring.profiles.active=private
 ```
 
@@ -109,7 +109,7 @@ java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar \
 ```bash
 java -Dpeppol.owner.seatid=POP000306 \
      -Dphossap.jdbc.url=jdbc:postgresql://db-host:5432/phoss-ap \
-     -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+     -jar phoss-ap-webapp/target/phoss-ap-webapp-x.y.z.jar
 ```
 
 **3. Environment variables**:
@@ -119,7 +119,7 @@ Properties can also be provided as environment variables by replacing dots with 
 ```bash
 export PHOSSAP_JDBC_URL=jdbc:postgresql://db-host:5432/phoss-ap
 export PEPPOL_OWNER_SEATID=POP000306
-java -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+java -jar phoss-ap-webapp/target/phoss-ap-webapp-x.y.z.jar
 ```
 
 ### JVM Tuning
@@ -129,7 +129,7 @@ For production deployments:
 ```bash
 java -Xms512m -Xmx2g \
      -Djava.security.egd=file:/dev/urandom \
-     -jar phoss-ap-webapp/target/phoss-ap-webapp-0.1.0-SNAPSHOT.jar
+     -jar phoss-ap-webapp/target/phoss-ap-webapp-x.y.z.jar
 ```
 
 ---
@@ -175,7 +175,7 @@ services:
       POSTGRES_USER: peppol
       POSTGRES_PASSWORD: peppol
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pg18data:/var/lib/postgresql
 
   phoss-ap:
     image: phelger/phoss-ap
@@ -198,7 +198,7 @@ services:
       - postgres
 
 volumes:
-  pgdata:
+  pg18data:
   ap-data:
 ```
 
@@ -230,7 +230,7 @@ The following properties **must** be configured before running in production:
 | `phossap.jdbc.user` | Database user |
 | `phossap.jdbc.password` | Database password |
 | `phase4.api.requiredtoken` | A strong, random API token |
-| `forwarding.mode` | One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp` |
+| `forwarding.mode` | One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem` |
 | `forwarding.http.endpoint` | (if HTTP mode) URL of the Receiver Backend |
 
 See [Configuration Properties](Configuration-Properties) for the full reference.
