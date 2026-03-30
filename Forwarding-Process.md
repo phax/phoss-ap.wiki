@@ -2,7 +2,7 @@
 
 ## Overview
 
-After an inbound document is received and stored, the AP forwards it to the Receiver Backend (C4). The forwarding mode is selected once per AP instance via the `forwarding.mode` configuration property. Four modes are available, each with different trade-offs regarding delivery confirmation, infrastructure requirements, and reporting flow.
+After an inbound document is received and stored, the AP forwards it to the Receiver Backend (C4). The forwarding mode is selected once per AP instance via the `forwarding.mode` configuration property. Five modes are available, each with different trade-offs regarding delivery confirmation, infrastructure requirements, and reporting flow.
 
 ## Forwarding Modes
 
@@ -12,10 +12,11 @@ After an inbound document is received and stored, the AP forwards it to the Rece
 | HTTP POST Sync | `http_post_sync` | HTTP POST | Yes (HTTP 200 + JSON) | Synchronous (C4 country code in response) |
 | S3 | `s3_link` | Amazon S3 PutObject | No | Asynchronous callback |
 | SFTP | `sftp` | SFTP file upload | No | Asynchronous callback |
+| Filesystem | `filesystem` | Local file write | No | Asynchronous callback |
 
 The delivery confirmation flag determines the MLS response code sent back to C2 on successful forwarding:
 - **With delivery confirmation** (HTTP modes): MLS response code **AP** (Approved)
-- **Without delivery confirmation** (S3, SFTP): MLS response code **AB** (Accepted Blind)
+- **Without delivery confirmation** (S3, SFTP, Filesystem): MLS response code **AB** (Accepted Blind)
 
 ---
 
@@ -196,6 +197,62 @@ POST /api/inbound/report?sbdhInstanceID={id}&c4CountryCode={code}
 | `forwarding.sftp.username` | Yes | SFTP username |
 | `forwarding.sftp.password` | Yes | SFTP password |
 | `forwarding.sftp.server-directory-upload` | Yes | Remote directory for uploads |
+
+---
+
+## Filesystem (`filesystem`) (since v0.1.4)
+
+The SBD is written to a local directory on the filesystem. The Receiver Backend is expected to pick up documents independently (e.g., via a file watcher or polling mechanism). A metadata JSON file is written alongside each SBD.
+
+### File Layout
+
+Two layout modes are available, selected via `forwarding.filesystem.layout`:
+
+**Flat layout** (default):
+
+```
+{directory}/
+├── 550e8400-e29b-41d4-a716-446655440000.xml
+├── 550e8400-e29b-41d4-a716-446655440000.json
+├── a593a0aa-6ff7-48b0-8906-5534fa5212e0.xml
+└── a593a0aa-6ff7-48b0-8906-5534fa5212e0.json
+```
+
+**Per-transaction layout**:
+
+```
+{directory}/
+├── 550e8400-e29b-41d4-a716-446655440000/
+│   ├── sbd.xml
+│   └── metadata.json
+└── a593a0aa-6ff7-48b0-8906-5534fa5212e0/
+    ├── sbd.xml
+    └── metadata.json
+```
+
+### Write Pattern
+
+Files are written atomically: the SBD is first written with a `.tmp` extension and renamed to the final name after the transfer completes. This prevents the Receiver Backend from seeing partial files.
+
+### Uniqueness
+
+Filenames are based on the SBDH Instance Identifier. If a collision occurs (e.g., duplicate detection in `store_and_flag` mode), a numeric suffix is appended (`-1`, `-2`, ...) to guarantee uniqueness.
+
+### Reporting
+
+The Receiver Backend must call back to the AP's inbound reporting API after processing:
+
+```
+POST /api/inbound/report?sbdhInstanceID={id}&c4CountryCode={code}
+```
+
+### Configuration
+
+| Property | Required | Description |
+|----------|----------|-------------|
+| `forwarding.mode` | Yes | `filesystem` |
+| `forwarding.filesystem.directory` | Yes | Absolute path of the target directory |
+| `forwarding.filesystem.layout` | No | `flat` (default) or `per-transaction` |
 
 ---
 

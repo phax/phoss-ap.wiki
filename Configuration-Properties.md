@@ -21,6 +21,7 @@ All configuration properties are resolved according to the rules described in ht
     * [HTTP POST Forwarding](#forwarding-http)
     * [S3 Forwarding](#forwarding-s3)
     * [SFTP Forwarding](#forwarding-sftp)
+    * [Filesystem Forwarding](#forwarding-filesystem)
 * [Retry Configuration](#retry)
 * [Verification Configuration](#verification)
 * [MLS Configuration](#mls)
@@ -167,7 +168,7 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 
 # <a name="forwarding"></a>Forwarding Configuration
 
-* **`forwarding.mode`**: (Required) Selects the active forwarding implementation. One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`. Must be explicitly configured — there is no default.
+* **`forwarding.mode`**: (Required) Selects the active forwarding implementation. One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`. Must be explicitly configured — there is no default.
 * **`forwarding.c4countrycode.modes`** (since v0.1.3): Comma-separated list of modes to try (in order) for automatically determining the C4 country code after successful inbound forwarding. Available modes: `receiver_pid` (derive from receiver participant ID scheme), `business_card` (look up from Peppol Directory Business Card via SMP). The asynchronous reporting API (`POST /api/inbound/report`) always remains available as an additional fallback. Default is empty (no automatic determination). Example: `receiver_pid,business_card`.
 
 ## <a name="forwarding-http"></a>HTTP POST Forwarding
@@ -250,6 +251,21 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.sftp.knownhostspath`**: Path to the SSH known_hosts file for host key verification. Optional — if not set, host key checking may be skipped.
 * **`forwarding.sftp.maxconnections`**: Maximum number of parallel SFTP connections. Default is defined by `ISftpSettingsHost.DEFAULT_MAX_CONNECTIONS`.
 * **`forwarding.sftp.directory`**: The remote directory on the SFTP server where SBDs are uploaded.
+
+## <a name="forwarding-filesystem"></a>Filesystem Forwarding (since v0.1.4)
+
+Writes the received SBD to a local directory. Useful for integrations where the Receiver Backend picks up files from a shared filesystem or NFS mount.
+
+* **`forwarding.filesystem.directory`**: (Required when `forwarding.mode=filesystem`) The absolute path of the target directory. Created automatically if it does not exist.
+* **`forwarding.filesystem.layout`**: File layout mode. Either `flat` (default) or `per-transaction`.
+  * `flat` — All files are written directly into the configured directory. Each transaction produces two files: `{sbdhInstanceID}.xml` (the SBD) and `{sbdhInstanceID}.json` (metadata).
+  * `per-transaction` — Each transaction gets its own subdirectory named by SBDH Instance ID, containing `sbd.xml` and `metadata.json`.
+
+Files are written atomically using a `.tmp` extension and renamed after the transfer completes, so the Receiver Backend never sees partial files. If a file with the same SBDH Instance ID already exists (e.g., due to duplicate detection in `store_and_flag` mode), a numeric suffix is appended to ensure uniqueness.
+
+The metadata JSON file contains: `sbdhInstanceID`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `c1CountryCode`, and `receivedDT`.
+
+**Delivery confirmation:** No — MLS response code is **AB** (Accepted Blind), same as S3 and SFTP modes.
 
 # <a name="retry"></a>Retry Configuration
 
