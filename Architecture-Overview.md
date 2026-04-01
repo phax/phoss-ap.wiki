@@ -7,7 +7,7 @@ phoss-ap is an open-source Peppol Access Point built on [phase4](https://github.
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
 | AS4 Engine | phase4 | AS4 message sending and receiving |
-| Database | PostgreSQL | Persistent storage of transaction metadata, file path references, and reporting data |
+| Database | PostgreSQL or MySQL | Persistent storage of transaction metadata, file path references, and reporting data |
 | API | Spring Boot REST | Inbound API for triggering sends and reporting |
 | Document Storage | `IDocumentPayloadManager` | Reading, writing, and deleting document files (filesystem or S3, selected via `storage.mode`) |
 | Verification | Pluggable SPI (optional) | Validation of outbound and inbound documents before processing |
@@ -137,11 +137,11 @@ The Peppol Network Policy defines three MLS milestones based on AS4 `MessageInfo
 
 ## Multi-Instance Deployment
 
-phoss-ap supports running multiple instances against the same PostgreSQL database for high availability and horizontal scaling.
+phoss-ap supports running multiple instances against the same database (PostgreSQL or MySQL) for high availability and horizontal scaling.
 
 ### Work Distribution via `SKIP LOCKED`
 
-All DB-based schedulers and checks use PostgreSQL `SELECT ... FOR UPDATE SKIP LOCKED` to safely distribute work across instances without requiring leader election:
+All DB-based schedulers and checks use `SELECT ... FOR UPDATE SKIP LOCKED` (supported by both PostgreSQL and MySQL 8.0+) to safely distribute work across instances without requiring leader election:
 
 - **Retry scheduler** (outbound sending and inbound forwarding): Each instance picks up eligible transactions independently. `SKIP LOCKED` ensures no two instances process the same transaction concurrently.
 - **Archival scheduler**: Each instance picks up completed transactions to archive. Same `SKIP LOCKED` approach prevents double-moves.

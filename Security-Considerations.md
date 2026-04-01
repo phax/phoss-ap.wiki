@@ -59,7 +59,7 @@ The following secrets are present in the configuration:
 | AS4 private key password | `org.apache.wss4j.crypto.merlin.keystore.private.password` | Access the private key within the keystore |
 | AS4 truststore password | `org.apache.wss4j.crypto.merlin.truststore.password` | Access the AP truststore for certificate validation |
 | SMP client truststore password | `smpclient.truststore.password` | Access the SMP client TLS truststore |
-| Database password | `jdbc.password` | PostgreSQL authentication |
+| Database password | `jdbc.password` | Database authentication |
 | Flyway password | `flyway.jdbc.password` | Optional separate Flyway migration credentials |
 | API token | `phase4.api.requiredtoken` | REST API authentication |
 | HTTP proxy password | `http.proxy.password` | Proxy server authentication |
@@ -101,7 +101,7 @@ All external communication should use TLS:
 - **Document paths** (`document_path`): The database stores absolute file paths referencing document files on disk. The actual document content (which may contain sensitive business data such as invoices and orders) is stored as files in the configured storage directories (`storage.inbound.path`, `storage.outbound.path`).
 - **Document hashes** (`document_hash`): SHA-256 hashes stored for integrity verification.
 - **Metadata**: Sender/receiver IDs, document type IDs, and process IDs are stored alongside the file path reference.
-- **Recommendation**: Enable PostgreSQL Transparent Data Encryption (TDE) or full-disk encryption for the database volume. Restrict database access to the AP service account with least-privilege permissions.
+- **Recommendation**: Enable database-level encryption (e.g. PostgreSQL Transparent Data Encryption or MySQL InnoDB tablespace encryption) or full-disk encryption for the database volume. Restrict database access to the AP service account with least-privilege permissions.
 
 ### Document storage directories
 
@@ -208,7 +208,7 @@ The database design provides a built-in audit trail through:
               ┌──────────────────────┼─────────────────────┐
               │                      │                     │
    ┌──────────▼──────────┐ ┌─────────▼──────────┐ ┌────────▼─────────┐
-   │    phase4 (AS4)     │ │    PostgreSQL DB   │ │   Forwarding     │
+   │    phase4 (AS4)     │ │      Database      │ │   Forwarding     │
    │  (TLS, Signing,     │ │  (Encryption at    │ │  (TLS/SSH,       │
    │   Certificate PKI)  │ │   rest, Access     │ │   Credentials,   │
    │                     │ │   control)         │ │   Host verify)   │

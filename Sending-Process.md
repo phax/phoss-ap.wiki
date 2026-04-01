@@ -7,7 +7,7 @@ The sending process handles outbound Peppol document transmission from the Sende
 ## Process Steps
 
 1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, pre-built SBD, or S3 reference + metadata). Optionally includes an MLS_TO override. When an S3 reference is provided, the AP fetches the document from the sender's S3 bucket before proceeding.
-2. **Store document and metadata** - The document is written to disk under `storage.outbound.path` and the file path and metadata are persisted to the `outbound_transaction` table in PostgreSQL.
+2. **Store document and metadata** - The document is written to disk under `storage.outbound.path` and the file path and metadata are persisted to the `outbound_transaction` table in the database.
 3. **Optional verification** - The document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no sending attempt is made.
 4. **AS4 sending via phase4** - SMP lookup, SBDH creation (if needed, including MLS_TO in SBDH extensions), AS4 message construction, signing, and transmission. The synchronous AS4 receipt is checked.
 5. **Record sending attempt** - Insert a row into `outbound_sending_attempt` with the outcome (AS4 Message ID, Receipt Message ID, HTTP status code, or error details). Update the parent `outbound_transaction` status accordingly.

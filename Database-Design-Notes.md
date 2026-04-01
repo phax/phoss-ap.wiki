@@ -2,7 +2,9 @@
 
 ## Overview
 
-PostgreSQL is the required database backend. Both outbound and inbound use a parent/child table design: the parent table holds the document and its metadata, while the child table records each individual attempt (sending or forwarding).
+PostgreSQL and MySQL are the supported database backends. Both outbound and inbound use a parent/child table design: the parent table holds the document and its metadata, while the child table records each individual attempt (sending or forwarding).
+
+MySQL requires version 8.0 or later (for `FOR UPDATE SKIP LOCKED` support).
 
 ## Table Strategy
 
@@ -130,7 +132,7 @@ The archive tables have the same column layout as their respective primary table
 
 ## Multi-Instance Concurrency
 
-All DB-based schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` when picking up work items. This allows multiple AP instances to run concurrently against the same database without leader election:
+All DB-based schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` when picking up work items. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). This allows multiple AP instances to run concurrently against the same database without leader election:
 
 ```sql
 -- Example: retry scheduler picking up eligible outbound transactions

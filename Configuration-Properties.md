@@ -85,16 +85,16 @@ These properties configure the SMP client used for outbound SMP lookups (to reso
 
 # <a name="database"></a>Database Configuration
 
-PostgreSQL is the required database. The database schema is managed automatically via Flyway.
+PostgreSQL and MySQL are the supported databases. The database schema is managed automatically via Flyway.
 
 JDBC configuration properties are defined by `JdbcConfigurationConfig` from ph-db. All properties use the prefix `phossap.jdbc.`.
 
-* **`phossap.jdbc.database-type`**: The target database type. Must be `PostgreSQL`.
-* **`phossap.jdbc.driver`**: The JDBC driver class. For PostgreSQL use `org.postgresql.Driver`.
-* **`phossap.jdbc.url`**: The JDBC URL of the database. Example: `jdbc:postgresql://localhost:5432/phossap`.
+* **`phossap.jdbc.database-type`**: The target database type. Either `PostgreSQL` or `MySQL`.
+* **`phossap.jdbc.driver`**: The JDBC driver class. For PostgreSQL use `org.postgresql.Driver`. For MySQL use `com.mysql.cj.jdbc.Driver`.
+* **`phossap.jdbc.url`**: The JDBC URL of the database. Example for PostgreSQL: `jdbc:postgresql://localhost:5432/phossap`. Example for MySQL: `jdbc:mysql://localhost:3306/phoss-ap?useUnicode=true&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=UTC`.
 * **`phossap.jdbc.user`**: The database user.
 * **`phossap.jdbc.password`**: The password of the database user.
-* **`phossap.jdbc.schema`**: The database schema to use. Default is `public`.
+* **`phossap.jdbc.schema`**: The database schema to use. For PostgreSQL defaults to `public`. Not used for MySQL (the database name in the JDBC URL serves this purpose).
 * **`phossap.jdbc.execution-time-warning.enabled`**: Enable or disable logging of long-running JDBC transactions. Default is `true`.
 * **`phossap.jdbc.execution-time-warning.ms`**: Threshold in milliseconds for the long-running JDBC transaction warning. Default is `1000`.
 * **`phossap.jdbc.debug.connections`**: Enable or disable debug logging of JDBC connection lifecycle (open/close). Default is `false`.

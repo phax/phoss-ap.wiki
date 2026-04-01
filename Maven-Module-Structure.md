@@ -54,7 +54,7 @@ Straight lines mean "depends on".
 
 ### phoss-ap-parent
 
-The root POM. Acts as the BOM for all dependency version management (phase4, peppol-commons, peppol-reporting, ph-db, ph-commons, Spring Boot, PostgreSQL driver, Flyway, etc.). All submodules inherit from this POM.
+The root POM. Acts as the BOM for all dependency version management (phase4, peppol-commons, peppol-reporting, ph-db, ph-commons, Spring Boot, PostgreSQL driver, MySQL driver, Flyway, etc.). All submodules inherit from this POM.
 
 ### phoss-ap-api
 
@@ -88,10 +88,10 @@ Basic implementations and utilities that build on the API layer. This module pro
 
 ### phoss-ap-db
 
-Database access layer for PostgreSQL using ph-db (JDBC wrapper).
+Database access layer for PostgreSQL and MySQL using ph-db (JDBC wrapper).
 
 **Contains:**
-- Flyway migration scripts for PostgreSQL (under `resources/db/migrate-postgresql/`)
+- Flyway migration scripts for PostgreSQL (under `resources/db/migrate-postgresql/`) and MySQL (under `resources/db/migrate-mysql/`)
 - JDBC manager classes extending `AbstractJDBCEnabledManager`, one per table group:
   - `OutboundTransactionManagerJDBC` — CRUD for `outbound_transaction` and `outbound_sending_attempt`
   - `InboundTransactionManagerJDBC` — CRUD for `inbound_transaction` and `inbound_forwarding_attempt`
@@ -100,7 +100,7 @@ Database access layer for PostgreSQL using ph-db (JDBC wrapper).
 - Flyway configuration class (similar to `SMPFlywayConfiguration` in phoss-smp)
 - DataSource provider / JDBC configuration class
 
-**Dependencies:** phoss-ap-api, ph-db-jdbc, PostgreSQL JDBC driver, Flyway.
+**Dependencies:** phoss-ap-api, ph-db-jdbc, PostgreSQL JDBC driver, MySQL JDBC driver, Flyway.
 
 **No Spring dependencies in this module.**
 

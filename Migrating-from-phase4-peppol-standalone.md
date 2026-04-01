@@ -10,7 +10,7 @@ phase4-peppol-standalone is a lightweight template for getting started with Pepp
 |---|---|---|
 | Inbound message handling | Custom SPI with TODOs | Complete: DB storage, forwarding, duplicate detection |
 | Outbound sending | Fire-and-forget | Persistent queue with retry and circuit breaker |
-| Data persistence | File-based only | PostgreSQL with Flyway migrations |
+| Data persistence | File-based only | PostgreSQL or MySQL with Flyway migrations |
 | Document forwarding | Not included | HTTP POST, S3, SFTP |
 | Duplicate detection | Not included | AS4 Message ID + SBDH Instance ID |
 | MLS (Message Level Status) | Not included | Full support |
@@ -26,7 +26,7 @@ See [[Architecture Overview]] for the full picture of phoss-ap's components.
 Before starting the migration you need:
 
 * **Java 21** (same as phase4-peppol-standalone)
-* **PostgreSQL 14+** (new requirement)
+* **PostgreSQL 14+** or **MySQL 8.0+** (new requirement)
 * **Maven 3.9+** (same)
 
 See [[Running phoss AP]] for detailed build and deployment instructions.
@@ -35,7 +35,7 @@ See [[Running phoss AP]] for detailed build and deployment instructions.
 
 ### 1. Set up the database
 
-phoss-ap requires PostgreSQL. Flyway creates the schema automatically on first startup.
+phoss-ap requires PostgreSQL or MySQL. Flyway creates the schema automatically on first startup.
 Make sure to use more secure usernames and passwords as provided in below example.
 
 ```bash
@@ -191,7 +191,7 @@ Use the built-in test modules:
 
 ## Common issues
 
-**"Failed to init Peppol Reporting Backend Service"**: The Peppol Reporting tables are created by Flyway. Make sure the `peppol.reporting.jdbc.*` and `peppol.report.jdbc.*` properties point to a reachable PostgreSQL instance and the user has CREATE permissions.
+**"Failed to init Peppol Reporting Backend Service"**: The Peppol Reporting tables are created by Flyway. Make sure the `peppol.reporting.jdbc.*` and `peppol.report.jdbc.*` properties point to a reachable database instance (PostgreSQL or MySQL) and the user has CREATE permissions.
 
 **"No Storage Inbound/Outbound Path provided"**: Set `storage.inbound.path` and `storage.outbound.path` in your configuration. These directories are created automatically but the parent path must exist.
 

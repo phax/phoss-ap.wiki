@@ -6,7 +6,7 @@ This page describes how to build and run the phoss AP application.
 
 - **Java 21** or later
 - **Apache Maven 3.9+**
-- **PostgreSQL 14+** (required as the database backend)
+- **PostgreSQL 14+** or **MySQL 8.0+** (as the database backend)
 - **Docker** (optional, for database or containerized deployment)
 
 ## Building from Source
@@ -27,22 +27,21 @@ mvn clean package -DskipTests
 
 ## Database Setup
 
-phoss AP requires a PostgreSQL database. The schema is created automatically via Flyway on first startup.
+phoss AP requires either a PostgreSQL or a MySQL database. The schema is created automatically via Flyway on first startup.
 
 ### Option 1: Docker (recommended for development)
 
-A Docker Compose file is included for quickly starting a PostgreSQL instance:
+A Docker Compose file is included for quickly starting both PostgreSQL and MySQL instances:
 
 ```bash
 docker compose -f unittest-db-docker-compose.yml up -d
 ```
 
-This starts PostgreSQL on port 5432 with:
-- Database: `phoss-ap`
-- User: `peppol`
-- Password: `peppol`
+This starts:
+- **PostgreSQL** on port 5432 — Database: `phoss-ap`, User: `peppol`, Password: `peppol`
+- **MySQL** on port 3306 — Database: `phoss-ap`, User: `peppol`, Password: `peppol`
 
-To stop and remove the database:
+To stop and remove the databases:
 
 ```bash
 docker compose -f unittest-db-docker-compose.yml down
@@ -61,10 +60,32 @@ GRANT ALL PRIVILEGES ON DATABASE "phoss-ap" TO peppol;
 Then configure the connection in `application.properties`:
 
 ```properties
+phossap.jdbc.database-type=postgresql
+phossap.jdbc.driver=org.postgresql.Driver
 phossap.jdbc.url=jdbc:postgresql://your-host:5432/phoss-ap
 phossap.jdbc.user=peppol
 phossap.jdbc.password=peppol
 phossap.jdbc.schema=ap
+```
+
+### Option 3: Existing MySQL
+
+Create a database and user manually:
+
+```sql
+CREATE DATABASE `phoss-ap`;
+CREATE USER 'peppol'@'%' IDENTIFIED BY 'peppol';
+GRANT ALL PRIVILEGES ON `phoss-ap`.* TO 'peppol'@'%';
+```
+
+Then configure the connection in `application.properties`:
+
+```properties
+phossap.jdbc.database-type=mysql
+phossap.jdbc.driver=com.mysql.cj.jdbc.Driver
+phossap.jdbc.url=jdbc:mysql://your-host:3306/phoss-ap?useUnicode=true&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=UTC
+phossap.jdbc.user=peppol
+phossap.jdbc.password=peppol
 ```
 
 ---
@@ -226,7 +247,8 @@ The following properties **must** be configured before running in production:
 | `org.apache.wss4j.crypto.merlin.keystore.private.password` | Private key password |
 | `org.apache.wss4j.crypto.merlin.truststore.file` | Set to `truststore/2025/ap-prod-truststore.p12` for production |
 | `smpclient.truststore.path` | Set to `truststore/2025/smp-prod-truststore.p12` for production |
-| `phossap.jdbc.url` | PostgreSQL JDBC URL |
+| `phossap.jdbc.database-type` | `PostgreSQL` or `MySQL` |
+| `phossap.jdbc.url` | Database JDBC URL |
 | `phossap.jdbc.user` | Database user |
 | `phossap.jdbc.password` | Database password |
 | `phase4.api.requiredtoken` | A strong, random API token |
@@ -251,7 +273,7 @@ This can be used for Docker health checks, load balancer probes, and monitoring.
 
 ## Multi-Instance Deployment
 
-phoss AP supports running multiple instances against the same PostgreSQL database. All schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` for safe concurrent work distribution. See [Architecture Overview](Architecture-Overview#multi-instance-deployment) for details.
+phoss AP supports running multiple instances against the same database (PostgreSQL or MySQL). All schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` for safe concurrent work distribution. See [Architecture Overview](Architecture-Overview#multi-instance-deployment) for details.
 
 Key settings for multi-instance:
 - **`reporting.leader.enabled`**: Set to `true` on exactly one instance to submit Peppol reports. All other instances set it to `false`.
@@ -293,9 +315,9 @@ server {
 ### Database Connection Failures
 
 If the AP fails to start with a database connection error:
-1. Verify PostgreSQL is running and accessible on the configured host/port
+1. Verify the database (PostgreSQL or MySQL) is running and accessible on the configured host/port
 2. Check that the database, user, and schema exist
-3. If using Docker, ensure the PostgreSQL container is fully started before the AP container
+3. If using Docker, ensure the database container is fully started before the AP container
 
 ### AS4 Message Dumps
 
