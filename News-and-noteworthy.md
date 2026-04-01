@@ -1,9 +1,10 @@
 # Releases
 
-v0.2.1 - work in progress
+v0.2.1 - 2026-04-01
 * Added MySQL 8.0+ as a supported database backend alongside PostgreSQL, including Flyway migration scripts for MySQL and MySQL JDBC driver dependency ([#14](https://github.com/phax/phoss-ap/issues/14))
 * Fixed phase4 and SMP Client not sharing the same configuration sources
-* Fixed missing MLS_TO and MLS_TYPE parameters when passing outbound transaction as params
+* Fixed missing `MLS_TO` and `MLS_TYPE` parameters when passing outbound transaction as params
+* Fixed using the correct `MLS_TO` value from the inbound transaction
 
 v0.2.0 - 2026-03-30
 * Added new REST endpoint `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` for submitting raw XML documents with automatic document type and process detection via the DDD (Document Details Determinator) library — no need to specify `docTypeID` or `processID`
