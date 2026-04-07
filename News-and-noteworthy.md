@@ -1,5 +1,9 @@
 # Releases
 
+v0.2.2 - work in progress
+* Added support for custom S3 endpoints and path-style access across all three S3 integration points (storage, outbound, forwarding), enabling use of S3-compatible providers like MinIO or Garage ([#16](https://github.com/phax/phoss-ap/pull/16))
+* Added new configuration properties: `storage.s3.endpoint`, `storage.s3.path-style-access`, `outbound.s3.endpoint`, `outbound.s3.path-style-access`, `forwarding.s3.endpoint`, `forwarding.s3.path-style-access`
+
 v0.2.1 - 2026-04-01
 * Added MySQL 8.0+ as a supported database backend alongside PostgreSQL, including Flyway migration scripts for MySQL and MySQL JDBC driver dependency ([#14](https://github.com/phax/phoss-ap/issues/14))
 * Fixed phase4 and SMP Client not sharing the same configuration sources

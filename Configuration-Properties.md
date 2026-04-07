@@ -141,6 +141,8 @@ These properties configure the S3 bucket used as the document storage backend wh
 * **`storage.s3.region`**: (Required when `storage.mode=s3`) The AWS region of the S3 bucket (e.g. `eu-central-1`).
 * **`storage.s3.access-key-id`**: AWS access key ID for S3 access. Optional — if not set, the default AWS credential chain is used (IAM roles, environment variables, etc.).
 * **`storage.s3.secret-access-key`**: AWS secret access key for S3 access. Optional — if not set, the default AWS credential chain is used.
+* **`storage.s3.endpoint`** (since 0.2.2): Custom S3 endpoint URL for S3-compatible providers (e.g. MinIO, Garage). Optional — if not set, standard AWS S3 is used.
+* **`storage.s3.path-style-access`** (since 0.2.2): Enable S3 path-style access instead of virtual-hosted style. Required by most S3-compatible providers. Default is `false`.
 
 **Note:** The S3 storage backend is independent of the S3 forwarding mode (`forwarding.mode=s3_link`). S3 storage affects where the AP persists document payloads internally, while S3 forwarding controls how received documents are delivered to the Receiver Backend. Both can be used simultaneously.
 
@@ -155,6 +157,8 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 * **`outbound.s3.region`**: (Required when `outbound.s3.enabled=true`) The AWS region of the sender's S3 bucket (e.g. `eu-central-1`).
 * **`outbound.s3.access-key-id`**: AWS access key ID for accessing the sender's S3 bucket. Optional — if not set, the default AWS credential chain is used.
 * **`outbound.s3.secret-access-key`**: AWS secret access key for accessing the sender's S3 bucket. Optional — if not set, the default AWS credential chain is used.
+* **`outbound.s3.endpoint`** (since 0.2.2): Custom S3 endpoint URL for S3-compatible providers (e.g. MinIO, Garage). Optional — if not set, standard AWS S3 is used.
+* **`outbound.s3.path-style-access`** (since 0.2.2): Enable S3 path-style access instead of virtual-hosted style. Required by most S3-compatible providers. Default is `false`.
 
 **Note:** The sender's S3 bucket (configured here) may differ from the AP's storage S3 bucket (configured under `storage.s3.*`). The outbound S3 submission endpoint fetches from the sender's bucket and stores through the AP's own `IDocumentPayloadManager` (which may itself be S3-backed or filesystem-backed).
 
@@ -236,6 +240,8 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.s3.region`**: The AWS region of the S3 bucket (e.g. `eu-central-1`).
 * **`forwarding.s3.access-key-id`**: AWS access key ID for S3 access. Optional if using IAM roles.
 * **`forwarding.s3.secret-access-key`**: AWS secret access key for S3 access. Optional if using IAM roles.
+* **`forwarding.s3.endpoint`** (since 0.2.2): Custom S3 endpoint URL for S3-compatible providers (e.g. MinIO, Garage). Optional — if not set, standard AWS S3 is used.
+* **`forwarding.s3.path-style-access`** (since 0.2.2): Enable S3 path-style access instead of virtual-hosted style. Required by most S3-compatible providers. Default is `false`.
 * **`forwarding.s3.key-prefix`**: Optional prefix (folder path) for S3 object keys.
 
 ## <a name="forwarding-sftp"></a>SFTP Forwarding
