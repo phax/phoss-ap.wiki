@@ -119,6 +119,15 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 * **`phossap.flyway.jdbc.password`**: Optional separate database password for Flyway. Falls back to `phossap.jdbc.password` if not set.
 * **`phossap.flyway.jdbc.schema-create`**: Whether Flyway should attempt to create the database schema. Default is `false`.
 * **`phossap.flyway.baseline.version`**: The Flyway baseline version (integer). Used when baselining an existing database. Default is `0`.
+* **`phossap.flyway.history-table`** (since ph-db 8.1.3): Custom name for the Flyway schema history table. If not set, the Flyway default (`flyway_schema_history`) is used.
+
+## Peppol Reporting SQL Backend
+
+The [peppol-reporting](https://github.com/phax/peppol-reporting) library uses its own database for storing Peppol Reporting items (TSR/EUSR). It defines JDBC properties under the prefix `peppol.reporting.jdbc.` and Flyway properties under `peppol.reporting.flyway.`. See the [peppol-reporting SQL backend configuration](https://github.com/phax/peppol-reporting?tab=readme-ov-file#storage-in-sql-databases) for the full list of properties.
+
+## Peppol Report Sending SQL Backend
+
+The [peppol-ap-support](https://github.com/phax/peppol-ap-helper) library uses its own database for tracking Peppol Report sending state. It defines JDBC properties under the prefix `peppol.report.jdbc.` and Flyway properties under `peppol.report.flyway.`. See the [peppol-ap-support SQL backend configuration](https://github.com/phax/peppol-ap-helper?tab=readme-ov-file#sql-backend) for the full list of properties.
 
 # <a name="api"></a>API Configuration
 
