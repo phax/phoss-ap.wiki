@@ -70,8 +70,8 @@ State transitions follow the standard circuit breaker pattern:
 ```
 CLOSED  ──(failure threshold reached)──>  OPEN
 OPEN    ──(timeout expires)──>            HALF_OPEN
-HALF_OPEN ──(probe succeeds)──>          CLOSED
-HALF_OPEN ──(probe fails)──>             OPEN
+HALF_OPEN ──(probe succeeds)──>           CLOSED
+HALF_OPEN ──(probe fails)──>              OPEN
 ```
 
 - **Closed**: Normal operation. Failures are counted.

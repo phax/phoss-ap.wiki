@@ -86,6 +86,7 @@ All external communication should use TLS:
 | HTTP POST forwarding | Outbound (to Receiver Backend) | Should use HTTPS; configured via `forwarding.http.endpoint` |
 | S3 forwarding | Outbound (to AWS) | HTTPS by default (AWS SDK) |
 | SFTP forwarding | Outbound (to SFTP server) | SSH/SFTP protocol (encrypted by design) |
+| Filesystem forwarding | Local | N/A (no network transport — file permissions apply) |
 | Peppol Reporting submission | Outbound | HTTPS |
 | REST API | Inbound (from Sender/Receiver Backend) | Should be configured with HTTPS via reverse proxy or Spring Boot TLS |
 | CRL downloads | Outbound | HTTPS |

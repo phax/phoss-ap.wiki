@@ -163,6 +163,7 @@ Choose one of:
 * **HTTP POST** (`http_post_sync` or `http_post_async`) — posts the SBD to an HTTP endpoint
 * **S3** (`s3_link`) — writes to an S3 bucket
 * **SFTP** (`sftp`) — uploads via SFTP
+* **Filesystem** (`filesystem`) — writes to a local directory
 
 Example for HTTP POST:
 ```properties

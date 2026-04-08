@@ -48,6 +48,7 @@ Received documents are forwarded to the Receiver Backend. The forwarding mode is
 2. **HTTP POST (sync reporting)**: Document is POSTed to the Receiver Backend. The Receiver Backend responds synchronously with the C4 country code, and the AP triggers reporting immediately.
 3. **S3 + link forwarding**: Document is stored in S3, and a link/reference is forwarded to the Receiver Backend. Reporting is asynchronous.
 4. **SFTP**: Document is uploaded via SFTP. Reporting is asynchronous.
+5. **Filesystem**: Document is written to a local directory. Reporting is asynchronous.
 
 ## Receiver Verification
 

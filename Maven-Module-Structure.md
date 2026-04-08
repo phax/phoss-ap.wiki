@@ -168,6 +168,7 @@ All forwarding implementations in a single module. The active forwarding mode is
 - HTTP POST forwarder (sync reporting variant) — posts SBD, reads C4 country code from response
 - S3 uploader — stores the SBD in a configured S3 bucket
 - SFTP uploader — uploads the SBD to a configured SFTP server using ph-jsch abstractions
+- Filesystem writer — writes the SBD to a local directory
 
 **Dependencies:** phoss-ap-api, phoss-ap-basic, Apache HttpClient, AWS SDK for S3, ph-jsch (`com.helger.web:ph-jsch`).
 
