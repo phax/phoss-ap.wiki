@@ -6,6 +6,7 @@
   * [[Receiving Process]]
   * [[Forwarding Process]]
   * [[Retry and Resilience Patterns]]
+  * [[Message Level Status]]
 * [[API Specification]]
 * [[Configuration Properties]]
 * [[Code Lists]]

@@ -11,6 +11,7 @@ Welcome to the phoss-ap wiki!
   * [Receiving Process](Receiving-Process)
   * [Forwarding Process](Forwarding-Process)
   * [Retry and Resilience Patterns](Retry-and-Resilience-Patterns)
+  * [Message Level Status](Message-Level-Status)
 * [API Specification](API-Specification)
 * [Code Lists](Code-Lists)
 * [Configuration Properties](Configuration-Properties)
