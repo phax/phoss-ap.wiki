@@ -265,7 +265,7 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.sftp.keypair.passphrase`**: Optional passphrase for the key pair.
 * **`forwarding.sftp.knownhostspath`**: Path to the SSH known_hosts file for host key verification. Optional — if not set, host key checking may be skipped.
 * **`forwarding.sftp.maxconnections`**: Maximum number of parallel SFTP connections. Default is defined by `ISftpSettingsHost.DEFAULT_MAX_CONNECTIONS`.
-* **`forwarding.sftp.directory`**: The remote directory on the SFTP server where SBDs are uploaded.
+* **`forwarding.sftp.uploaddir`**: The remote directory on the SFTP server where SBDs are uploaded.
 
 ## <a name="forwarding-filesystem"></a>Filesystem Forwarding (since v0.2.0)
 

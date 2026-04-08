@@ -47,6 +47,10 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | document_size | bigint | no | Size of the document in bytes |
 | document_hash | char(64) | no | SHA-256 hash of the document payload for integrity verification |
 | c1_country_code | char(2) | no | Country of the sender (C1) |
+| sbdh_standard | text | yes | SBDH Standard override for non-XML payloads (e.g. `urn:peppol:doctype:pdf+xml`). Null if auto-derived. |
+| sbdh_type_version | text | yes | SBDH TypeVersion override (e.g. `0`). Null if auto-derived. |
+| sbdh_type | text | yes | SBDH Type override (e.g. `factur-x`). Null if auto-derived. |
+| payload_mime_type | text | yes | MIME type for binary payloads (e.g. `application/pdf`). Null for XML payloads. When set, the payload is wrapped in `<BinaryContent>`. |
 | status | text | no | pending, rejected, sending, sent, failed, permanently_failed |
 | attempt_count | int | no | Total number of sending attempts so far (default 0) |
 | created_dt | timestamptz | no | When the transaction was initially created |

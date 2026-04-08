@@ -175,7 +175,7 @@ The SBD is uploaded to the Receiver Backend via SFTP. An atomic write pattern is
 
 ### Upload Details
 
-- **Target directory**: Configured via `forwarding.sftp.server-directory-upload`
+- **Target directory**: Configured via `forwarding.sftp.uploaddir`
 - **Filename**: `{yyyyMMddHHmmss}_{incomingID}.xml` (e.g., `20260327143052_abc123.xml`)
 - **Transfer pattern**: Write to `filename.xml.tmp`, then rename to `filename.xml`
 
@@ -194,9 +194,9 @@ POST /api/inbound/report?sbdhInstanceID={id}&c4CountryCode={code}
 | `forwarding.mode` | Yes | `sftp` |
 | `forwarding.sftp.host` | Yes | SFTP server hostname |
 | `forwarding.sftp.port` | Yes | SFTP server port (typically `22`) |
-| `forwarding.sftp.username` | Yes | SFTP username |
+| `forwarding.sftp.user` | Yes | SFTP username |
 | `forwarding.sftp.password` | Yes | SFTP password |
-| `forwarding.sftp.server-directory-upload` | Yes | Remote directory for uploads |
+| `forwarding.sftp.uploaddir` | Yes | Remote directory for uploads |
 
 ---
 

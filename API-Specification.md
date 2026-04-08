@@ -19,7 +19,7 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - `receiverID` — Peppol Participant ID of the receiver
 - `docTypeID` — Peppol Document Type Identifier
 - `processID` — Peppol Process Identifier
-- `countryC1` — Country code of the sender (C1)
+- `c1CountryCode` — Country code of the sender (C1)
 
 **Query parameters** (optional):
 - `sbdhInstanceID` — Custom SBDH Instance Identifier. When omitted, a random UUID-based identifier is generated.

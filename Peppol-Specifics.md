@@ -240,9 +240,12 @@ The following Maven dependencies are Peppol-specific:
 | `peppol.owner.countrycode` | Country code of the AP operator |
 | `peppol.sending.enabled` | Enable/disable outbound sending |
 | `peppol.receiving.enabled` | Enable/disable inbound receiving |
-| `peppol.reporting.senderid` | Participant ID for reporting submission |
-| `peppol.reporting.scheduled` | Enable scheduled reporting |
+| `peppol.reporting.schedule.enabled` | Enable scheduled reporting |
 | `peppol.reporting.schedule.*` | Reporting schedule (day, hour, minute) |
+| `peppol.receiver-check.mode` | Receiver verification mode (none, smp, sml) |
+| `peppol.dns.servers` | Custom DNS servers for Peppol NAPTR lookups |
+| `peppol.identifier.mode` | Identifier validation mode (strict, lax) |
+| `mls.sending.enabled` | Global MLS sending switch |
 | `mls.type` | MLS sending strategy |
 | `phase4.endpoint.address` | Public AS4 endpoint URL |
 | `smpclient.truststore.*` | SMP client TLS trust |

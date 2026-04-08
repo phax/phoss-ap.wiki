@@ -276,7 +276,7 @@ This can be used for Docker health checks, load balancer probes, and monitoring.
 phoss AP supports running multiple instances against the same database (PostgreSQL or MySQL). All schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` for safe concurrent work distribution. See [Architecture Overview](Architecture-Overview#multi-instance-deployment) for details.
 
 Key settings for multi-instance:
-- **`reporting.leader.enabled`**: Set to `true` on exactly one instance to submit Peppol reports. All other instances set it to `false`.
+- **`peppol.reporting.schedule.enabled`**: Set to `true` on exactly one instance to submit Peppol reports. Set to `false` on all other instances.
 - **`startup.recovery.enabled`**: Should be `true` on all instances (default).
 
 ---

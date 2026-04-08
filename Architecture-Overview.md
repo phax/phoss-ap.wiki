@@ -153,7 +153,7 @@ All DB-based schedulers and checks use `SELECT ... FOR UPDATE SKIP LOCKED` (supp
 
 Peppol reporting (TSR/EUSR) submission must happen exactly once per reporting period. This uses a leader-based approach controlled via configuration:
 
-- **`reporting.leader.enabled`**: When `true`, this instance acts as the reporting leader and submits Peppol reports on schedule. Default is `false`.
+- **`peppol.reporting.schedule.enabled`**: When `true`, this instance submits Peppol reports on schedule. Default is `true`.
 
 Exactly one instance should have this set to `true`. All other instances set it to `false`.
 
