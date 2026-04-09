@@ -23,7 +23,7 @@ All data entering the AP via the REST API or AS4 must be validated before proces
 
 ### Outbound API (Sender Backend input)
 
-- **Raw document + metadata submission**: Validate all required parameters (`senderID`, `receiverID`, `docTypeID`, `processID`, `countryC1`). Ensure identifiers conform to Peppol identifier syntax. Reject oversized payloads via `spring.servlet.multipart.max-file-size` / `max-request-size`.
+- **Raw document + metadata submission**: Validate all required parameters (`senderID`, `receiverID`, `docTypeID`, `processID`, `c1CountryCode`). Ensure identifiers conform to Peppol identifier syntax. Reject oversized payloads via `spring.servlet.multipart.max-file-size` / `max-request-size`.
 - **Pre-built SBD submission**: Parse and validate the SBDH structure. Ensure all required metadata fields can be extracted. Reject malformed XML before storage.
 - **Optional document verification**: The pluggable `IDocumentVerifier` SPI can enforce schema validation, Schematron rules, or custom business rules on outbound documents before AS4 sending. Configured via `verification.outbound.enabled`.
 

@@ -17,7 +17,7 @@ The AP handles MLS in both roles:
 | **AB** | Accepted Blind | Delivered without delivery confirmation (forwarding mode `sftp`, `s3_link`, or `filesystem`) |
 | **RE** | Rejection | Document failed verification (status reason BV) or permanent forwarding failure to C4 (status reason FD) |
 
-The choice between AP and AB depends on the [[Forwarding Process|forwarding mode]]: HTTP modes provide delivery confirmation, while SFTP, S3, and Filesystem do not.
+The choice between AP and AB depends on the [[forwarding mode|Forwarding Process]]: HTTP modes provide delivery confirmation, while SFTP, S3, and Filesystem do not.
 
 ## MLS Status Reason Codes
 
@@ -62,7 +62,7 @@ By default, the MLS response is sent to C2's Peppol Seat ID. The Sender Backend 
 
 The `mlsTo` value can be set on:
 
-- `POST /api/outbound/submit/{senderID}/{receiverID}/{docTypeID}/{processID}/{countryC1}` -- via the `mlsTo` query parameter (see [[API Specification]])
+- `POST /api/outbound/submit/{senderID}/{receiverID}/{docTypeID}/{processID}/{c1CountryCode}` -- via the `mlsTo` query parameter (see [[API Specification]])
 - `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` -- via the `mlsTo` query parameter (see [[API Specification]])
 - `POST /api/outbound/submit-s3` -- via the `mlsTo` field in the JSON body (see [[API Specification]])
 
@@ -166,8 +166,8 @@ All milestones are based on AS4 `MessageInfo/Timestamp` values (UTC).
 
 The AP provides dedicated API endpoints for monitoring SLR compliance:
 
-- **`GET /api/mls/sla/mls1`** -- MLS-1 SLA report (this AP as C3, measuring M2 - M1). See [[API Specification#mls-apis]].
-- **`GET /api/mls/sla/mls2`** -- MLS-2 SLA report (this AP as C2, measuring M3 - M1). See [[API Specification#mls-apis]].
+- **`GET /api/mls/sla/mls1`** -- MLS-1 SLA report (this AP as C3, measuring M2 - M1). See [API Specification](API-Specification#mls-apis).
+- **`GET /api/mls/sla/mls2`** -- MLS-2 SLA report (this AP as C2, measuring M3 - M1). See [API Specification](API-Specification#mls-apis).
 
 Both endpoints return:
 
@@ -229,7 +229,7 @@ See [[Database Design Notes]] for the full schema.
 
 ## Configuration
 
-All MLS configuration properties. See [[Configuration Properties#mls]] for the full configuration reference.
+All MLS configuration properties. See [Configuration Properties](Configuration-Properties#mls) for the full configuration reference.
 
 | Property | Default | Description |
 |----------|---------|-------------|

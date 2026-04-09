@@ -171,7 +171,7 @@ forwarding.mode=http_post_async
 forwarding.http.endpoint=http://your-backend:8888/receive
 ```
 
-See [[Configuration Properties#forwarding]] for all forwarding options.
+See [Configuration Properties](Configuration-Properties#forwarding) for all forwarding options.
 
 ### 8. Review new capabilities
 
@@ -180,7 +180,7 @@ Once migrated, consider enabling these features that were not available in phase
 * **Retry with exponential backoff** — automatic for both sending and forwarding. See [[Retry and Resilience Patterns]].
 * **Duplicate detection** — rejects or flags duplicate messages. Configure with `duplicate.detection.as4.mode` and `duplicate.detection.sbdh.mode`.
 * **Document verification** — validates inbound/outbound documents against Peppol BIS rules. Enable with `verification.inbound.enabled=true`.
-* **Sentry error tracking** — set `sentry.dsn` to enable. See [[Configuration Properties#sentry]].
+* **Sentry error tracking** — set `sentry.dsn` to enable. See [Configuration Properties](Configuration-Properties#sentry).
 * **MLS support** — configure with `mls.type`. See [[Peppol Specifics]].
 * **Grouped AS4 dumps** — set `phase4.dump.mode=grouped` to correlate request/response messages in the same directory.
 

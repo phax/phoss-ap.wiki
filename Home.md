@@ -19,5 +19,6 @@ Welcome to the phoss-ap wiki!
 * [Maven Module Structure](Maven-Module-Structure)
 * [Security Considerations](Security-Considerations)
 * [Peppol Specifics](Peppol-Specifics)
+* [Known Users](Known-Users)
 * [Migrating from phase4-peppol-standalone](Migrating-from-phase4-peppol-standalone)
 * [Contributing](Contributing)
