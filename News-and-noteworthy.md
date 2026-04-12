@@ -13,6 +13,8 @@ v0.2.2 - 2026-04-12
   * phive 12.0.1 → 12.0.3 (avoid NPE; avoid infinite ZIP size handling; avoid automatic owner document selection)
   * ph-db 8.1.2 → 8.2.0 (customizable Flyway history table name; customizable JDBC pooling parameters; Flyway debug and repair modes)
   * ddd 0.8.2 → 0.8.5 (support for new Peppol TDD formats; ability to capture inner element; wrappers in result details)
+  * peppol-reporting 4.1.2 → 4.1.3
+  * peppol-ap-support 2.1.2 → 2.1.3
   * AWS SDK 2.42.22 → 2.42.32
   * Flyway 12.2.0 → 12.3.0
   * Jackson 3.1.0 → 3.1.1
