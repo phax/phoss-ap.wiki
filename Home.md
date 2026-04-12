@@ -1,6 +1,6 @@
 Welcome to the phoss-ap wiki!
 
-**Latest release: 0.2.1 (2026-04-01)** - See [[News and noteworthy]] for details.
+**Latest release: 0.2.2 (2026-04-12)** - See [[News and noteworthy]] for details.
 
 ## Table of Contents
 

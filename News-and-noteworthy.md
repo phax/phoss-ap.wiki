@@ -1,18 +1,19 @@
 # Releases
 
-v0.2.2 - work in progress
+v0.2.2 - 2026-04-12
 * Recommendation to use phorm 2.0.3+ as it support to extract payloads from SBDH payloads
 * Added support for custom S3 endpoints and path-style access across all three S3 integration points (storage, outbound, forwarding), enabling use of S3-compatible providers like MinIO or Garage ([#16](https://github.com/phax/phoss-ap/pull/16))
 * Added new configuration properties: `storage.s3.endpoint`, `storage.s3.path-style-access`, `outbound.s3.endpoint`, `outbound.s3.path-style-access`, `forwarding.s3.endpoint`, `forwarding.s3.path-style-access`
 * Added H2 support for integration tests, including a Flyway migration script for H2 ([#17](https://github.com/phax/phoss-ap/pull/17))
 * Switched JAXB runtime from `com.sun.xml.bind:jaxb-impl` to `org.glassfish.jaxb:jaxb-runtime` (the maintained coordinates). Pinned `jaxb-impl` to `4.0.6` because `4.0.7` contains a regression.
 * Added new configuration property `phossap.flyway.history-table` for customizing the Flyway schema history table name (from ph-db 8.1.3)
+* Added new configuration properties `phossap.flyway.debug-mode` and `phossap.flyway.repair-mode` for Flyway diagnostics and history table repair (from ph-db 8.2.0)
 * Updated dependencies:
   * peppol-commons 12.4.0 → 12.4.1 (eDEC Code Lists v9.6; `PeppolMLSBuilder` now has a customizable identifier factory)
   * phive 12.0.1 → 12.0.3 (avoid NPE; avoid infinite ZIP size handling; avoid automatic owner document selection)
-  * ph-db 8.1.2 → 8.1.3 (customizable Flyway history table name; customizable JDBC pooling parameters)
+  * ph-db 8.1.2 → 8.2.0 (customizable Flyway history table name; customizable JDBC pooling parameters; Flyway debug and repair modes)
   * ddd 0.8.2 → 0.8.5 (support for new Peppol TDD formats; ability to capture inner element; wrappers in result details)
-  * AWS SDK 2.42.22 → 2.42.30
+  * AWS SDK 2.42.22 → 2.42.32
   * Flyway 12.2.0 → 12.3.0
   * Jackson 3.1.0 → 3.1.1
   * Log4j 2.25.3 → 2.25.4

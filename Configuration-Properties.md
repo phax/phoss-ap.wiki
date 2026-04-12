@@ -120,6 +120,8 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 * **`phossap.flyway.jdbc.schema-create`**: Whether Flyway should attempt to create the database schema. Default is `false`.
 * **`phossap.flyway.baseline.version`**: The Flyway baseline version (integer). Used when baselining an existing database. Default is `0`.
 * **`phossap.flyway.history-table`** (since 0.2.2): Custom name for the Flyway schema history table. If not set, the Flyway default (`flyway_schema_history`) is used.
+* **`phossap.flyway.debug-mode`** (since 0.2.2): Enable Flyway debug logging during migration execution. Default is `false`.
+* **`phossap.flyway.repair-mode`** (since 0.2.2): Run Flyway's `repair()` before executing migrations to fix inconsistencies in the schema history table. Default is `false`.
 
 ## Peppol Reporting SQL Backend
 
