@@ -125,9 +125,17 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 
 The [peppol-reporting](https://github.com/phax/peppol-reporting) library uses its own database for storing Peppol Reporting items (TSR/EUSR). It defines JDBC properties under the prefix `peppol.reporting.jdbc.` and Flyway properties under `peppol.reporting.flyway.`. See the [peppol-reporting SQL backend configuration](https://github.com/phax/peppol-reporting?tab=readme-ov-file#storage-in-sql-databases) for the full list of properties.
 
+When sharing the same database as phoss-ap, set a custom Flyway history table to avoid conflicts:
+
+* **`peppol.reporting.flyway.history-table`**: Custom name for the Flyway schema history table used by peppol-reporting. If not set, the Flyway default (`flyway_schema_history`) is used — which would conflict with the phoss-ap history table when using the same database. Example: `flyway_schema_history_reporting`.
+
 ## Peppol Report Sending SQL Backend
 
 The [peppol-ap-support](https://github.com/phax/peppol-ap-helper) library uses its own database for tracking Peppol Report sending state. It defines JDBC properties under the prefix `peppol.report.jdbc.` and Flyway properties under `peppol.report.flyway.`. See the [peppol-ap-support SQL backend configuration](https://github.com/phax/peppol-ap-helper?tab=readme-ov-file#sql-backend) for the full list of properties.
+
+When sharing the same database as phoss-ap, set a custom Flyway history table to avoid conflicts:
+
+* **`peppol.report.flyway.history-table`**: Custom name for the Flyway schema history table used by peppol-ap-support. If not set, the Flyway default (`flyway_schema_history`) is used — which would conflict with the phoss-ap history table when using the same database. Example: `flyway_schema_history_report`.
 
 # <a name="api"></a>API Configuration
 
