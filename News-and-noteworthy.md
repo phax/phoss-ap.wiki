@@ -1,5 +1,8 @@
 # Releases
 
+v0.2.3 - 2026-04-19
+* Updated to BouncyCastle 1.84 (fixing CVE-2026-5588, CVE-2025-14813 and CVE-2026-5598)
+
 v0.2.2 - 2026-04-12
 * Recommendation to use phorm 2.0.3+ as it support to extract payloads from SBDH payloads
 * Added support for custom S3 endpoints and path-style access across all three S3 integration points (storage, outbound, forwarding), enabling use of S3-compatible providers like MinIO or Garage ([#16](https://github.com/phax/phoss-ap/pull/16))
