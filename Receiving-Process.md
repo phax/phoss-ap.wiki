@@ -6,7 +6,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 
 ## Process Steps
 
-1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on two levels (AS4 Message ID, SBDH Instance Identifier) — configurable: reject or store-and-flag.
+1. **Receive via AS4** - phase4 servlet receives the AS4 message. Duplicate detection is applied on two levels (AS4 Message ID, SBDH Instance Identifier) — configurable: reject or store-and-flag. AS4 Message ID duplicate detection is backed by the configured database (`as4_duplicate_item` table), so detection survives restarts and is shared across multiple AP instances.
 2. **Verify receiver is serviced** - Check whether this AP services the addressed receiver participant for the given document type and process. This is implemented via a pluggable SPI (`IReceiverCheck` or similar) — e.g., by querying the AP's own SMP registration or a local configuration. If the receiver is not serviced, an AS4 error with code `EBMS:0004` / `PEPPOL:NOT_SERVICED` is returned to C2. No database entry is created.
 3. **Store document and metadata** - The document is written to disk under `storage.inbound.path` and the file path, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in the database.
 4. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.

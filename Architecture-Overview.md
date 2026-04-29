@@ -88,6 +88,8 @@ Each level is tracked independently in the database. The behavior on detection i
 - **Reject**: Duplicate messages are rejected at the AS4 level.
 - **Store and flag**: Duplicates are stored in the DB but flagged per level.
 
+AS4 Message ID duplicate detection is backed by the `as4_duplicate_item` table (phase4's `IAS4DuplicateManager` JDBC implementation). This means duplicate state survives restarts and is shared across multiple AP instances pointing at the same database. Retention is governed by `phase4.incoming.duplicate.disposal.minutes`, enforced by phase4's built-in cleanup job.
+
 ## Peppol Message Level Status (MLS)
 
 MLS is an asynchronous response mechanism defined by Peppol that allows the receiving AP (C3) to inform the sending AP (C2) about the processing outcome of a received document.

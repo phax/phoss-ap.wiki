@@ -1,5 +1,8 @@
 # Releases
 
+v0.2.4 - upcoming
+* AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2). Survives restarts and is shared across multiple AP instances. Adds Flyway V2 migration creating the `as4_duplicate_item` table. ([#19](https://github.com/phax/phoss-ap/issues/19))
+
 v0.2.3 - 2026-04-19
 * Updated to BouncyCastle 1.84 (fixing CVE-2026-5588, CVE-2025-14813 and CVE-2026-5598)
 * Made sure all time related activities use UTC timezone only

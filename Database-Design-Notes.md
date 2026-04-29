@@ -18,6 +18,7 @@ MySQL requires version 8.0 or later (for `FOR UPDATE SKIP LOCKED` support).
 | `inbound_forwarding_attempt` | Each forwarding attempt for an inbound transaction (one row per try) |
 | `inbound_transaction_archive` | Successfully completed inbound transactions |
 | `inbound_forwarding_attempt_archive` | Forwarding attempts belonging to archived inbound transactions |
+| `as4_duplicate_item` | Persistent record of incoming AS4 message IDs for duplicate detection (see [AS4 Duplicate Item](#as4-duplicate-item)) |
 
 ## Archival Policy
 
@@ -133,6 +134,19 @@ The archive tables have the same column layout as their respective primary table
 - `outbound_sending_attempt_archive` mirrors `outbound_sending_attempt`
 - `inbound_transaction_archive` mirrors `inbound_transaction`
 - `inbound_forwarding_attempt_archive` mirrors `inbound_forwarding_attempt`
+
+## AS4 Duplicate Item
+
+The `as4_duplicate_item` table backs phase4's `IAS4DuplicateManager`. Every incoming AS4 message ID is recorded here on receipt; subsequent receptions of the same ID are flagged as duplicates. Storing this in the database (rather than in memory) ensures duplicate detection survives a restart and works consistently across multiple AP instances sharing one database.
+
+| Field | Type | Nullable | Description |
+|-------|------|----------|-------------|
+| message_id | PK | no | The AS4 `MessageInfo/MessageId` of the incoming message |
+| profile_id | text | yes | Active AS4 profile ID at time of reception (e.g. the Peppol profile ID) |
+| pmode_id   | text | yes | Active AS4 PMode ID at time of reception |
+| created_dt | timestamptz | no | When the message was first seen — used by retention/eviction |
+
+Retention is controlled by the existing phase4 setting `phase4.incoming.duplicate.disposal.minutes`. phase4's built-in `AS4DuplicateCleanupJob` periodically calls `IAS4DuplicateManager.evictAllItemsBefore(...)` which deletes rows older than the configured threshold.
 
 ## Multi-Instance Concurrency
 
