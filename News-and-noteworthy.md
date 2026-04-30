@@ -4,6 +4,7 @@ v0.2.4 - upcoming
 * AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2). Survives restarts and is shared across multiple AP instances. Adds Flyway V2 migration creating the `as4_duplicate_item` table. ([#19](https://github.com/phax/phoss-ap/issues/19))
 * CRL downloads now use the dedicated `Phase4PeppolCRLHttpClientSettings` (pre-tuned timeouts) from phase4
 * Added new configuration property `peppol.revocation.soft-fail` (default `false`) to globally enable certificate revocation soft-fail mode — when set, certificate validation succeeds even if the CRL/OCSP status cannot be determined (e.g. responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`.
+* `/api/outbound/submit-sbd` now also runs Phorm validation when `verification.outbound.enabled=true`, matching the behavior of `/api/outbound/submit` and `/api/outbound/submit-auto` ([#21](https://github.com/phax/phoss-ap/issues/21) - thx @roiLeo)
 
 v0.2.3 - 2026-04-19
 * Updated to BouncyCastle 1.84 (fixing CVE-2026-5588, CVE-2025-14813 and CVE-2026-5598)
