@@ -56,6 +56,7 @@ All configuration properties are resolved according to the rules described in ht
 * **`peppol.smp.url`**: The URL of this AP's own SMP (e.g. `http://localhost:8080`). Required when `peppol.receiver-check.mode=smp`.
 * **`peppol.dns.servers`** (since v0.1.3): Comma-separated list of DNS server hostnames or IP addresses to use for Peppol NAPTR lookups (e.g. `8.8.8.8,8.8.4.4`). Optional. When not set, the system default DNS resolver is used.
 * **`peppol.identifier.mode`**: The Peppol identifier validation mode. Either `strict` or `lax`. In `strict` mode (default), all Peppol identifier rules are enforced. In `lax` mode, identifier validation is more lenient. Default is `strict`.
+* **`peppol.revocation.soft-fail`** (since 0.2.4): Global soft-fail mode for certificate revocation checks. When `true`, certificate validation succeeds even if the revocation status cannot be determined (e.g. CRL/OCSP responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`. Default is `false` (hard fail on indeterminate revocation status).
 
 # <a name="keystores"></a>AS4 Keystore and Truststore
 
