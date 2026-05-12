@@ -1,10 +1,11 @@
 # Releases
 
 v0.2.4 - upcoming
-* AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2). Survives restarts and is shared across multiple AP instances. Adds Flyway V2 migration creating the `as4_duplicate_item` table. ([#19](https://github.com/phax/phoss-ap/issues/19))
+* AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2). Survives restarts and is shared across multiple AP instances. Adds Flyway V2 migration creating the `as4_duplicate_item` table. See [#19](https://github.com/phax/phoss-ap/issues/19)
 * CRL downloads now use the dedicated `Phase4PeppolCRLHttpClientSettings` (pre-tuned timeouts) from phase4
 * Added new configuration property `peppol.revocation.soft-fail` (default `false`) to globally enable certificate revocation soft-fail mode — when set, certificate validation succeeds even if the CRL/OCSP status cannot be determined (e.g. responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`.
-* `/api/outbound/submit-sbd` now also runs Phorm validation when `verification.outbound.enabled=true`, matching the behavior of `/api/outbound/submit` and `/api/outbound/submit-auto` ([#21](https://github.com/phax/phoss-ap/issues/21) - thx @roiLeo)
+* `/api/outbound/submit-sbd` now also runs Phorm validation when `verification.outbound.enabled=true`, matching the behavior of `/api/outbound/submit` and `/api/outbound/submit-auto`. See [#21](https://github.com/phax/phoss-ap/issues/21) - thx @roiLeo
+* Added optional cleanup scheduler that periodically deletes archived inbound and outbound transactions (database row + document file) whose `completed_dt` is older than the configured retention. Operates only on archive tables; requires archival to be enabled. Configured via new properties `cleanup.scheduler.enabled` (default `false`), `cleanup.scheduler.interval` (default `24h`), `cleanup.scheduler.retention` (default `90d`, minimum `2d`), and `cleanup.scheduler.batch-size` (default `100`). Adds Flyway V3 migration creating indexes on `completed_dt` of the archive tables. See [#20](https://github.com/phax/phoss-ap/issues/20) - thx @thordw
 
 v0.2.3 - 2026-04-19
 * Updated to BouncyCastle 1.84 (fixing CVE-2026-5588, CVE-2025-14813 and CVE-2026-5598)
@@ -12,9 +13,9 @@ v0.2.3 - 2026-04-19
 
 v0.2.2 - 2026-04-12
 * Recommendation to use phorm 2.0.3+ as it support to extract payloads from SBDH payloads
-* Added support for custom S3 endpoints and path-style access across all three S3 integration points (storage, outbound, forwarding), enabling use of S3-compatible providers like MinIO or Garage ([#16](https://github.com/phax/phoss-ap/pull/16))
+* Added support for custom S3 endpoints and path-style access across all three S3 integration points (storage, outbound, forwarding), enabling use of S3-compatible providers like MinIO or Garage. See [#16](https://github.com/phax/phoss-ap/pull/16)
 * Added new configuration properties: `storage.s3.endpoint`, `storage.s3.path-style-access`, `outbound.s3.endpoint`, `outbound.s3.path-style-access`, `forwarding.s3.endpoint`, `forwarding.s3.path-style-access`
-* Added H2 support for integration tests, including a Flyway migration script for H2 ([#17](https://github.com/phax/phoss-ap/pull/17))
+* Added H2 support for integration tests, including a Flyway migration script for H2. See [#17](https://github.com/phax/phoss-ap/pull/17)
 * Switched JAXB runtime from `com.sun.xml.bind:jaxb-impl` to `org.glassfish.jaxb:jaxb-runtime` (the maintained coordinates). Pinned `jaxb-impl` to `4.0.6` because `4.0.7` contains a regression.
 * Added new configuration property `phossap.flyway.history-table` for customizing the Flyway schema history table name (from ph-db 8.1.3)
 * Added new configuration properties `phossap.flyway.debug-mode` and `phossap.flyway.repair-mode` for Flyway diagnostics and history table repair (from ph-db 8.2.0)

@@ -135,6 +135,18 @@ The archive tables have the same column layout as their respective primary table
 - `inbound_transaction_archive` mirrors `inbound_transaction`
 - `inbound_forwarding_attempt_archive` mirrors `inbound_forwarding_attempt`
 
+Archive tables intentionally have no foreign keys (unlike the primary tables, where attempt rows cascade-delete with their parent). Archival code deletes attempt rows before the parent row, and cleanup does the same.
+
+## Two-stage Lifecycle: Active → Archived → Cleaned (since 0.2.4)
+
+A transaction passes through three storage stages:
+
+1. **Active** in the primary tables (`outbound_transaction` / `inbound_transaction`) while it progresses through the state machine: pending → sending/forwarding → sent/forwarded/failed/permanently_failed.
+2. **Archived** when fully completed (terminal status AND `reporting_status='reported'`). The archival scheduler moves the row plus its attempt children to the `*_archive` tables. Document files remain on disk untouched. See `archival.scheduler.*` properties.
+3. **Cleaned** (optional) once `completed_dt` is older than `cleanup.scheduler.retention`. The cleanup scheduler deletes the archive row, the archived attempt rows, **and** the document file from storage. See `cleanup.scheduler.*` properties.
+
+Cleanup operates only on archived rows — primary tables are never touched. To prevent orphan files, the document file is deleted before the database row; if file deletion fails (e.g. transient S3 outage) the row is left for the next cycle. To prevent races between archival and cleanup, the configured retention must be longer than `2 × archival.scheduler.interval.ms`.
+
 ## AS4 Duplicate Item
 
 The `as4_duplicate_item` table backs phase4's `IAS4DuplicateManager`. Every incoming AS4 message ID is recorded here on receipt; subsequent receptions of the same ID are flagged as duplicates. Storing this in the database (rather than in memory) ensures duplicate detection survives a restart and works consistently across multiple AP instances sharing one database.
@@ -150,7 +162,7 @@ Retention is controlled by the existing phase4 setting `phase4.incoming.duplicat
 
 ## Multi-Instance Concurrency
 
-All DB-based schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` when picking up work items. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). This allows multiple AP instances to run concurrently against the same database without leader election:
+All DB-based schedulers (retry, archival, cleanup) use `SELECT ... FOR UPDATE SKIP LOCKED` when picking up work items. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). This allows multiple AP instances to run concurrently against the same database without leader election:
 
 ```sql
 -- Example: retry scheduler picking up eligible outbound transactions

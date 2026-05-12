@@ -28,6 +28,7 @@ All configuration properties are resolved according to the rules described in ht
 * [Reporting Configuration](#reporting)
 * [Duplicate Detection Configuration](#duplicatedetection)
 * [Archival Configuration](#archival)
+* [Cleanup Configuration](#cleanup)
 * [Directory Sender Configuration](#dirsender)
 * [Notification Configuration](#notification)
 * [HTTP Proxy Configuration](#httpproxy)
@@ -347,6 +348,24 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 * **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
 * **`archival.scheduler.interval.ms`**: Interval in milliseconds at which the archival scheduler runs. Default is `3600000` (1 hour).
 * **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
+
+# <a name="cleanup"></a>Cleanup Configuration (since 0.2.4)
+
+Periodically deletes archived inbound and outbound transactions whose `completed_dt` is older than the configured retention. Both the database row (and its archived attempt rows) and the associated document file are removed. Cleanup operates **only on archive tables** — primary tables are never touched.
+
+**Preconditions** (validated at startup, otherwise `InitializationException`):
+* `archival.scheduler.enabled` must be `true`. Cleanup only operates on already-archived rows; it cannot run without the archiver feeding it.
+* `cleanup.scheduler.retention` must be at least 2 days.
+* `cleanup.scheduler.retention` must be greater than `2 × archival.scheduler.interval.ms`, so the archiver has time to land completed transactions before cleanup considers them.
+
+Document file deletion is attempted before the row is deleted: a transient storage error leaves the row for the next cycle so that orphan files cannot accumulate.
+
+Duration values use suffixes: `ns`, `us`, `ms`, `s`, `m`, `h`, `d`. Examples: `90d`, `2d 12h`, `36h`. See the [ph-config Duration values format](https://github.com/phax/ph-commons/wiki/ph-config#duration-values).
+
+* **`cleanup.scheduler.enabled`**: Enable or disable the cleanup scheduler. Default is `false`.
+* **`cleanup.scheduler.interval`**: Interval at which the cleanup scheduler runs. Default is `24h`.
+* **`cleanup.scheduler.retention`**: Retention duration. Archived transactions whose `completed_dt` is older than this are eligible for cleanup. Default is `90d`. Minimum is `2d`.
+* **`cleanup.scheduler.batch-size`**: Maximum number of archived transactions to clean up per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
 
 # <a name="dirsender"></a>Directory Sender Configuration (since v0.2.0)
 
