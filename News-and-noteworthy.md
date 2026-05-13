@@ -25,6 +25,7 @@ v0.9.0 - upcoming
   * `phossap.jdbc.pooling.min-evictable-idle(.millis)`
   * `phossap.jdbc.pooling.remove-abandoned-timeout(.millis)`
   * `phossap.jdbc.execution-time-warning(.ms)`
+* `GET /api/outbound/status/{sbdhInstanceID}` and `GET /api/inbound/status/{sbdhInstanceID}` now accept the optional query parameter `includeArchive=true` (default `false`). When set, the corresponding archive table is consulted if the transaction is no longer present in the active table. Adds the new DB API methods `IOutboundTransactionManager.getBySbdhInstanceIDIncludingArchive(String)` and `IInboundTransactionManager.getBySbdhInstanceIDIncludingArchive(String)`. See [#29](https://github.com/phax/phoss-ap/issues/29) - thx @Robcio35
 
 v0.2.3 - 2026-04-19
 * Updated to BouncyCastle 1.84 (fixing CVE-2026-5588, CVE-2025-14813 and CVE-2026-5598)

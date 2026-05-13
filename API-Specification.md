@@ -123,10 +123,13 @@ Submits a raw business document for outbound transmission with automatic documen
 
 **Path**: `/api/outbound/status/{sbdhInstanceID}`
 
-Returns the current status of a specific outbound transaction.
+Returns the current status of a specific outbound transaction. By default only the active `outbound_transaction` table is searched. To also consider already archived transactions, pass `includeArchive=true` (since 0.9.0).
 
 **Parameters**:
 - `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Query parameters** (optional):
+- `includeArchive` (boolean, default `false`, since 0.9.0) — When `true`, the `outbound_transaction_archive` table is consulted if the transaction is no longer present in the active table. See [#29](https://github.com/phax/phoss-ap/issues/29).
 
 **Response**:
 - `sbdhInstanceID` — Echo of the identifier
@@ -208,10 +211,13 @@ Triggers the creation of a Peppol Reporting record for a previously received inb
 
 **Path**: `/api/inbound/status/{sbdhInstanceID}`
 
-Returns the current status of a specific inbound transaction.
+Returns the current status of a specific inbound transaction. By default only the active `inbound_transaction` table is searched. To also consider already archived transactions, pass `includeArchive=true` (since 0.9.0).
 
 **Parameters**:
 - `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Query parameters** (optional):
+- `includeArchive` (boolean, default `false`, since 0.9.0) — When `true`, the `inbound_transaction_archive` table is consulted if the transaction is no longer present in the active table. See [#29](https://github.com/phax/phoss-ap/issues/29).
 
 **Response**:
 - `sbdhInstanceID` — Echo of the identifier
