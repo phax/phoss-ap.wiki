@@ -1,6 +1,6 @@
 # Releases
 
-v0.2.4 - upcoming
+v0.9.0 - upcoming
 * AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2). Survives restarts and is shared across multiple AP instances. Adds Flyway V2 migration creating the `as4_duplicate_item` table. See [#19](https://github.com/phax/phoss-ap/issues/19)
 * CRL downloads now use the dedicated `Phase4PeppolCRLHttpClientSettings` (pre-tuned timeouts) from phase4
 * Added new configuration property `peppol.revocation.soft-fail` (default `false`) to globally enable certificate revocation soft-fail mode — when set, certificate validation succeeds even if the CRL/OCSP status cannot be determined (e.g. responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`.

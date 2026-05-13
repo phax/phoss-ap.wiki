@@ -137,7 +137,7 @@ The archive tables have the same column layout as their respective primary table
 
 Archive tables intentionally have no foreign keys (unlike the primary tables, where attempt rows cascade-delete with their parent). Archival code deletes attempt rows before the parent row, and cleanup does the same.
 
-## Two-stage Lifecycle: Active → Archived → Cleaned (since 0.2.4)
+## Two-stage Lifecycle: Active → Archived → Cleaned (since 0.9.0)
 
 A transaction passes through three storage stages:
 
