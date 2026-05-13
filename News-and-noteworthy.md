@@ -6,7 +6,25 @@ v0.2.4 - upcoming
 * Added new configuration property `peppol.revocation.soft-fail` (default `false`) to globally enable certificate revocation soft-fail mode — when set, certificate validation succeeds even if the CRL/OCSP status cannot be determined (e.g. responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`.
 * `/api/outbound/submit-sbd` now also runs Phorm validation when `verification.outbound.enabled=true`, matching the behavior of `/api/outbound/submit` and `/api/outbound/submit-auto`. See [#21](https://github.com/phax/phoss-ap/issues/21) - thx @roiLeo
 * Added optional cleanup scheduler that periodically deletes archived inbound and outbound transactions (database row + document file) whose `completed_dt` is older than the configured retention. Operates only on archive tables; requires archival to be enabled. Configured via new properties `cleanup.scheduler.enabled` (default `false`), `cleanup.scheduler.interval` (default `24h`), `cleanup.scheduler.retention` (default `90d`, minimum `2d`), and `cleanup.scheduler.batch-size` (default `100`). Adds Flyway V3 migration creating indexes on `completed_dt` of the archive tables. See [#20](https://github.com/phax/phoss-ap/issues/20) - thx @thordw
-* Switched all time-related configuration properties to use the [duration grammar](https://github.com/phax/ph-commons/wiki/ph-config#duration-values) (e.g. `5s`, `1m 30s`, `2d 12h`). The legacy `.ms` / `.millis` keys continue to be honored for backwards compatibility (with a deprecation warning) and **will be removed in v1.0.0**. Affected properties: `retry.sending.initial-backoff(.ms)`, `retry.sending.max-backoff(.ms)`, `retry.forwarding.initial-backoff(.ms)`, `retry.forwarding.max-backoff(.ms)`, `retry.scheduler.interval(.ms)`, `circuit-breaker.open-duration(.ms)`, `archival.scheduler.interval(.ms)`, `dirsender.scan-interval(.ms)`, `dirsender.initial-delay(.ms)`, `shutdown.timeout(.ms)`, and the JDBC pool timings `phossap.jdbc.pooling.max-wait(.millis)`, `phossap.jdbc.pooling.between-evictions-runs(.millis)`, `phossap.jdbc.pooling.min-evictable-idle(.millis)`, `phossap.jdbc.pooling.remove-abandoned-timeout(.millis)`, `phossap.jdbc.execution-time-warning(.ms)`. See [Configuration Properties](Configuration-Properties#duration-values-since-024) for the duration grammar.
+* Switched all time-related configuration properties to use the [duration grammar](https://github.com/phax/ph-commons/wiki/ph-config#duration-values) (e.g. `5s`, `1m 30s`, `2d 12h`).
+  The legacy `.ms` / `.millis` keys continue to be honored for backwards compatibility (with a deprecation warning) and **will be removed in v1.0.0**.
+  See [Configuration Properties](Configuration-Properties#duration-values-since-024) for the duration grammar.
+  Affected properties:
+  * `retry.sending.initial-backoff(.ms)`
+  * `retry.sending.max-backoff(.ms)`
+  * `retry.forwarding.initial-backoff(.ms)`
+  * `retry.forwarding.max-backoff(.ms)`
+  * `retry.scheduler.interval(.ms)`
+  * `circuit-breaker.open-duration(.ms)`
+  * `archival.scheduler.interval(.ms)`
+  * `dirsender.scan-interval(.ms)`
+  * `dirsender.initial-delay(.ms)`
+  * `shutdown.timeout(.ms)`
+  * `phossap.jdbc.pooling.max-wait(.millis)`
+  * `phossap.jdbc.pooling.between-evictions-runs(.millis)`
+  * `phossap.jdbc.pooling.min-evictable-idle(.millis)`
+  * `phossap.jdbc.pooling.remove-abandoned-timeout(.millis)`
+  * `phossap.jdbc.execution-time-warning(.ms)`
 
 v0.2.3 - 2026-04-19
 * Updated to BouncyCastle 1.84 (fixing CVE-2026-5588, CVE-2025-14813 and CVE-2026-5598)
