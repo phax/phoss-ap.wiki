@@ -4,6 +4,24 @@ All properties are located in the file `application.properties` which resides in
 
 All configuration properties are resolved according to the rules described in https://github.com/phax/ph-commons/wiki/ph-config
 
+## Duration values (since 0.2.4)
+
+Many time-related properties accept a [duration grammar](https://github.com/phax/ph-commons/wiki/ph-config#duration-values) since v0.2.4. The format is one or more `[sign]<number><unit>` segments, summed together, with optional whitespace between segments. Supported units:
+
+| Suffix | Meaning |
+|--------|---------|
+| `ns`   | nanoseconds |
+| `us`   | microseconds |
+| `ms`   | milliseconds |
+| `s`    | seconds |
+| `m`    | minutes |
+| `h`    | hours |
+| `d`    | days |
+
+Examples: `5s`, `1m 30s`, `2d 12h`, `90d`.
+
+The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to be honored for backwards compatibility, but a deprecation warning is logged when they are used. **The legacy `.ms` / `.millis` keys will be removed in v1.0.0.** Migrate to the new duration-grammar keys as soon as possible.
+
 **Table of Contents**
 
 * [General Configuration](#general)
@@ -106,10 +124,14 @@ JDBC configuration properties are defined by `JdbcConfigurationConfig` from ph-d
 ## Connection Pooling
 
 * **`phossap.jdbc.pooling.max-connections`**: Maximum number of active connections in the pool. Default is `8`.
-* **`phossap.jdbc.pooling.max-wait.millis`**: Maximum milliseconds to wait for a connection from the pool before throwing an exception. Default is `10000`.
-* **`phossap.jdbc.pooling.between-evictions-runs.millis`**: Milliseconds between runs of the idle connection evictor. Default is `300000`.
-* **`phossap.jdbc.pooling.min-evictable-idle.millis`**: Minimum idle time in milliseconds before a connection is eligible for eviction. Default is `1800000`.
-* **`phossap.jdbc.pooling.remove-abandoned-timeout.millis`**: Timeout in milliseconds before an abandoned connection can be removed. Default is `300000`.
+* **`phossap.jdbc.pooling.max-wait`** (since 0.2.4): Maximum time to wait for a connection from the pool before throwing an exception. Default is `10s`.
+* **`phossap.jdbc.pooling.max-wait.millis`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `10000`.
+* **`phossap.jdbc.pooling.between-evictions-runs`** (since 0.2.4): Interval between runs of the idle connection evictor. Default is `5m`.
+* **`phossap.jdbc.pooling.between-evictions-runs.millis`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `300000`.
+* **`phossap.jdbc.pooling.min-evictable-idle`** (since 0.2.4): Minimum idle time before a connection is eligible for eviction. Default is `30m`.
+* **`phossap.jdbc.pooling.min-evictable-idle.millis`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `1800000`.
+* **`phossap.jdbc.pooling.remove-abandoned-timeout`** (since 0.2.4): Timeout before an abandoned connection can be removed. Default is `5m`.
+* **`phossap.jdbc.pooling.remove-abandoned-timeout.millis`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `300000`.
 
 ## Flyway
 
@@ -299,14 +321,19 @@ The metadata JSON file contains: `sbdhInstanceID`, `senderID`, `receiverID`, `do
 Retry behavior is defined via customizable Java interfaces. The following properties configure the default retry strategy.
 
 * **`retry.sending.max-attempts`**: Maximum number of AS4 sending attempts for outbound transactions before marking as permanently failed. Default is `3`.
-* **`retry.sending.initial-backoff.ms`**: Initial backoff interval in milliseconds between sending retries. Default is `180000` (3 minutes).
+* **`retry.sending.initial-backoff`** (since 0.2.4): Initial backoff interval between sending retries. Default is `3m`.
+* **`retry.sending.initial-backoff.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `180000`.
 * **`retry.sending.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed attempt (exponential backoff). Default is `2.0`.
-* **`retry.sending.max-backoff.ms`**: Maximum backoff interval in milliseconds. Default is `3600000` (1 hour).
+* **`retry.sending.max-backoff`** (since 0.2.4): Maximum backoff interval. Default is `1h`.
+* **`retry.sending.max-backoff.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
 * **`retry.forwarding.max-attempts`**: Maximum number of forwarding attempts for inbound transactions before marking as permanently failed. Default is `3`.
-* **`retry.forwarding.initial-backoff.ms`**: Initial backoff interval in milliseconds between forwarding retries. Default is `60000` (1 minute).
+* **`retry.forwarding.initial-backoff`** (since 0.2.4): Initial backoff interval between forwarding retries. Default is `1m`.
+* **`retry.forwarding.initial-backoff.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `60000`.
 * **`retry.forwarding.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed forwarding attempt. Default is `2.0`.
-* **`retry.forwarding.max-backoff.ms`**: Maximum backoff interval in milliseconds for forwarding retries. Default is `3600000` (1 hour).
-* **`retry.scheduler.interval.ms`**: Interval in milliseconds at which the retry scheduler checks for transactions eligible for retry. Default is `60000` (1 minute). Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
+* **`retry.forwarding.max-backoff`** (since 0.2.4): Maximum backoff interval for forwarding retries. Default is `1h`.
+* **`retry.forwarding.max-backoff.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
+* **`retry.scheduler.interval`** (since 0.2.4): Interval at which the retry scheduler checks for transactions eligible for retry. Default is `1m`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
+* **`retry.scheduler.interval.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `60000`.
 * **`retry.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to retry per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `50`.
 
 ## Circuit Breaker
@@ -314,7 +341,8 @@ Retry behavior is defined via customizable Java interfaces. The following proper
 Per-C3 circuit breaker for outbound AS4 sending. Implemented in-memory using Failsafe. See [Retry and Resilience Patterns](Retry-and-Resilience-Patterns) for details.
 
 * **`circuit-breaker.failure-threshold`**: Number of consecutive failures to a C3 endpoint before the circuit breaker opens. Default is `5`.
-* **`circuit-breaker.open-duration.ms`**: Duration in milliseconds the circuit breaker stays open before transitioning to half-open. Default is `60000` (1 minute).
+* **`circuit-breaker.open-duration`** (since 0.2.4): Duration the circuit breaker stays open before transitioning to half-open. Default is `1m`.
+* **`circuit-breaker.open-duration.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `60000`.
 * **`circuit-breaker.half-open-max-attempts`**: Number of probe attempts allowed through in half-open state to test if the C3 endpoint has recovered. Default is `1`.
 
 # <a name="verification"></a>Verification Configuration
@@ -346,7 +374,8 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 # <a name="archival"></a>Archival Configuration
 
 * **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
-* **`archival.scheduler.interval.ms`**: Interval in milliseconds at which the archival scheduler runs. Default is `3600000` (1 hour).
+* **`archival.scheduler.interval`** (since 0.2.4): Interval at which the archival scheduler runs. Default is `1h`.
+* **`archival.scheduler.interval.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
 * **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
 
 # <a name="cleanup"></a>Cleanup Configuration (since 0.2.4)
@@ -356,7 +385,7 @@ Periodically deletes archived inbound and outbound transactions whose `completed
 **Preconditions** (validated at startup, otherwise `InitializationException`):
 * `archival.scheduler.enabled` must be `true`. Cleanup only operates on already-archived rows; it cannot run without the archiver feeding it.
 * `cleanup.scheduler.retention` must be at least 2 days.
-* `cleanup.scheduler.retention` must be greater than `2 × archival.scheduler.interval.ms`, so the archiver has time to land completed transactions before cleanup considers them.
+* `cleanup.scheduler.retention` must be greater than `2 × archival.scheduler.interval`, so the archiver has time to land completed transactions before cleanup considers them.
 
 Document file deletion is attempted before the row is deleted: a transient storage error leaves the row for the next cycle so that orphan files cannot accumulate.
 
@@ -373,8 +402,10 @@ Optional directory-based batch sender that watches a directory for pre-built SBD
 
 * **`dirsender.enabled`**: Enable or disable the directory sender. Default is `false`.
 * **`dirsender.directory`**: (Required when enabled) Absolute path to the watch directory. The directory must exist. Subdirectories `pending/`, `success/`, and `error/` are created automatically.
-* **`dirsender.scan-interval.ms`**: Interval in milliseconds between directory scans. Default is `30000` (30 seconds).
-* **`dirsender.initial-delay.ms`**: Delay in milliseconds before the first scan after startup. Default is `30000` (30 seconds).
+* **`dirsender.scan-interval`** (since 0.2.4): Interval between directory scans. Default is `30s`.
+* **`dirsender.scan-interval.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `30000`.
+* **`dirsender.initial-delay`** (since 0.2.4): Delay before the first scan after startup. Default is `30s`.
+* **`dirsender.initial-delay.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `30000`.
 
 Only files with the `.xml` extension in the watch directory root are picked up. Files must be complete, valid Peppol SBD documents (SBDH envelope + business document). Raw business documents without SBDH are not supported — use the REST API (`POST /api/outbound/submit/...`) for those.
 
@@ -393,7 +424,8 @@ These settings are needed when the AP runs behind an outbound proxy server. They
 
 # <a name="shutdown"></a>Shutdown and Startup Recovery
 
-* **`shutdown.timeout.ms`**: Maximum time in milliseconds to wait for in-flight sending and forwarding operations to complete during graceful shutdown. After this timeout, remaining tasks are interrupted. Default is `30000` (30 seconds).
+* **`shutdown.timeout`** (since 0.2.4): Maximum time to wait for in-flight sending and forwarding operations to complete during graceful shutdown. After this timeout, remaining tasks are interrupted. Default is `30s`.
+* **`shutdown.timeout.ms`** _(deprecated since 0.2.4; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `30000`.
 * **`startup.recovery.enabled`**: Enable or disable stale transaction recovery at startup. When `true`, transactions left in transient states (`sending`, `forwarding`) from a previous unclean shutdown are reset to their retry-eligible states (`failed`, `forward_failed`) with `next_retry_dt = NOW()`. Default is `true`.
 
 See also the Spring Boot properties `server.shutdown` and `spring.lifecycle.timeout-per-shutdown-phase` in the [Spring Boot / Server Configuration](#server) section.
