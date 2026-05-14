@@ -83,7 +83,7 @@ Then configure the connection in `application.properties`:
 ```properties
 phossap.jdbc.database-type=mysql
 phossap.jdbc.driver=com.mysql.cj.jdbc.Driver
-phossap.jdbc.url=jdbc:mysql://your-host:3306/phoss-ap?useUnicode=true&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=UTC
+phossap.jdbc.url=jdbc:mysql://your-host:3306/phoss-ap?useUnicode=true&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false
 phossap.jdbc.user=peppol
 phossap.jdbc.password=peppol
 ```

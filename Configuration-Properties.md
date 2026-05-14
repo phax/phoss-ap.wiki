@@ -111,7 +111,7 @@ JDBC configuration properties are defined by `JdbcConfigurationConfig` from ph-d
 
 * **`phossap.jdbc.database-type`**: The target database type. Either `PostgreSQL` or `MySQL`.
 * **`phossap.jdbc.driver`**: The JDBC driver class. For PostgreSQL use `org.postgresql.Driver`. For MySQL use `com.mysql.cj.jdbc.Driver`.
-* **`phossap.jdbc.url`**: The JDBC URL of the database. Example for PostgreSQL: `jdbc:postgresql://localhost:5432/phossap`. Example for MySQL: `jdbc:mysql://localhost:3306/phoss-ap?useUnicode=true&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=UTC`.
+* **`phossap.jdbc.url`**: The JDBC URL of the database. Example for PostgreSQL: `jdbc:postgresql://localhost:5432/phossap`. Example for MySQL: `jdbc:mysql://localhost:3306/phoss-ap?useUnicode=true&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false`. It's recommended to **not** use the `serverTimezone` parameter.
 * **`phossap.jdbc.user`**: The database user.
 * **`phossap.jdbc.password`**: The password of the database user.
 * **`phossap.jdbc.schema`**: The database schema to use. For PostgreSQL defaults to `public`. Not used for MySQL (the database name in the JDBC URL serves this purpose).
