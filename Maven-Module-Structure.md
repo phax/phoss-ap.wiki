@@ -16,6 +16,7 @@ graph TD
     db[phoss-ap-db]
     fwd[phoss-ap-forwarding]
     sentry[phoss-ap-sentry]
+    otel[phoss-ap-otel]
     validation[phoss-ap-validation]
     dirsender[phoss-ap-dirsender]
     core[phoss-ap-core]
@@ -26,6 +27,7 @@ graph TD
     db --> parent
     fwd --> parent
     sentry --> parent
+    otel --> parent
     dirsender --> parent
     core --> parent
     webapp --> parent
@@ -35,6 +37,7 @@ graph TD
     fwd --> api
     fwd --> basic
     sentry --> api
+    otel --> api
     validation --> api
     validation --> basic
     dirsender --> core
@@ -44,6 +47,7 @@ graph TD
     webapp --> core
     webapp --> fwd
     webapp --> sentry
+    webapp --> otel
     webapp --> validation
     webapp --> dirsender
 ```
@@ -63,7 +67,10 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 **Contains:**
 - `IDocumentPayloadManager` — interface for reading, writing, and deleting document files (implemented by phoss-ap-basic, accessible via `APBasicMetaManager`)
 - `IDocumentForwarder` — interface for forwarding received documents to the Receiver Backend (implemented by phoss-ap-forwarding)
-- Notification interface — generic failure notification SPI
+- `IAPNotificationHandlerSPI` — generic **failure** notification SPI (implemented by phoss-ap-sentry and phoss-ap-otel)
+- `IAPLifecycleEventSPI` (since 0.9.0) — positive **lifecycle event** SPI (implemented by phoss-ap-otel) carrying throughput / latency observations for received, verified, forwarded, sent, MLS-correlated and scheduler-cycle events
+- `com.helger.phoss.ap.api.trace` (since 0.9.0) — tracing facade (`APTrace`, `IAPSpan`, `EAPSpanKind`) and `IAPTracerSPI` (implemented by phoss-ap-otel via ServiceLoader). Allows in-tree code to record spans without depending on the OpenTelemetry API jar
+- `com.helger.phoss.ap.api.otel.CPhossAPOtel` (since 0.9.0) — constants for the instrumentation scope, metric names, span names and attribute keys
 - Retry strategy interface — customizable retry behavior (max attempts, backoff)
 - Receiver check interface (`IReceiverCheck` or similar) — pluggable SPI for verifying that this AP services the addressed receiver participant
 - Document verification interface (`IDocumentVerifier` or similar) — optional pluggable verification SPI for both outbound and inbound documents
@@ -133,6 +140,22 @@ Optional Sentry error tracking integration. This module provides a notification 
 
 **No Spring dependencies in this module.** The Spring wiring (Logback appender registration, conditional activation via `sentry.dsn`) lives in phoss-ap-webapp.
 
+### phoss-ap-otel
+
+*Since 0.9.0.* Optional OpenTelemetry integration. Provides an OTLP-first observability surface for the AP — metrics, traces and logs — without coupling the AP to any specific backend.
+
+**Contains:**
+- `PhossAPTelemetry` — static helper that exposes the phoss AP `Meter` and caches the registered counter / histogram instruments
+- `APNotificationHandlerOtel` — implementation of `IAPNotificationHandlerSPI` that translates AP failure callbacks into OTel counter increments and span events
+- `APLifecycleEventHandlerOtel` — implementation of `IAPLifecycleEventSPI` that translates positive lifecycle events into OTel counters and histograms (throughput, SLA durations, scheduler cycles)
+- `OtelAPTracerSPI` + `OtelAPSpan` — implementation of the `IAPTracerSPI` abstraction from `phoss-ap-api`, registered via `META-INF/services` so manual spans created through `APTrace` flow into the global `OpenTelemetry` instance
+
+The tracing constants (`CPhossAPOtel`) and trace abstraction (`APTrace`, `IAPSpan`, `EAPSpanKind`, `IAPTracerSPI`) live in `phoss-ap-api` so other modules can record spans without depending on the OpenTelemetry API jar.
+
+**Dependencies:** phoss-ap-api, `io.opentelemetry:opentelemetry-api`, `io.opentelemetry:opentelemetry-sdk`, `io.opentelemetry:opentelemetry-sdk-extension-autoconfigure`, `io.opentelemetry:opentelemetry-exporter-otlp`, `io.opentelemetry.instrumentation:opentelemetry-instrumentation-annotations`.
+
+**No Spring dependencies in this module.** The Spring wiring (SDK autoconfigure bootstrap, conditional activation via `otel.enabled`, registration of both notification and lifecycle handlers) lives in phoss-ap-webapp. See [[OpenTelemetry Integration]] for runtime configuration.
+
 ### phoss-ap-validation
 
 Optional module providing document verification via the phorm Validation Service. Implements both `IInboundDocumentVerifierSPI` and `IOutboundDocumentVerifierSPI` in a single shared class (`ValidationServiceDocumentVerifier`).
@@ -186,7 +209,7 @@ The Spring Boot application that assembles everything into a runnable deployment
 - Security / authentication (API token handling)
 - Wiring: connects Spring Boot to the non-Spring core via dependency injection of manager instances
 
-**Dependencies:** phoss-ap-core, phoss-ap-forwarding, phoss-ap-sentry, Spring Boot.
+**Dependencies:** phoss-ap-core, phoss-ap-forwarding, phoss-ap-sentry, phoss-ap-otel, Spring Boot.
 
 ## Deployment Assembly
 
@@ -200,6 +223,7 @@ phoss-ap-parent
   └── phoss-ap-forwarding
   └── phoss-ap-dirsender
   └── phoss-ap-sentry
+  └── phoss-ap-otel
   └── phoss-ap-validation
   └── phoss-ap-core
   └── phoss-ap-webapp

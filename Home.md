@@ -17,6 +17,7 @@ Welcome to the phoss-ap wiki!
 * [Configuration Properties](Configuration-Properties)
 * [Database Design Notes](Database-Design-Notes)
 * [Maven Module Structure](Maven-Module-Structure)
+* [OpenTelemetry Integration](OpenTelemetry-Integration)
 * [Security Considerations](Security-Considerations)
 * [Peppol Specifics](Peppol-Specifics)
 * [Known Users](Known-Users)

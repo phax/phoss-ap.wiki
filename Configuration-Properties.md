@@ -54,6 +54,7 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
 * [Management Status Endpoint](#management)
 * [Logging and Diagnostics](#logging)
 * [Sentry Error Tracking](#sentry)
+* [OpenTelemetry](#otel)
 * [Spring Boot / Server Configuration](#server)
 
 # <a name="general"></a>General Configuration
@@ -455,6 +456,12 @@ When active, a Logback `SentryAppender` is registered automatically. Additionall
 * **`sentry.send-default-pii`**: Enable sending of Personally Identifiable Information such as request headers and IP addresses. See the [Sentry PII documentation](https://docs.sentry.io/platforms/java/guides/spring-boot/data-management/data-collected/) for details. Default is `true`.
 * **`sentry.logging.minimum-event-level`**: The minimum Logback level at which log events are sent to Sentry as events. Default is `ERROR`.
 * **`sentry.logging.minimum-breadcrumb-level`**: The minimum Logback level at which log events are captured as Sentry breadcrumbs. Default is `INFO`.
+
+# <a name="otel"></a>OpenTelemetry
+
+Optional integration with [OpenTelemetry](https://opentelemetry.io/) for metrics, traces and logs. See [[OpenTelemetry Integration]] for the topology, emitted metrics, span names, attribute keys, and configuration via standard OTel environment variables.
+
+* **`otel.enabled`** (since 0.9.0): Set to `true` to bootstrap the OpenTelemetry SDK at application startup via the autoconfigure module. Default is `false`. All other behavior (OTLP endpoint, protocol, resource attributes, sampler, exporters) is configured via the standard OpenTelemetry environment variables / system properties — for example `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_RESOURCE_ATTRIBUTES`. See the [OpenTelemetry Java SDK configuration reference](https://opentelemetry.io/docs/languages/java/configuration/) for the full list.
 
 # <a name="server"></a>Spring Boot / Server Configuration
 
