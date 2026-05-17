@@ -1,6 +1,6 @@
 # Releases
 
-v0.9.0 - upcoming
+v0.9.0 - 2026-05-17
 * Added support for **secondary forwarders** — fire-and-forget fan-out of every successfully forwarded inbound document to any number of additional endpoints. Useful for duplicating from a TEST AP to both a Dev and a QA backend, or for adding a filesystem archive alongside an HTTP forward. Configured via indexed keys `forwarding.secondary.{n}.mode` / `forwarding.secondary.{n}.*` (up to 10 secondaries). Each secondary may use any supported mode (`http_post_*`, `s3_link`, `sftp`, `filesystem`) independently of the primary. Secondaries run only after the primary succeeded, have no retries, no SLA, no effect on the inbound transaction status, MLS response or circuit breaker; failures are logged only. Each dispatch is wrapped in a `phoss.ap.inbound.forward.secondary` OpenTelemetry span. See [#23](https://github.com/phax/phoss-ap/issues/23) and [Forwarding Process — Secondary Forwarders](Forwarding-Process#secondary-forwarders-since-v090).
 * Added optional [OpenTelemetry integration](OpenTelemetry-Integration) in the new `phoss-ap-otel` module — emits metrics (failure counters, lifecycle counters and SLA histograms for forwarding / sending / MLS round-trip / scheduler cycles) and distributed traces across the inbound, outbound, MLS, SMP, verification, reporting, scheduler and archival flows. Disabled by default; enabled by setting `otel.enabled=true` and configuring the standard OTel environment variables (e.g. `OTEL_EXPORTER_OTLP_ENDPOINT`). Adds two new SPIs in `phoss-ap-api`: `IAPLifecycleEventSPI` (positive lifecycle events, complementing the existing failure-side `IAPNotificationHandlerSPI`) and `IAPTracerSPI` (tracing facade behind `APTrace` / `IAPSpan` / `EAPSpanKind`, so in-tree modules record spans without depending on the OpenTelemetry API jar). See [#33](https://github.com/phax/phoss-ap/pull/33)
 * AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2). Survives restarts and is shared across multiple AP instances. Adds Flyway V2 migration creating the `as4_duplicate_item` table. See [#19](https://github.com/phax/phoss-ap/issues/19)
@@ -28,6 +28,10 @@ v0.9.0 - upcoming
   * `phossap.jdbc.pooling.remove-abandoned-timeout(.millis)`
   * `phossap.jdbc.execution-time-warning(.ms)`
 * `GET /api/outbound/status/{sbdhInstanceID}` and `GET /api/inbound/status/{sbdhInstanceID}` now accept the optional query parameter `includeArchive=true` (default `false`). When set, the corresponding archive table is consulted if the transaction is no longer present in the active table. Adds the new DB API methods `IOutboundTransactionManager.getBySbdhInstanceIDIncludingArchive(String)` and `IInboundTransactionManager.getBySbdhInstanceIDIncludingArchive(String)`. See [#29](https://github.com/phax/phoss-ap/issues/29) - thx @Robcio35
+* Removed the obsolete `&serverTimezone=UTC` parameter from the default MySQL JDBC URL in `application.properties` — the parameter has been a no-op since MySQL Connector/J 8.x and emits a deprecation warning. See [#18](https://github.com/phax/phoss-ap/issues/18)
+* Fixed missing `return` statement in `PeppolReportingController` that caused the success response of the manual report trigger endpoint to be dropped, so a successful run was reported as an internal server error. See [#25](https://github.com/phax/phoss-ap/pull/25) - thx @gkoszegi
+* Updated dependencies:
+  * PostgreSQL JDBC driver 42.7.10 → 42.7.11 ([#26](https://github.com/phax/phoss-ap/pull/26), [#27](https://github.com/phax/phoss-ap/pull/27))
 
 v0.2.3 - 2026-04-19
 * Updated to BouncyCastle 1.84 (fixing CVE-2026-5588, CVE-2025-14813 and CVE-2026-5598)
