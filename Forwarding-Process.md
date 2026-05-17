@@ -291,6 +291,30 @@ Two API endpoints are available to monitor which transactions are still missing 
 
 ---
 
+## Secondary Forwarders (since v0.9.0)
+
+In addition to the (mandatory) primary forwarder, up to **10 secondary forwarders** can be configured. They receive a copy of every successfully forwarded inbound document.
+
+```
+                  primary success ──┐
+                                    │   (async, fire-and-forget)
+                                    ▼
+                          secondary #1 ──> secondary #2 ──> ...
+```
+
+| Aspect | Primary | Secondary |
+|--------|---------|-----------|
+| Required | Yes | No |
+| Drives transaction status | Yes (`FORWARDED` / `PERMANENTLY_FAILED`) | No (no effect) |
+| Drives MLS response | Yes | No |
+| Retries on failure | Yes (`retry.forwarding.*`) | No |
+| Circuit breaker | Yes (`phoss-ap-forwarder`) | No |
+| Persisted attempt records | Yes (`inbound_forwarding_attempt`) | No (log only) |
+| OpenTelemetry span | `phoss.ap.inbound.forward` | `phoss.ap.inbound.forward.secondary` |
+| Triggered on primary failure | n/a | Never — only after primary success |
+
+Secondaries are dispatched asynchronously, one task per inbound transaction, iterating sequentially across all configured secondaries. A failure in one secondary does not block the others. See [Configuration Properties — Secondary Forwarders](Configuration-Properties#forwarding-secondary) for the configuration keys.
+
 ## Forwarding Lifecycle
 
 Every forwarding attempt follows the same lifecycle regardless of mode:

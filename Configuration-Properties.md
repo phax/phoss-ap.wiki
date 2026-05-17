@@ -317,6 +317,64 @@ The metadata JSON file contains: `sbdhInstanceID`, `senderID`, `receiverID`, `do
 
 **Delivery confirmation:** No — MLS response code is **AB** (Accepted Blind), same as S3 and SFTP modes.
 
+## <a name="forwarding-secondary"></a>Secondary Forwarders (since v0.9.0)
+
+In addition to the primary forwarder configured under `forwarding.*`, up to **10 secondary forwarders** can be configured to receive a copy of every successfully forwarded inbound document. Secondaries are useful for fanning out received messages to additional environments (e.g. duplicating from TEST to both a Dev and a QA backend) without affecting the primary delivery.
+
+**Semantics:**
+
+* Secondary forwarders are dispatched **fire-and-forget**, asynchronously, **only after the primary forwarder succeeded** (they never run if the primary fails).
+* **No retries** are performed for secondaries. If a secondary forward fails, the failure is logged at `WARN` (or `ERROR` for exceptions) and the next secondary continues.
+* Secondary outcomes have **no effect** on the inbound transaction status, MLS response, retry scheduling, or circuit breaker.
+* A failing secondary does **not** prevent later secondaries from running.
+* No `inbound_forwarding_attempt` rows are persisted for secondaries — visibility is via log messages and OpenTelemetry spans only.
+
+**Configuration:**
+
+Secondary forwarders are configured using indexed keys with the prefix `forwarding.secondary.{n}.`, where `{n}` is a 1-based index in the range `1`–`10`. Iteration starts at `1` and stops at the first index where no `.mode` key is set. Defining a secondary at index `11` or higher causes the AP to fail to start with an `InitializationException`. Each secondary uses the same key suffixes as the primary, just with the new prefix.
+
+* **`forwarding.secondary.{n}.mode`**: (Required to define a secondary) The forwarding mode for this secondary. Same values as `forwarding.mode`: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`.
+
+All other forwarder-specific keys are read with the `forwarding.secondary.{n}.` prefix in place of `forwarding.`. For example:
+
+* HTTP: `forwarding.secondary.{n}.http.endpoint`, `forwarding.secondary.{n}.http.headers.1.name`, `forwarding.secondary.{n}.http.timeout.connect.millis`, etc.
+* S3: `forwarding.secondary.{n}.s3.bucket`, `forwarding.secondary.{n}.s3.region`, etc.
+* SFTP: `forwarding.secondary.{n}.sftp.host`, `forwarding.secondary.{n}.sftp.user`, etc.
+* Filesystem: `forwarding.secondary.{n}.filesystem.directory`, `forwarding.secondary.{n}.filesystem.layout`.
+
+Secondaries may use a different mode from the primary and from each other.
+
+**Example — primary HTTP plus two HTTP secondaries (Dev + QA):**
+
+```properties
+# Primary - mandatory, drives SLA and retries
+forwarding.mode=http_post_sync
+forwarding.http.endpoint=https://prod-backend.example/inbound
+
+# Secondary #1 - Dev environment
+forwarding.secondary.1.mode=http_post_async
+forwarding.secondary.1.http.endpoint=https://dev-backend.example/inbound
+forwarding.secondary.1.http.headers.1.name=Authorization
+forwarding.secondary.1.http.headers.1.value=Bearer dev-token
+
+# Secondary #2 - QA environment
+forwarding.secondary.2.mode=http_post_async
+forwarding.secondary.2.http.endpoint=https://qa-backend.example/inbound
+```
+
+**Example — primary HTTP plus a filesystem secondary for archival:**
+
+```properties
+forwarding.mode=http_post_sync
+forwarding.http.endpoint=https://prod-backend.example/inbound
+
+forwarding.secondary.1.mode=filesystem
+forwarding.secondary.1.filesystem.directory=/var/lib/phoss-ap/archive
+forwarding.secondary.1.filesystem.layout=per-transaction
+```
+
+**Observability:** Each secondary dispatch is wrapped in a `phoss.ap.inbound.forward.secondary` OpenTelemetry span carrying the `phoss.ap.transaction.id`, `phoss.ap.sbdh.instance_id`, and `phoss.ap.forwarder.index` attributes; the inner forwarder-specific span (`phoss.ap.forwarder.dispatch`) is set as today.
+
 # <a name="retry"></a>Retry Configuration
 
 Retry behavior is defined via customizable Java interfaces. The following properties configure the default retry strategy.
