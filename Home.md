@@ -20,6 +20,7 @@ Welcome to the phoss-ap wiki!
 * [OpenTelemetry Integration](OpenTelemetry-Integration)
 * [Security Considerations](Security-Considerations)
 * [Peppol Specifics](Peppol-Specifics)
+* [Testing Without the Peppol Network](Testing-Without-Peppol-Network)
 * [Known Users](Known-Users)
 * [Migrating from phase4-peppol-standalone](Migrating-from-phase4-peppol-standalone)
 * [Contributing](Contributing)

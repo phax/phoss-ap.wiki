@@ -15,6 +15,7 @@
 * [[OpenTelemetry Integration]]
 * [[Security Considerations]]
 * [[Peppol Specifics]]
+* [[Testing Without Peppol Network]]
 * [[Known Users]]
 * [[Migrating from phase4-peppol-standalone]]
 * [[Contributing]]
