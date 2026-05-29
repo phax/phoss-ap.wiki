@@ -27,6 +27,7 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
 * [General Configuration](#general)
 * [Peppol Configuration](#peppol)
 * [AS4 Keystore and Truststore](#keystores)
+* [phase4 / AS4 Internals](#phase4)
 * [SMP Client Configuration](#smpclient)
 * [Database Configuration](#database)
 * [API Configuration](#api)
@@ -95,6 +96,19 @@ These properties configure the cryptographic material used by phase4 for AS4 mes
 * **`org.apache.wss4j.crypto.merlin.truststore.type`**: Truststore type. Either `JKS` or `PKCS12`. Default is `PKCS12`.
 * **`org.apache.wss4j.crypto.merlin.truststore.file`**: Path to the truststore file for validating incoming AS4 message signatures.
 * **`org.apache.wss4j.crypto.merlin.truststore.password`**: Password for the truststore.
+
+# <a name="phase4"></a>phase4 / AS4 Internals
+
+These properties are read directly by the embedded phase4 library and control its internal behavior. They are defined in `com.helger.phase4.config.AS4Configuration`. Defaults are normally appropriate for a Peppol AP — change them only if you understand the consequences.
+
+* **`phase4.manager.inmemory`**: Whether phase4's internal state managers (e.g. the incoming message ID duplicate cache) use the in-memory implementation. Default is `true`. phoss-ap operates with the in-memory phase4 managers; do not set this to `false` unless you have provided an alternative manager backend.
+* **`phase4.wss4j.syncsecurity`**: Force WSS4J sign/verify and encrypt/decrypt operations to be globally synchronized. Required when multiple worker threads send or receive AS4 messages concurrently within the same JVM and the underlying WSS4J/Santuario stack would otherwise be unsafe. Default is `false`.
+* **`phase4.default.profile`** (with fallback `phase4.profile`): The AS4 profile identifier used by phase4 when no profile is selected explicitly. For phoss-ap (which is a Peppol AP) the Peppol profile is selected programmatically, so this rarely needs to be set. Optional.
+* **`phase4.errormsg.include.stacktraces`**: Whether AS4 error signal messages returned to remote senders include Java stack traces. Default is `false`. **Keep disabled in production** — stack traces may leak internal details.
+* **`phase4.compatibility.domibus`**: Enable special Domibus interoperability tweaks. Default is `false`. Not applicable to standard Peppol exchanges.
+* **`phase4.http.response.accept.allstatuscodes`**: Whether phase4 accepts all HTTP response status codes from the remote AS4 endpoint (instead of rejecting status codes >= 300). Default is `true` (the behavior introduced in phase4 4.1.1). Set to `false` to restore the pre-4.1.1 behavior where only status codes < 300 were accepted.
+
+See also `phase4.endpoint.address` and `phase4.api.requiredtoken` under [API Configuration](#api), `phase4.dump.path` and `phase4.dump.mode` under [Logging and Diagnostics](#logging), and `phase4.incoming.duplicatedisposal` under [Duplicate Detection Configuration](#duplicatedetection).
 
 # <a name="smpclient"></a>SMP Client Configuration
 
@@ -429,6 +443,8 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
 * **`duplicate.detection.as4.mode`**: Behavior when an AS4 Message ID duplicate is detected. Either `reject` or `store_and_flag`. Default is `reject`.
 * **`duplicate.detection.sbdh.mode`**: Behavior when an SBDH Instance Identifier duplicate is detected. Either `reject` or `store_and_flag`. Default is `reject`.
+* **`phase4.incoming.duplicatedisposal`**: Duration that AS4 Message IDs of received messages are kept in phase4's in-memory duplicate cache. Within this window an incoming message with a previously seen AS4 Message ID is detected as a duplicate (and then handled according to `duplicate.detection.as4.mode`). Accepts the duration grammar (e.g. `10m`, `1h 30m`) — see the [Duration values](#duration-values-since-090) section at the top of this page. Default is `10m`. Defined by phase4 (`AS4Configuration`).
+* **`phase4.incoming.duplicatedisposal.minutes`** _(deprecated; scheduled for removal in a future phase4 major version)_: Legacy minute-typed key for the same setting. A plain integer (minutes). Default is `10`. When set, a deprecation warning is logged at startup; prefer the unit-less `phase4.incoming.duplicatedisposal` form above.
 
 # <a name="archival"></a>Archival Configuration
 
