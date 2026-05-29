@@ -1,5 +1,24 @@
 # Releases
 
+v0.9.1 - 2026-05-29
+* Replaced the in-tree tracing facade (`APTrace`, `IAPSpan`, `EAPSpanKind`, `IAPTracerSPI` in `phoss-ap-api`) with the new `ph-telemetry` submodule from ph-commons 12.2.6.
+  `phoss-ap-otel` now provides the tracer via the `ITelemetryTracerSPI` service-loader contract instead of the in-tree SPI.
+  Inbound / outbound / forwarding / MLS / scheduler / reporting code now uses `com.helger.telemetry.Telemetry` directly — no behavioural change, but consumers that only depended on the SPI now depend on ph-commons instead of `phoss-ap-api`.
+* Updated dependencies:
+  * Parent POM 3.0.3 → 3.0.5
+  * ph-commons 12.2.5 → 12.2.6 (new `ph-telemetry` submodule providing a vendor-neutral tracing facade; `EErrorLevel.SUCCESS` deprecated in favour of `INFORMATION`; JAXB bumped to 4.0.8)
+  * ph-web 11.4.0 → 11.4.1 (proxy configuration via `http.proxy.host` / `http.proxy.port` no longer requires `http.proxy.enabled=true`; `http.proxy.enabled` now only acts as an explicit kill-switch)
+  * phase4 4.5.0 → 4.5.1 (improved backwards compatibility around the AP TLS truststore default change — new `Phase4PeppolHttpClientSettings.setSSLContextPeppolMozillaNSS()` and clearer error messages on TLS / PKIX failures pointing at the migration guide; remote TLS server certificate chain is now captured and propagated to the response metadata via the new `remoteTlsPeerCerts()` API; proxy configuration no longer requires `http.proxy.enabled=true`. See [phase4 #372](https://github.com/phax/phase4/issues/372), [#368](https://github.com/phax/phase4/issues/368) and [#373](https://github.com/phax/phase4/issues/373))
+  * ddd 0.8.7 → 0.8.8 (renamed the `cii-d16b` syntax to the version-neutral `cii` so each value-provider can pin its own CII release; added value-provider entries for the French CTC Extended-CTC-FR profile on `cii`, `ubl2-invoice` and `ubl2-creditnote`; added support for the French CTC CDAR D22B syntax)
+  * peppol-reporting 4.1.3 → 4.1.4 (removed OSGI bundling; added `EUSRReportingItemAccumulator` and `TSRReportingItemAccumulator` for batched / streaming aggregation, preventing OOM errors when processing large datasets)
+  * AWS SDK 2.44.4 → 2.45.0
+  * Flyway 12.6.1 → 12.6.2
+  * JAXB 4.0.8 → 4.0.9
+  * OpenTelemetry Instrumentation 2.27.0 → 2.28.1
+  * Sentry 8.41.0 → 8.43.0
+  * Apache MINA sshd-sftp 2.17.1 → 2.18.0 (managed centrally in the parent POM)
+  * Added OkHttp 5.3.2 as a centrally managed dependency for the OpenTelemetry OTLP exporter runtime
+
 v0.9.0 - 2026-05-17
 * Added support for **secondary forwarders** — fire-and-forget fan-out of every successfully forwarded inbound document to any number of additional endpoints. 
   Useful for duplicating from a TEST AP to both a Dev and a QA backend, or for adding a filesystem archive alongside an HTTP forward. 
