@@ -4,6 +4,26 @@
 
 The AP exposes REST APIs for outbound document submission, status queries, and inbound reporting. All APIs are provided via Spring Boot.
 
+## OpenAPI Specification (since v0.9.2)
+
+A machine-readable OpenAPI 3 description of all REST endpoints is served by the running application:
+
+| Format | Path |
+| ------ | ---- |
+| JSON   | `GET /openapi/v3/api-docs` |
+| YAML   | `GET /openapi/v3/api-docs.yaml` |
+
+The spec is generated at runtime by [springdoc-openapi](https://springdoc.org/) from the controller annotations — no Swagger UI is bundled. The base path can be changed via the `springdoc.api-docs.path` property if needed.
+
+The OpenAPI document is suitable for:
+* Generating typed client SDKs in any language (via [openapi-generator](https://openapi-generator.tech/) or similar).
+* Importing into API tooling (Postman, Insomnia, Bruno, …) to get an endpoint catalog with parameter hints.
+* Validating requests/responses in integration tests.
+
+The spec declares an API-key security scheme named `ApiToken` on the `X-Token` header — all `/api/**` endpoints reference it; `/management/**` endpoints do not.
+
+> If you need a hosted spec for a particular release, fetch `/openapi/v3/api-docs.yaml` from a running instance of that version — the document version reported in `info.version` matches the application build version.
+
 ---
 
 ## Outbound APIs

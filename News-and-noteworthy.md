@@ -1,5 +1,13 @@
 # Releases
 
+v0.9.2 - <unreleased>
+* Added a machine-readable [OpenAPI 3 specification](API-Specification#openapi-specification-since-v092) of all REST endpoints, served by the running application at `GET /openapi/v3/api-docs` (JSON) and `GET /openapi/v3/api-docs.yaml` (YAML).
+  Generated at runtime by springdoc-openapi from controller annotations — **no Swagger UI** is bundled (only the raw spec is exposed).
+  Each endpoint carries an operation summary/description, parameter descriptions with examples, and the documented success / 4xx / 5xx response codes.
+  The referenced request/response DTOs (`OutboundS3SubmitRequest`, `InboundTransactionResponse`, `OutboundTransactionResponse`, `MlsSlaReportResponse`, `MlsSlaEntryResponse`, `ReportResponse`) carry field-level descriptions, examples, required-vs-optional markers and allowed-value lists for enum-like fields (status, MLS response codes, …) so generated clients reflect the real contract.
+  Declares the `X-Token` API-key security scheme on all `/api/**` endpoints so the auth requirement is visible to spec consumers and client generators; `/management/**` is unprotected.
+  The base path is configurable via `springdoc.api-docs.path` (defaults to `/openapi/v3/api-docs`).
+
 v0.9.1 - 2026-05-29
 * Replaced the in-tree tracing facade (`APTrace`, `IAPSpan`, `EAPSpanKind`, `IAPTracerSPI` in `phoss-ap-api`) with the new `ph-telemetry` submodule from ph-commons 12.2.6.
   `phoss-ap-otel` now provides the tracer via the `ITelemetryTracerSPI` service-loader contract instead of the in-tree SPI.
