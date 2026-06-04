@@ -64,18 +64,18 @@ This check occurs **before** database storage and document verification, ensurin
 
 ## Document Verification
 
-Both outbound and inbound documents can optionally be verified before further processing. Verification is implemented via a generic plugin-like SPI (`IDocumentVerifier` or similar) defined in phoss-ap-api.
+Both outbound and inbound documents can optionally be verified before further processing. Verification is implemented via two SPIs in `phoss-ap-api`: `IOutboundDocumentVerifierSPI` and `IInboundDocumentVerifierSPI`.
 
-- **Outbound**: After storing the document to disk and recording its path in the database, the verification plugin is invoked before AS4 sending. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no sending attempt is made.
-- **Inbound**: After storing the received document to disk and recording its path in the database, the verification plugin is invoked before forwarding to the Receiver Backend. If verification fails, the transaction is marked as `rejected`, a notification is triggered, an MLS response with code RE (Rejection) with business rule violation issues is sent back to C2, and no forwarding attempt is made.
+- **Outbound**: After storing the document to disk and recording its path in the database, the verification plugin is invoked before AS4 sending. `IOutboundDocumentVerifierSPI.verifyOutboundDocument` returns `ESuccess`. If verification fails, the transaction is marked as `rejected`, a notification is triggered, and no sending attempt is made.
+- **Inbound**: After storing the received document to disk and recording its path in the database, the verification plugin is invoked before forwarding to the Receiver Backend. **Since v0.10.0**, `IInboundDocumentVerifierSPI.verifyInboundDocument` returns `@Nullable MlsOutcome` (was `ESuccess`); `null` or a non-`REJECTION` outcome means the verifier passes, a `REJECTION` outcome rejects the document and its `MlsOutcomeIssue` entries are propagated into the outbound MLS line responses. If verification fails, the transaction is marked as `rejected`, a notification is triggered, an MLS response with code RE (Rejection) is sent back to C2, and no forwarding attempt is made. See [[Message Level Status#verifier-driven-issue-mapping-since-v0100|Message Level Status — verifier-driven issue mapping]] for the issue-mapping details.
 
-The verification step is optional — if no plugin is configured, processing continues without verification. Multiple verification plugins can be chained (all must pass).
+The verification step is optional — if no plugin is configured, processing continues without verification. Multiple verification plugins can be chained; the first rejecting inbound verifier wins (fail-fast).
 
 ### Built-in Validation Service Integration
 
-The `phoss-ap-validation` module provides a built-in verification implementation that calls the "phorm Validation Service". It uses the `/api/dd_and_validate/` endpoint which auto-detects the document type and validates it against the appropriate Peppol BIS rules. The validation response is parsed via `PhiveJsonHelper.getAsValidationResultList` from the phive library. If the overall conformance is `INVALID`, the document is rejected.
+The `phoss-ap-validation` module provides a built-in verification implementation that calls the "phorm Validation Service". It uses the `/api/dd_and_validate/` endpoint which auto-detects the document type and validates it against the appropriate Peppol BIS rules. The validation response is parsed via `PhiveJsonHelper.getAsValidationResultList` from the phive library. For inbound documents, `PhiveToMlsMapper` maps the phive `ValidationResultList` to a detailed `MlsOutcome`. For outbound documents, any phive error rejects the document with `ESuccess.FAILURE`.
 
-This implementation is shared for both inbound and outbound verification — both SPI interfaces are implemented by the same class (`ValidationServiceDocumentVerifier`).
+This implementation is shared for both inbound and outbound verification — both SPI interfaces are implemented by the same class (`PhormDocumentVerifier`).
 
 ## Duplicate Detection
 
@@ -98,7 +98,7 @@ MLS is an asynchronous response mechanism defined by Peppol that allows the rece
 
 | Code | Meaning | When sent |
 |------|---------|-----------|
-| RE | Rejection | Document failed verification (status reason BV) or permanent forwarding failure to C4 (status reason FD) |
+| RE | Rejection | Document failed verification (status reason `SV`, `BV` and/or `BW` per issue) or permanent forwarding failure to C4 (status reason `FD`) |
 | AP | Approved | Successful delivery with confirmation — used when forwarding mode is HTTP (`http_post_sync`, `http_post_async`) |
 | AB | Accepted Blind | Document forwarded without delivery confirmation — used when forwarding mode is SFTP or S3 |
 

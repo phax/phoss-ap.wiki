@@ -15,7 +15,7 @@ The AP handles MLS in both roles:
 |------|------|-----------|
 | **AP** | Approved | Successful delivery with confirmation (forwarding mode `http_post_sync` or `http_post_async`) |
 | **AB** | Accepted Blind | Delivered without delivery confirmation (forwarding mode `sftp`, `s3_link`, or `filesystem`) |
-| **RE** | Rejection | Document failed verification (status reason BV) or permanent forwarding failure to C4 (status reason FD) |
+| **RE** | Rejection | Document failed verification (status reason `SV`, `BV` and/or `BW` — see [verifier-driven issue mapping](#verifier-driven-issue-mapping-since-v0100)) or permanent forwarding failure to C4 (status reason `FD`) |
 
 The choice between AP and AB depends on the [[forwarding mode|Forwarding Process]]: HTTP modes provide delivery confirmation, while SFTP, S3, and Filesystem do not.
 
@@ -40,7 +40,7 @@ When the AP receives an inbound business document and determines the forwarding 
 |---------|-------------------|---------------|
 | Successful forwarding via HTTP | AP (Approved) | -- |
 | Successful forwarding via SFTP, S3, or Filesystem | AB (Accepted Blind) | -- |
-| Document verification failure | RE (Rejection) | BV (Business Rule Violation) |
+| Document verification failure | RE (Rejection) | `SV`, `BV` and/or `BW` per issue — chosen by the verifier (see [below](#verifier-driven-issue-mapping-since-v0100)) |
 | Permanent forwarding failure (max retries exhausted) | RE (Rejection) | FD (Failure of Delivery) |
 
 ### MLS sending strategy (MLS_TYPE)
@@ -94,6 +94,34 @@ sequenceDiagram
 The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked to the original inbound transaction via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it back.
 
 MLS response transactions follow the same retry logic as business document transactions -- see [[Retry and Resilience Patterns]].
+
+### Verifier-driven issue mapping (since v0.10.0)
+
+> **Breaking change in v0.10.0.** The SPI signature changed: `IInboundDocumentVerifierSPI.verifyInboundDocument` now returns `@Nullable MlsOutcome` instead of `ESuccess`.
+> A `null` return (or any non-`REJECTION` outcome) means the verifier passes; a non-`null` `MlsOutcome` with response code `REJECTION` causes rejection and the contained `MlsOutcomeIssue` entries flow into the MLS line responses.
+> See [News and noteworthy](News-and-noteworthy#v0100---unreleased) for the migration note.
+
+Rejection MLS responses now contain a line response per failed validation entry instead of a single generic `BV`/`NA` placeholder. Issues are grouped by `errorField` into MLS line responses (one line response per distinct error field).
+
+Verifier implementations decide the status reason of each issue. The bundled `PhormDocumentVerifier` in `phoss-ap-validation` maps phive `ValidationResultList`s to `MlsOutcome` via `PhiveToMlsMapper`:
+
+| phive source | phive severity | MLS status reason |
+|--------------|----------------|-------------------|
+| XSD validation artefact (`EValidationBaseType.XSD`) | any failure | `SV` (Syntax Violation) |
+| Schematron / other artefact | `ERROR` or `FATAL_ERROR` | `BV` (Business Rule Violation, fatal) |
+| Schematron / other artefact | `WARN` | `BW` (Business Rule Warning) |
+| _any_ | below `WARN` | dropped |
+
+Each issue's `errorField` and `description` are derived from the phive `IError`:
+
+| MLS field | Derived from |
+|-----------|--------------|
+| `errorField` | `IError.getErrorFieldName()` (the failed Schematron assertion's XPath context) if present; else the formatted `IError.getErrorLocation()`; else `NA` (`CPeppolMLS.LINE_ID_NOT_AVAILABLE`) |
+| `description` | `[ruleID] ` + localised `IError.getErrorText(locale)` when both are present; otherwise whichever is available; falls back to `"Validation failure"` |
+
+If the call to the configured Phorm Validation Service itself fails (network error, malformed response, missing token), the verifier produces a single `BV`/`NA` rejection with description `"Phorm validation service call failed - see server log for details"`. `FD` is reserved for permanent inability to forward to C4 and is **not** used for verifier-call failures.
+
+When the Phorm URL is not configured (`verification.phorm.url` empty), the verifier returns `null` — the inbound document passes the verification step.
 
 ## MLS Reception (AP as C2)
 

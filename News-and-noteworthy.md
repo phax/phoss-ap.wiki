@@ -1,6 +1,20 @@
 # Releases
 
-v0.9.2 - <unreleased>
+v0.10.0 - <unreleased>
+* **BREAKING — `IInboundDocumentVerifierSPI` signature changed.**
+  `verifyInboundDocument` now returns `@Nullable MlsOutcome` instead of `@NonNull ESuccess`.
+  `null` (or any non-`REJECTION` outcome) means the verifier passes; a non-`null` `MlsOutcome` with response code `REJECTION` rejects the document and its `MlsOutcomeIssue` entries flow into the outbound MLS line responses.
+  External implementations of this SPI must be updated; the in-tree `PhormDocumentVerifier` has been migrated.
+  See [#38](https://github.com/phax/phoss-ap/issues/38).
+* Added `PhiveToMlsMapper` in `phoss-ap-validation` that maps a phive `ValidationResultList` to a detailed `MlsOutcome`.
+  Inbound rejections now carry one MLS line response per failed phive entry instead of a single generic `BV`/`NA` line:
+  XSD validation failures become `SV` (Syntax Violation); Schematron and other failures become `BV` (Business Rule Violation, fatal) or `BW` (Business Rule Warning) based on phive severity;
+  each issue's `errorField` carries the phive `errorFieldName` (typically the failed assertion's XPath context) with fallback to the formatted error location or `NA`;
+  the issue description prefixes the rule ID where available (e.g. `[BR-CO-15] Sum mismatch`).
+  Warnings are dropped when no errors are present (acceptance MLS responses do not carry line issues).
+  See [Message Level Status — Verifier-driven issue mapping](Message-Level-Status#verifier-driven-issue-mapping-since-v0100).
+* Fixed Peppol Reporting outbound `endUserID` being set to the receiver participant ID instead of the sender participant ID — affected both the `PEPPOL_SBDH` and `PREBUILT_SBD` outbound paths in `OutboundOrchestrator`, so EUSR reports submitted by an AP that also sends documents contained the wrong end-user identifier.
+  See [#40](https://github.com/phax/phoss-ap/pull/40) - thx @DmitriiKhudiakov
 * Added a machine-readable [OpenAPI 3 specification](API-Specification#openapi-specification-since-v092) of all REST endpoints, served by the running application at `GET /openapi/v3/api-docs` (JSON) and `GET /openapi/v3/api-docs.yaml` (YAML).
   Generated at runtime by springdoc-openapi from controller annotations — **no Swagger UI** is bundled (only the raw spec is exposed).
   Each endpoint carries an operation summary/description, parameter descriptions with examples, and the documented success / 4xx / 5xx response codes.

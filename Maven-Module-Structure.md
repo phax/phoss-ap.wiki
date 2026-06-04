@@ -158,10 +158,11 @@ The tracing constants (`CPhossAPOtel`) and trace abstraction (`APTrace`, `IAPSpa
 
 ### phoss-ap-validation
 
-Optional module providing document verification via the phorm Validation Service. Implements both `IInboundDocumentVerifierSPI` and `IOutboundDocumentVerifierSPI` in a single shared class (`ValidationServiceDocumentVerifier`).
+Optional module providing document verification via the phorm Validation Service. Implements both `IInboundDocumentVerifierSPI` and `IOutboundDocumentVerifierSPI` in a single shared class (`PhormDocumentVerifier`).
 
 **Contains:**
-- `ValidationServiceDocumentVerifier` — calls the phorm Validation Service's `/api/dd_and_validate/` endpoint, parses the phive JSON response, and rejects documents with `INVALID` overall conformance
+- `PhormDocumentVerifier` — calls the phorm Validation Service's `/api/dd_and_validate/` endpoint, parses the phive JSON response, and rejects documents that contain at least one phive `ERROR`
+- `PhiveToMlsMapper` — converts a phive `ValidationResultList` to a detailed `MlsOutcome` for inbound rejections (see [[Message Level Status#verifier-driven-issue-mapping-since-v0100|verifier-driven issue mapping]])
 - ServiceLoader registration files for both inbound and outbound verifier SPIs
 
 **Dependencies:** phoss-ap-api, phoss-ap-basic, ph-httpclient, ph-json, phive-result.
