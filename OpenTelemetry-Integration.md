@@ -77,7 +77,7 @@ The AP exposes two complementary SPI interfaces in `phoss-ap-api`. The OTel modu
 
 | SPI | Purpose | When to implement |
 |---|---|---|
-| `IAPNotificationHandlerSPI` | **Failure** callbacks: verification rejections, MLS correlation errors, permanent forwarding/sending failures, reporting failures, unexpected exceptions. | Error trackers (Sentry-like): per-failure grouping, alerting, stack traces. |
+| `IAPNotificationHandlerSPI` | **Failure** callbacks: verification rejections, inbound duplicate rejections, MLS correlation errors, permanent forwarding/sending failures, reporting failures, unexpected exceptions. | Error trackers (Sentry-like): per-failure grouping, alerting, stack traces. |
 | `IAPLifecycleEventSPI` | **Positive** lifecycle events: inbound received/verified/forwarded, MLS correlated (with round-trip duration), outbound accepted/verified/sent (with sending duration + attempts), reporting success, retry/archival/cleanup scheduler cycles (with duration + item count). | Observability backends (OTel-like): throughput counters, SLA histograms, dashboards. |
 
 The split is deliberate: positive lifecycle events do not belong in an error tracker (cost and noise). Adding the lifecycle SPI is fully additive — existing notification handlers are unaffected.
