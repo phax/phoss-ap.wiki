@@ -164,6 +164,7 @@ The method used to deliver received documents to the Receiver Backend. Configure
 | S3 + Link | `s3_link` | SBD is stored in S3; a link/reference is forwarded to the Receiver Backend |
 | SFTP | `sftp` | SBD is uploaded to the Receiver Backend via SFTP |
 | Filesystem | `filesystem` | SBD is written to a local directory on the filesystem (since v0.2.0) |
+| SPI | `spi` | SBD is forwarded by a deployment-provided `IDocumentForwarderProviderSPI` implementation (since v0.10.0) |
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Overview
 
-After an inbound document is received and stored, the AP forwards it to the Receiver Backend (C4). The forwarding mode is selected once per AP instance via the `forwarding.mode` configuration property. Five modes are available, each with different trade-offs regarding delivery confirmation, infrastructure requirements, and reporting flow.
+After an inbound document is received and stored, the AP forwards it to the Receiver Backend (C4). The forwarding mode is selected once per AP instance via the `forwarding.mode` configuration property. Six modes are available, each with different trade-offs regarding delivery confirmation, infrastructure requirements, and reporting flow.
 
 ## Forwarding Modes
 
@@ -13,10 +13,13 @@ After an inbound document is received and stored, the AP forwards it to the Rece
 | S3 | `s3_link` | Amazon S3 PutObject | No | Asynchronous callback |
 | SFTP | `sftp` | SFTP file upload | No | Asynchronous callback |
 | Filesystem | `filesystem` | Local file write | No | Asynchronous callback |
+| SPI (since v0.10.0) | `spi` | Deployment-provided `IDocumentForwarderProviderSPI` | Declared by the implementation | Implementation-specific |
 
-The delivery confirmation flag determines the MLS response code sent back to C2 on successful forwarding:
-- **With delivery confirmation** (HTTP modes): MLS response code **AP** (Approved)
-- **Without delivery confirmation** (S3, SFTP, Filesystem): MLS response code **AB** (Accepted Blind)
+<a name="delivery-confirmation"></a>The delivery confirmation flag determines the MLS response code sent back to C2 on successful forwarding:
+- **With delivery confirmation** (HTTP modes, and SPI forwarders that declare it): MLS response code **AP** (Approved)
+- **Without delivery confirmation** (S3, SFTP, Filesystem, and SPI forwarders that do not declare it): MLS response code **AB** (Accepted Blind)
+
+For the `spi` mode, the answer is read at runtime from the provider's `IDocumentForwarder#isWithDeliveryConfirmation()` (default: `false`). See [SPI Forwarding](#spi-forwarding-since-v0100) below.
 
 ---
 
@@ -253,6 +256,42 @@ POST /api/inbound/report?sbdhInstanceID={id}&c4CountryCode={code}
 | `forwarding.mode` | Yes | `filesystem` |
 | `forwarding.filesystem.directory` | Yes | Absolute path of the target directory |
 | `forwarding.filesystem.layout` | No | `flat` (default) or `per-transaction` |
+
+---
+
+## <a name="spi-forwarding-since-v0100"></a>SPI (`spi`) (since v0.10.0)
+
+The SBD is forwarded by a deployment-provided `IDocumentForwarderProviderSPI` implementation. This mode is intended for deployments whose Receiver Backend is reached over a transport that is not covered by the built-in modes (proprietary message bus, message queue, custom HTTP variant, etc.).
+
+### Provider lookup
+
+The provider is discovered via `java.util.ServiceLoader` from `META-INF/services/com.helger.phoss.ap.api.spi.IDocumentForwarderProviderSPI`. The AP iterates all registered providers, matches the configured `forwarding.spi.id` against each provider's `getID()`, and instantiates the forwarder returned by `createDocumentForwarder()`. The AP fails to start if no provider matches the configured ID.
+
+After creation, the AP calls `initFromConfiguration(config, "forwarding.")` on the forwarder. The SPI-provided forwarder may read any additional `forwarding.*` keys it needs.
+
+### Delivery confirmation
+
+The MLS response code sent back to C2 follows the value returned by `IDocumentForwarder#isWithDeliveryConfirmation()` on the SPI-provided forwarder:
+
+- Provider returns `true` → MLS **AP** (Approved). The provider must guarantee that the document has been accepted by C4 (or an equivalent authoritative store) before its `forwardDocument(...)` returns `ForwardingResult.success()`.
+- Provider returns `false` (default) → MLS **AB** (Accepted Blind). The Receiver Backend must call back to the AP's inbound reporting API to complete reporting (see [C4 Country Code Determination](#c4-country-code-determination-since-v013)).
+
+### Reporting
+
+If the SPI-provided forwarder does not synchronously yield a C4 country code, the configured `forwarding.c4countrycode.modes` and the asynchronous `POST /api/inbound/report` API apply unchanged.
+
+### Configuration
+
+| Property | Required | Description |
+|----------|----------|-------------|
+| `forwarding.mode` | Yes | `spi` |
+| `forwarding.spi.id` | Yes | Stable provider ID matching `IDocumentForwarderProviderSPI#getID()` |
+
+The SPI-provided forwarder may define additional `forwarding.*` keys; refer to the provider's own documentation.
+
+### Secondary forwarders
+
+The `spi` mode is also valid for secondary forwarders. See [Secondary Forwarders](Configuration-Properties#forwarding-secondary).
 
 ---
 

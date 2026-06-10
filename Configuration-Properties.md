@@ -41,6 +41,7 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
     * [S3 Forwarding](#forwarding-s3)
     * [SFTP Forwarding](#forwarding-sftp)
     * [Filesystem Forwarding](#forwarding-filesystem)
+    * [SPI Forwarding](#forwarding-spi)
 * [Retry Configuration](#retry)
 * [Verification Configuration](#verification)
 * [MLS Configuration](#mls)
@@ -230,8 +231,22 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 
 # <a name="forwarding"></a>Forwarding Configuration
 
-* **`forwarding.mode`**: (Required) Selects the active forwarding implementation. One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`. Must be explicitly configured — there is no default.
+* **`forwarding.mode`**: (Required) Selects the active forwarding implementation. One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`, `spi`. Must be explicitly configured — there is no default.
 * **`forwarding.c4countrycode.modes`** (since v0.1.3): Comma-separated list of modes to try (in order) for automatically determining the C4 country code after successful inbound forwarding. Available modes: `receiver_pid` (derive from receiver participant ID scheme), `business_card` (look up from Peppol Directory Business Card via SMP). The asynchronous reporting API (`POST /api/inbound/report`) always remains available as an additional fallback. Default is empty (no automatic determination). Example: `receiver_pid,business_card`.
+
+## <a name="forwarding-spi"></a>SPI Forwarding (since v0.10.0)
+
+* **`forwarding.spi.id`**: (Required when `forwarding.mode=spi`) Stable ID of a deployment-provided `IDocumentForwarderProviderSPI`. The provider must be on the runtime classpath and registered through `META-INF/services/com.helger.phoss.ap.api.spi.IDocumentForwarderProviderSPI`. After the provider creates the forwarder, the AP calls `initFromConfiguration(config, "forwarding.")`, so the SPI-provided forwarder may read any additional `forwarding.*` keys it needs.
+
+Whether the SPI-provided forwarder participates in synchronous delivery confirmation (and therefore yields an **AP** vs **AB** MLS response — see [Forwarding Process](Forwarding-Process#delivery-confirmation)) is determined by the `IDocumentForwarder#isWithDeliveryConfirmation()` value returned by the provider's forwarder instance.
+
+Example:
+
+```properties
+forwarding.mode=spi
+forwarding.spi.id=docnut
+forwarding.endpoint=https://backend.example.com/inbound
+```
 
 ## <a name="forwarding-http"></a>HTTP POST Forwarding
 
@@ -347,7 +362,7 @@ In addition to the primary forwarder configured under `forwarding.*`, up to **10
 
 Secondary forwarders are configured using indexed keys with the prefix `forwarding.secondary.{n}.`, where `{n}` is a 1-based index in the range `1`–`10`. Iteration starts at `1` and stops at the first index where no `.mode` key is set. Defining a secondary at index `11` or higher causes the AP to fail to start with an `InitializationException`. Each secondary uses the same key suffixes as the primary, just with the new prefix.
 
-* **`forwarding.secondary.{n}.mode`**: (Required to define a secondary) The forwarding mode for this secondary. Same values as `forwarding.mode`: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`.
+* **`forwarding.secondary.{n}.mode`**: (Required to define a secondary) The forwarding mode for this secondary. Same values as `forwarding.mode`: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`, `spi`.
 
 All other forwarder-specific keys are read with the `forwarding.secondary.{n}.` prefix in place of `forwarding.`. For example:
 
@@ -355,6 +370,7 @@ All other forwarder-specific keys are read with the `forwarding.secondary.{n}.` 
 * S3: `forwarding.secondary.{n}.s3.bucket`, `forwarding.secondary.{n}.s3.region`, etc.
 * SFTP: `forwarding.secondary.{n}.sftp.host`, `forwarding.secondary.{n}.sftp.user`, etc.
 * Filesystem: `forwarding.secondary.{n}.filesystem.directory`, `forwarding.secondary.{n}.filesystem.layout`.
+* SPI (since v0.10.0): `forwarding.secondary.{n}.spi.id`, plus any keys read by the SPI-provided forwarder using the same `forwarding.secondary.{n}.` prefix.
 
 Secondaries may use a different mode from the primary and from each other.
 
