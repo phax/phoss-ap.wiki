@@ -26,6 +26,8 @@ v0.10.0 - <unreleased>
   Declares the `X-Token` API-key security scheme on all `/api/**` endpoints so the auth requirement is visible to spec consumers and client generators; `/management/**` is unprotected.
   The base path is configurable via `springdoc.api-docs.path` (defaults to `/openapi/v3/api-docs`).
 * All sending reports, also in case of error, now at least contain the SBDH Instance Identifier and the country of C1 to make sure a later alignment is possible. See [#44](https://github.com/phax/phoss-ap/issues/44) - thx @Robcio35
+* Not sending MLS on MLR messages
+* Not placing `MLS_TYPE` and `MLS_TO` SBDH parameters on MLR or MLS messages
 
 v0.9.1 - 2026-05-29
 * Replaced the in-tree tracing facade (`APTrace`, `IAPSpan`, `EAPSpanKind`, `IAPTracerSPI` in `phoss-ap-api`) with the new `ph-telemetry` submodule from ph-commons 12.2.6.
