@@ -1,6 +1,6 @@
 # Releases
 
-v0.10.0 - <unreleased>
+v0.10.0 - 2026-06-22
 * Added new `IAPNotificationHandlerSPI.onInboundDuplicateRejected(...)` callback that is invoked when an inbound AS4 message is rejected because it was detected as a duplicate before an inbound transaction could be persisted.
   Carries the Peppol sender ID (C1), receiver ID (C4), document type ID, process ID, sender provider ID (C2, derived from the signing certificate common name), AS4 Message ID, SBDH Instance Identifier, the `bIsDuplicateAS4` / `bIsDuplicateSBDH` flags and the error detail sent back as the AS4 error.
   Declared as a `default`-method, so existing in-tree and external `IAPNotificationHandlerSPI` implementations remain source- and binary-compatible.
@@ -25,7 +25,8 @@ v0.10.0 - <unreleased>
   The referenced request/response DTOs (`OutboundS3SubmitRequest`, `InboundTransactionResponse`, `OutboundTransactionResponse`, `MlsSlaReportResponse`, `MlsSlaEntryResponse`, `ReportResponse`) carry field-level descriptions, examples, required-vs-optional markers and allowed-value lists for enum-like fields (status, MLS response codes, …) so generated clients reflect the real contract.
   Declares the `X-Token` API-key security scheme on all `/api/**` endpoints so the auth requirement is visible to spec consumers and client generators; `/management/**` is unprotected.
   The base path is configurable via `springdoc.api-docs.path` (defaults to `/openapi/v3/api-docs`).
-* All sending reports, also in case of error, now at least contain the SBDH Instance Identifier and the country of C1 to make sure a later alignment is possible. See [#44](https://github.com/phax/phoss-ap/issues/44) - thx @Robcio35
+* All sending reports, also in case of error, now at least contain the SBDH Instance Identifier and the country of C1 to make sure a later alignment is possible. 
+  See [#44](https://github.com/phax/phoss-ap/issues/44) - thx @Robcio35
 * Not sending MLS on MLR messages
 * Not placing `MLS_TYPE` and `MLS_TO` SBDH parameters on MLR or MLS messages
 
