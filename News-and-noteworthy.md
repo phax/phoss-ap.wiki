@@ -1,5 +1,8 @@
 # Releases
 
+v0.10.1 - 2026-06-23
+* Fixed Phorm call result handling to handle negative validations properly
+
 v0.10.0 - 2026-06-22
 * Added new `IAPNotificationHandlerSPI.onInboundDuplicateRejected(...)` callback that is invoked when an inbound AS4 message is rejected because it was detected as a duplicate before an inbound transaction could be persisted.
   Carries the Peppol sender ID (C1), receiver ID (C4), document type ID, process ID, sender provider ID (C2, derived from the signing certificate common name), AS4 Message ID, SBDH Instance Identifier, the `bIsDuplicateAS4` / `bIsDuplicateSBDH` flags and the error detail sent back as the AS4 error.
