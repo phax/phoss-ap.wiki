@@ -2,6 +2,7 @@
 
 v0.10.1 - 2026-06-23
 * Fixed Phorm call result handling to handle negative validations properly
+* MLS messages are no longer using status reason code `FD` but `AB` as we assume a temporary problem only
 
 v0.10.0 - 2026-06-22
 * Added new `IAPNotificationHandlerSPI.onInboundDuplicateRejected(...)` callback that is invoked when an inbound AS4 message is rejected because it was detected as a duplicate before an inbound transaction could be persisted.
