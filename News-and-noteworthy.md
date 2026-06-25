@@ -3,6 +3,7 @@
 v0.10.1 - 2026-06-25
 * Fixed Phorm call result handling to handle negative validations properly
 * MLS messages are no longer using status reason code `FD` but `AB` as we assume a temporary problem only
+* Filtering out Saxon "transformation warnings" when creating MLS errors
 * Fixed potential issues with S3 connection under load. See [#47](https://github.com/phax/phoss-ap/pull/47) - thx @gaboull
 
 v0.10.0 - 2026-06-22
