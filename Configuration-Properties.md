@@ -224,6 +224,7 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 # <a name="sending"></a>Sending Configuration
 
 * **`peppol.sending.enabled`**: Enable or disable outbound AS4 sending. Set to `false` to operate as a receive-only AP. Default is `true`.
+* **`outbound.dev-loopback.enabled`** (since v0.10.2): Development/testing aid. When set to `true` **and** `peppol.stage=test`, outbound sending bypasses the SMP/SML lookup and sends the generated AS4 message back to this AP's own AS4 endpoint (`phase4.endpoint.address`), using the AP's own AS4 certificate as the receiver certificate. This enables local end-to-end testing without SMP/SML registration or a public HTTPS endpoint for the test participant. Requires `phase4.endpoint.address` to be set. Only effective on the Peppol test stage — it is treated as disabled on the production stage regardless of this flag. Default is `false`.
 
 # <a name="receiving"></a>Receiving Configuration
 
@@ -316,6 +317,7 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.s3.endpoint`** (since 0.2.2): Custom S3 endpoint URL for S3-compatible providers (e.g. MinIO, Garage). Optional — if not set, standard AWS S3 is used.
 * **`forwarding.s3.path-style-access`** (since 0.2.2): Enable S3 path-style access instead of virtual-hosted style. Required by most S3-compatible providers. Default is `false`.
 * **`forwarding.s3.key-prefix`**: Optional prefix (folder path) for S3 object keys.
+* **`forwarding.s3.write-metadata`** (since v0.10.2): Whether to additionally upload a JSON metadata sidecar object next to each SBD. Either `true` or `false` (default). When enabled, the sidecar object uses the same key as the uploaded SBD but with a `.json` extension instead of `.xml` (e.g. `<key-prefix><sbdhInstanceID>.json` alongside `<key-prefix><sbdhInstanceID>.xml`), is stored with content type `application/json`, and contains the same JSON metadata as the SFTP and filesystem sidecars (the full inbound transaction as returned by the inbound transaction REST API). A failure to write the sidecar is logged but does not fail the forwarding.
 
 ## <a name="forwarding-sftp"></a>SFTP Forwarding
 
@@ -330,7 +332,7 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.sftp.knownhostspath`**: Path to the SSH known_hosts file for host key verification. Optional — if not set, host key checking may be skipped.
 * **`forwarding.sftp.maxconnections`**: Maximum number of parallel SFTP connections. Default is defined by `ISftpSettingsHost.DEFAULT_MAX_CONNECTIONS`.
 * **`forwarding.sftp.uploaddir`**: The remote directory on the SFTP server where SBDs are uploaded.
-* **`forwarding.sftp.write-metadata`**: (since v0.10.2) Whether to additionally upload a JSON metadata sidecar next to each SBD. Either `true` or `false` (default). When enabled, the sidecar uses the same base name as the uploaded SBD but with a `.json` extension (e.g. `20260702120000_abc.json` alongside `20260702120000_abc.xml`) and contains the same fields as the filesystem forwarder's metadata JSON: `sbdhInstanceID`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `c1CountryCode`, and `receivedDT`. Like the SBD itself, the sidecar is written atomically (`.tmp` then rename). A failure to write the sidecar is logged but does not fail the forwarding.
+* **`forwarding.sftp.write-metadata`**: (since v0.10.2) Whether to additionally upload a JSON metadata sidecar next to each SBD. Either `true` or `false` (default). When enabled, the sidecar uses the same base name as the uploaded SBD but with a `.json` extension (e.g. `20260702120000_abc.json` alongside `20260702120000_abc.xml`) and contains the same JSON metadata as the filesystem forwarder (the full inbound transaction as returned by the inbound transaction REST API, including `id`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `sbdhInstanceID`, `status`, `attemptCount`, `receivedDT` and the remaining transaction fields). Like the SBD itself, the sidecar is written atomically (`.tmp` then rename). A failure to write the sidecar is logged but does not fail the forwarding.
 
 ## <a name="forwarding-filesystem"></a>Filesystem Forwarding (since v0.2.0)
 

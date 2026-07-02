@@ -1,11 +1,17 @@
 # Releases
 
 v0.10.2 - work in progress
+* Added an outbound dev loopback mode for local/test environments. When `outbound.dev-loopback.enabled=true` and `peppol.stage=test`, outbound sending skips the SMP/SML lookup and sends the generated AS4 message back to this AP's own `phase4.endpoint.address`, using the AP's own AS4 certificate as the receiver certificate.
+  Disabled by default, opt-in only, and ignored on the production stage — production behaviour is unchanged.
+  See [#49](https://github.com/phax/phoss-ap/pull/49) - thx @fmarslan
 * HTTP forwarding now sends the SBDH Instance Identifier as the `X-SBDH-Instance-ID` request header, so the Receiver Backend can obtain it without deserializing the SBD stream (relevant e.g. for French PPF e-reporting).
   See [#51](https://github.com/phax/phoss-ap/pull/51) - thx @shetty-tejas
 * SFTP forwarding can now optionally write a JSON metadata sidecar next to each uploaded SBD, mirroring the filesystem forwarder's metadata.
   Enabled via the new `forwarding.sftp.write-metadata` property (default `false`).
-  The sidecar is written with the same base name as the SBD (`{name}.json`) and contains `sbdhInstanceID`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `c1CountryCode` and `receivedDT`.
+  The sidecar is written with the same base name as the SBD (`{name}.json`) and contains the full inbound transaction metadata (the same JSON as the inbound transaction REST API).
+* S3 forwarding can now optionally write a JSON metadata sidecar object next to each uploaded SBD, mirroring the SFTP and filesystem forwarders' metadata.
+  Enabled via the new `forwarding.s3.write-metadata` property (default `false`).
+  The sidecar uses the same object key as the SBD but with a `.json` extension (`<key-prefix><sbdhInstanceID>.json`) and the same content.
 
 v0.10.1 - 2026-06-25
 * Fixed Phorm call result handling to handle negative validations properly
