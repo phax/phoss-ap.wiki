@@ -1,6 +1,6 @@
 # Releases
 
-v0.10.2 - work in progress
+v0.10.2 - 2026-07-02
 * Added an outbound dev loopback mode for local/test environments. When `outbound.dev-loopback.enabled=true` and `peppol.stage=test`, outbound sending skips the SMP/SML lookup and sends the generated AS4 message back to this AP's own `phase4.endpoint.address`, using the AP's own AS4 certificate as the receiver certificate.
   Disabled by default, opt-in only, and ignored on the production stage — production behaviour is unchanged.
   See [#49](https://github.com/phax/phoss-ap/pull/49) - thx @fmarslan

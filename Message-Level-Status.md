@@ -49,8 +49,8 @@ The `mls.type` configuration property controls when MLS responses are sent:
 
 | Value | Behavior |
 |-------|----------|
-| `ALWAYS_SEND` (default) | MLS response is sent for all outcomes (RE, AP, or AB) |
-| `FAILURE_ONLY` | MLS response is sent only on rejection (RE) |
+| `ALWAYS_SEND` | MLS response is sent for all outcomes (RE, AP, or AB) |
+| `FAILURE_ONLY` (default) | MLS response is sent only on rejection (RE) |
 
 The active strategy is captured per inbound transaction at reception time, so changing the configuration only affects newly received documents.
 
