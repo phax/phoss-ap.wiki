@@ -1,5 +1,12 @@
 # Releases
 
+v0.10.2 - work in progress
+* HTTP forwarding now sends the SBDH Instance Identifier as the `X-SBDH-Instance-ID` request header, so the Receiver Backend can obtain it without deserializing the SBD stream (relevant e.g. for French PPF e-reporting).
+  See [#51](https://github.com/phax/phoss-ap/pull/51) - thx @shetty-tejas
+* SFTP forwarding can now optionally write a JSON metadata sidecar next to each uploaded SBD, mirroring the filesystem forwarder's metadata.
+  Enabled via the new `forwarding.sftp.write-metadata` property (default `false`).
+  The sidecar is written with the same base name as the SBD (`{name}.json`) and contains `sbdhInstanceID`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `c1CountryCode` and `receivedDT`.
+
 v0.10.1 - 2026-06-25
 * Fixed Phorm call result handling to handle negative validations properly
 * MLS messages are no longer using status reason code `FD` but `AB` as we assume a temporary problem only

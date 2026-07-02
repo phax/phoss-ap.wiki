@@ -330,6 +330,7 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.sftp.knownhostspath`**: Path to the SSH known_hosts file for host key verification. Optional — if not set, host key checking may be skipped.
 * **`forwarding.sftp.maxconnections`**: Maximum number of parallel SFTP connections. Default is defined by `ISftpSettingsHost.DEFAULT_MAX_CONNECTIONS`.
 * **`forwarding.sftp.uploaddir`**: The remote directory on the SFTP server where SBDs are uploaded.
+* **`forwarding.sftp.write-metadata`**: (since v0.10.2) Whether to additionally upload a JSON metadata sidecar next to each SBD. Either `true` or `false` (default). When enabled, the sidecar uses the same base name as the uploaded SBD but with a `.json` extension (e.g. `20260702120000_abc.json` alongside `20260702120000_abc.xml`) and contains the same fields as the filesystem forwarder's metadata JSON: `sbdhInstanceID`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `c1CountryCode`, and `receivedDT`. Like the SBD itself, the sidecar is written atomically (`.tmp` then rename). A failure to write the sidecar is logged but does not fail the forwarding.
 
 ## <a name="forwarding-filesystem"></a>Filesystem Forwarding (since v0.2.0)
 
