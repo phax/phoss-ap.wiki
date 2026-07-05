@@ -1,5 +1,9 @@
 # Releases
 
+v0.10.3 - 2026-07-05
+* Updated to ph-commons 12.3.2 - security improvements on XML processing and bug fixing in background cache eviction
+* Updated to peppol-reporting 4.1.5 - exclude MLS from EUSR
+
 v0.10.2 - 2026-07-02
 * Added an outbound dev loopback mode for local/test environments. When `outbound.dev-loopback.enabled=true` and `peppol.stage=test`, outbound sending skips the SMP/SML lookup and sends the generated AS4 message back to this AP's own `phase4.endpoint.address`, using the AP's own AS4 certificate as the receiver certificate.
   Disabled by default, opt-in only, and ignored on the production stage — production behaviour is unchanged.
