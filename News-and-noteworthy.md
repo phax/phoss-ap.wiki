@@ -1,5 +1,15 @@
 # Releases
 
+v0.10.4 - work in progress
+* Fixed outbound sending masking the real transport error with `Phase4PeppolException: A Peppol Reporting item can only be created AFTER sending`.
+  `OutboundOrchestrator` called `createPeppolReportingItemAfterSending(...)` unconditionally right after the AS4 send — on a failed send (e.g. a TLS handshake failure) that call threw, and the resulting exception overwrote the actual transport exception (captured in `aCaughtSendingEx`) in the sending report, so the sending report and logs only showed the reporting error instead of the underlying `PKIX path building failed` / `SSLHandshakeException`.
+  The Reporting item is now only created when sending actually succeeded, so failures surface the real transport exception and retry decisions are made on the real error. Affected both the `PAYLOAD_ONLY` and `PREBUILT_SBD` outbound paths.
+  See [#58](https://github.com/phax/phoss-ap/issues/58) - thx @ajay2280
+* Added a startup check that the TLS trust store used for outbound HTTPS connections (SMP lookup and AS4 sending) actually contains trust anchors.
+  Since phase4 4.5.0 the AP HTTP client uses the JVM default trust store (honoring the `javax.net.ssl.trustStore` system property); if that store is overridden with an empty or invalid file, every outbound SMP lookup and AS4 transmission fails with `PKIX path building failed`.
+  The application now fails fast at startup with a clear message instead of failing silently on every transmission.
+  See [#58](https://github.com/phax/phoss-ap/issues/58)
+
 v0.10.3 - 2026-07-05
 * Updated to ph-commons 12.3.2 - security improvements on XML processing and bug fixing in background cache eviction
 * Updated to peppol-reporting 4.1.5 - exclude MLS from EUSR
