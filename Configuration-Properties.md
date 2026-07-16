@@ -20,7 +20,7 @@ Many time-related properties accept a [duration grammar](https://github.com/phax
 
 Examples: `5s`, `1m 30s`, `2d 12h`, `90d`.
 
-The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to be honored for backwards compatibility, but a deprecation warning is logged when they are used. **The legacy `.ms` / `.millis` keys will be removed in v1.0.0.** Migrate to the new duration-grammar keys as soon as possible.
+The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to be honored for backwards compatibility, but a deprecation warning is logged (once per key) when they are used. **The legacy `.ms` / `.millis` keys will be removed in v1.0.0.** Migrate to the new duration-grammar keys as soon as possible.
 
 **Table of Contents**
 
