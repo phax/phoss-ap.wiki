@@ -212,6 +212,20 @@ The Spring Boot application that assembles everything into a runnable deployment
 
 **Dependencies:** phoss-ap-core, phoss-ap-forwarding, phoss-ap-sentry, phoss-ap-otel, Spring Boot.
 
+### phoss-ap-extension-demo
+
+*Since 0.10.4. Example module — not part of a standard deployment.* A minimal, runnable example of the [[Runtime Extensions]] mechanism. It demonstrates how a third party packages custom SPI implementations into a *thin* jar that is loaded from the `/ext` directory at runtime (via Spring Boot's `PropertiesLauncher` / `LOADER_PATH`), without rebuilding the application.
+
+**Contains:**
+- `DemoLifecycleEventSPI` — logging-only implementation of `IAPLifecycleEventSPI`
+- `DemoNotificationHandlerSPI` — logging-only implementation of `IAPNotificationHandlerSPI`
+- `META-INF/services` registrations for both SPIs
+- An example `Dockerfile` that bakes the extension into a derived phoss-ap image, plus `assemble.sh` (build the jar + image) and `run-docker-ph.sh` (run it locally) helper scripts
+
+**Dependencies:** phoss-ap-api with scope `provided` — so the produced jar bundles nothing the AP already ships and stays thin.
+
+**No Spring dependencies in this module.** It is intentionally *not* referenced by `phoss-ap-webapp`; extensions are added at deployment time, not baked into the application.
+
 ## Deployment Assembly
 
 A deployment includes:
@@ -229,5 +243,7 @@ phoss-ap-parent
   └── phoss-ap-core
   └── phoss-ap-webapp
 ```
+
+The `phoss-ap-extension-demo` module is **not** part of a deployment — it is an example of the [[Runtime Extensions]] mechanism that is loaded from the `/ext` directory at runtime.
 
 All forwarding implementations are included in the single `phoss-ap-forwarding` module. The active forwarding mode is selected at runtime via the `forwarding.mode` configuration property.

@@ -10,6 +10,11 @@ v0.10.4 - work in progress
   Since phase4 4.5.0 the AP HTTP client uses the JVM default trust store (honoring the `javax.net.ssl.trustStore` system property); if that store is overridden with an empty or invalid file, every outbound SMP lookup and AS4 transmission fails with `PKIX path building failed`.
   The application now fails fast at startup with a clear message instead of failing silently on every transmission.
   See [#58](https://github.com/phax/phoss-ap/issues/58)
+* Added a **runtime extension mechanism** that lets you add custom SPI implementations (notification handlers, verifiers, document forwarders, …) and additional JDBC drivers to a deployment **without rebuilding the application jar**.
+  The `phoss-ap-webapp` Spring Boot jar is now repackaged with the `ZIP` layout (using Spring Boot's `PropertiesLauncher`), and the Docker image sets `LOADER_PATH=/ext` and creates an `/ext` directory whose contents are appended to the runtime classpath on startup.
+  Any thin jar dropped into `/ext` — bind-mounted from the host or baked into a derived image — is discovered via the standard `java.util.ServiceLoader`, with no further wiring.
+  See the new [[Runtime Extensions]] wiki page. Addresses [#60](https://github.com/phax/phoss-ap/discussions/60).
+* Added the new `phoss-ap-extension-demo` module — a minimal, logging-only example extension (implementing `IAPLifecycleEventSPI` and `IAPNotificationHandlerSPI`) with an example `Dockerfile` and `assemble.sh` / `run-docker-ph.sh` helper scripts, as a copy-paste starting point for writing your own extension.
 
 v0.10.3 - 2026-07-05
 * Updated to ph-commons 12.3.2 - security improvements on XML processing and bug fixing in background cache eviction

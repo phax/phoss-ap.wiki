@@ -12,6 +12,7 @@
 * [[Code Lists]]
 * [[Database Design Notes]]
 * [[Maven Module Structure]]
+* [[Runtime Extensions]]
 * [[OpenTelemetry Integration]]
 * [[Security Considerations]]
 * [[Peppol Specifics]]

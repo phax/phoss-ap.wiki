@@ -231,6 +231,29 @@ docker compose up -d
 
 ---
 
+## Extensions and Custom Drivers
+
+*Since 0.10.4.* Custom SPI implementations (notification handlers, verifiers, document forwarders, …) and additional JDBC drivers can be added **without rebuilding the application jar**. Drop a thin jar into the extension directory that the AP puts on its classpath at startup:
+
+* **Standalone JAR** — set `LOADER_PATH` to a directory of extra jars:
+
+  ```bash
+  LOADER_PATH=./ext java -jar phoss-ap-webapp-x.y.z.jar
+  ```
+
+* **Docker** — the image already sets `LOADER_PATH=/ext`, so bind-mount a directory of jars:
+
+  ```bash
+  docker run -d --name phoss-ap -p 8080:8080 \
+    -v /path/to/ext:/ext \
+    ... \
+    phelger/phoss-ap
+  ```
+
+See [[Runtime Extensions]] for the full mechanism, the list of available SPIs, packaging rules, and a Docker "bake into a derived image" recipe.
+
+---
+
 ## Minimum Configuration for Production
 
 The following properties **must** be configured before running in production:
