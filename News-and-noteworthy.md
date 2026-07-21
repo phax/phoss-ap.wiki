@@ -10,12 +10,23 @@ v0.10.4 - work in progress
   Since phase4 4.5.0 the AP HTTP client uses the JVM default trust store (honoring the `javax.net.ssl.trustStore` system property); if that store is overridden with an empty or invalid file, every outbound SMP lookup and AS4 transmission fails with `PKIX path building failed`.
   The application now fails fast at startup with a clear message instead of failing silently on every transmission.
   See [#58](https://github.com/phax/phoss-ap/issues/58)
+* **Security fix:** the API token check was skipped for every `/api/**` request when the AP is deployed under a non-root servlet context path (`server.servlet.context-path`), leaving all API endpoints (outbound submit, status queries, MLS SLA reports, inbound reporting) **unauthenticated** in such deployments.
+  `ApiTokenFilter` matched the context-absolute request URI (`getRequestURI()`, e.g. `/ap/api/...`) against `/api/`; it now matches the context-relative servlet path (`getServletPath()`), so the token check applies regardless of the context path. Root-context deployments were unaffected.
+  See [#62](https://github.com/phax/phoss-ap/pull/62) - thx @karelkryda
 * Added a **runtime extension mechanism** that lets you add custom SPI implementations (notification handlers, verifiers, document forwarders, …) and additional JDBC drivers to a deployment **without rebuilding the application jar**.
   The `phoss-ap-webapp` Spring Boot jar is now repackaged with the `ZIP` layout (using Spring Boot's `PropertiesLauncher`), and the Docker image sets `LOADER_PATH=/ext` and creates an `/ext` directory whose contents are appended to the runtime classpath on startup.
   Any thin jar dropped into `/ext` — bind-mounted from the host or baked into a derived image — is discovered via the standard `java.util.ServiceLoader`, with no further wiring.
   See the new [[Runtime Extensions]] wiki page.
   Addresses [#60](https://github.com/phax/phoss-ap/discussions/60).
 * Added the new `phoss-ap-extension-demo` module — a minimal, logging-only example extension (implementing `IAPLifecycleEventSPI` and `IAPNotificationHandlerSPI`) with an example `Dockerfile` and `assemble.sh` / `run-docker-ph.sh` helper scripts, as a copy-paste starting point for writing your own extension.
+* Added **experimental support for IBM DB2** (LUW) as a persistence backend, selected via `phossap.jdbc.database-type=db2`, including DB2 Flyway migration scripts.
+  Because the IBM `jcc` driver is proprietary, it is **not bundled**: the driver and the `flyway-database-db2` dialect are supplied at runtime via the new `/ext` extension mechanism (see [[Runtime Extensions]]), keeping the default distribution lean and Apache-licensed.
+  Timestamp parameters are converted to `java.sql.Timestamp` **only** when running on DB2 (whose JDBC driver rejects `OffsetDateTime` via `setObject()`); PostgreSQL, MySQL and H2 continue to bind `OffsetDateTime` unchanged, so their behavior is unaffected.
+  The Peppol Reporting SQL backend also supports DB2 (since `peppol-reporting` 4.2.0), so the reporting database may run on DB2 too.
+  See [#56](https://github.com/phax/phoss-ap/issues/56) / [#57](https://github.com/phax/phoss-ap/pull/57) - thx @dmaus2018
+* Added a generic **custom document storage backend** extension point. Set `storage.mode=spi` and supply an `IDocumentPayloadManagerProviderSPI` implementation (selected by the `storage.spi.id` property, matched against the provider's `getID()`) to store document payloads in any backend — a relational database, an object store, a message queue, etc.
+  The AP core makes no assumption about the storage technology; any technology-specific setup (schema, migrations, bucket provisioning) is the provider's own responsibility. The implementation is loaded via the `/ext` extension mechanism, exactly like the other provider SPIs (see [[Runtime Extensions]]).
+  See [#59](https://github.com/phax/phoss-ap/pull/59) - thx @dmaus2018
 
 v0.10.3 - 2026-07-05
 * Updated to ph-commons 12.3.2 - security improvements on XML processing and bug fixing in background cache eviction

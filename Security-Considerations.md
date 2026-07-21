@@ -11,7 +11,7 @@ This page assembles all parts of the phoss-ap architecture where security needs 
 The REST API is the primary external interface for the Sender Backend (C2, outbound submission) and the Receiver Backend (C3, inbound reporting). All API endpoints must be protected.
 
 - **Authentication mechanism**: API token via `X-Token` HTTP header, configured via `phase4.api.requiredtoken`. The token must be present.
-- **Scope**: All outbound and inbound API endpoints (submit, status query, reporting).
+- **Scope**: All outbound and inbound API endpoints (submit, status query, reporting). The token filter matches the context-relative servlet path (`/api/**`), so it applies correctly whether the AP is mounted at the root or under a custom context path (`server.servlet.context-path`). *(Fixed in 0.10.4 — earlier versions matched the context-absolute request URI and skipped the token check for every `/api/**` request under a non-root context path, leaving those endpoints unauthenticated; see [#62](https://github.com/phax/phoss-ap/pull/62).)*
 - **Recommendation**: Always configure a strong API token in production. Consider augmenting with IP allowlisting or mutual TLS for environments with stricter requirements.
 - **Shutdown protection**: The AP rejects new submissions during graceful shutdown, regardless of valid authentication.
 

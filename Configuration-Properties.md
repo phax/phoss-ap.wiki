@@ -186,11 +186,12 @@ When sharing the same database as phoss-ap, set a custom Flyway history table to
 
 # <a name="storage"></a>Document Storage
 
-Document payloads (SBD files) are stored outside the database. The storage backend is selected via `storage.mode` — either the local filesystem (default) or Amazon S3.
+Document payloads (SBD files) are stored outside the database. The storage backend is selected via `storage.mode` — the local filesystem (default), Amazon S3, or a custom backend provided via SPI.
 
-* **`storage.mode`**: The document storage backend. Either `filesystem` (default) or `s3`. When set to `s3`, documents are stored in an S3 bucket and their paths are recorded as `s3://bucket/key` URIs in the database. When set to `filesystem`, documents are stored as flat files on disk.
-* **`storage.inbound.path`**: Base path for inbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/inbound`.
-* **`storage.outbound.path`**: Base path for outbound document storage. Used by all storage modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/outbound`.
+* **`storage.mode`**: The document storage backend. One of `filesystem` (default), `s3`, or `spi`. When set to `s3`, documents are stored in an S3 bucket and their paths are recorded as `s3://bucket/key` URIs in the database. When set to `filesystem`, documents are stored as flat files on disk. When set to `spi` (since 0.10.4), documents are stored via a deployment-provided `IDocumentPayloadManagerProviderSPI` implementation (see [[Runtime Extensions]]).
+* **`storage.spi.id`**: (Required when `storage.mode=spi`, since 0.10.4) The ID of the `IDocumentPayloadManagerProviderSPI` provider to use, matched against the provider's `getID()`. Startup fails if unset or if no provider with that ID is on the classpath.
+* **`storage.inbound.path`**: Base path for inbound document storage. Used by the `filesystem` and `s3` modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/inbound`.
+* **`storage.outbound.path`**: Base path for outbound document storage. Used by the `filesystem` and `s3` modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/outbound`.
 
 ## <a name="storage-s3"></a>S3 Storage Backend (since 0.1.1)
 

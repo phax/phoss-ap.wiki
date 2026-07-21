@@ -66,6 +66,7 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 
 **Contains:**
 - `IDocumentPayloadManager` — interface for reading, writing, and deleting document files (implemented by phoss-ap-basic, accessible via `APBasicMetaManager`)
+- `IDocumentPayloadManagerProviderSPI` (since 0.10.4) — ServiceLoader SPI for supplying a custom `IDocumentPayloadManager` (database, object store, …), selected by `getID()` when `storage.mode=spi`; see [[Runtime Extensions]]
 - `IDocumentForwarder` — interface for forwarding received documents to the Receiver Backend (implemented by phoss-ap-forwarding)
 - `IAPNotificationHandlerSPI` — generic **failure** notification SPI (implemented by phoss-ap-sentry and phoss-ap-otel)
 - `IAPLifecycleEventSPI` (since 0.9.0) — positive **lifecycle event** SPI (implemented by phoss-ap-otel) carrying throughput / latency observations for received, verified, forwarded, sent, MLS-correlated and scheduler-cycle events

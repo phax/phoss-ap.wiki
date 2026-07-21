@@ -72,6 +72,7 @@ All of the following are `java.util.ServiceLoader` SPIs defined in the `phoss-ap
 | `IOutboundDocumentVerifierSPI` | Optional verification of an outbound document before sending. All registered verifiers must pass. | Many (all must pass) |
 | `IPeppolReceiverCheckSPI` | Decide whether this AP services a given receiver participant. If not, the inbound AS4 message is rejected before database storage. | Many |
 | `IDocumentForwarderProviderSPI` | Provide a deployment-specific document forwarder (e.g. a message queue). The AP selects one provider by matching its `getID()` against the configured `forwarding.spi.id` value. | One selected by ID |
+| `IDocumentPayloadManagerProviderSPI` | Provide a custom document **payload storage** backend (`IDocumentPayloadManager`) — database, object store, queue, anything. Selected when `storage.mode=spi` by matching `getID()` against `storage.spi.id`. Any technology-specific setup (schema, migrations, bucket provisioning) is the provider's own responsibility. *Since 0.10.4.* | One selected by ID |
 
 The built-in modules `phoss-ap-otel` (`IAPLifecycleEventSPI` + `IAPNotificationHandlerSPI`),
 `phoss-ap-sentry` (`IAPNotificationHandlerSPI`) and `phoss-ap-validation`
@@ -239,11 +240,37 @@ to have `PropertiesLauncher` print the classpath entries it adds.
 
 # <a name="drivers"></a>Custom JDBC drivers
 
-The same directory is the supported way to add a JDBC driver that is not shipped by default (the
-official image bundles only the PostgreSQL driver). Drop the driver jar into `/ext` (or your
-`LOADER_PATH` directory) alongside any driver-specific Flyway module and configure the database via
-the standard properties. This keeps proprietary or heavyweight drivers out of the base image while
-still making them available at runtime. See [[Configuration Properties]] for the database settings.
+The same directory is the supported way to add a JDBC driver that is not shipped by default. Drop
+the driver jar into `/ext` (or your `LOADER_PATH` directory) alongside any driver-specific Flyway
+dialect module and configure the database via the standard properties. This keeps proprietary or
+heavyweight drivers out of the base image while still making them available at runtime.
+
+**Example — IBM DB2** (experimental, *since 0.10.4*). The IBM `jcc` driver is proprietary and is
+therefore not bundled. To run the AP against DB2, place both jars in `/ext`:
+
+```
+/ext/jcc-11.5.9.0.jar               # com.ibm.db2:jcc      (JDBC driver)
+/ext/flyway-database-db2-<v>.jar    # org.flywaydb:flyway-database-db2  (Flyway dialect)
+```
+
+and configure:
+
+```properties
+phossap.jdbc.database-type=db2
+phossap.jdbc.url=jdbc:db2://<host>:50000/<db>
+phossap.jdbc.user=...
+phossap.jdbc.password=...
+```
+
+Both jars are discovered on the classpath the same way as any extension — the driver via JDBC
+registration and the Flyway dialect via its own `ServiceLoader` plugin. Timestamp values are bound
+as `java.sql.Timestamp` only on DB2; the other databases are unaffected.
+
+> **Note:** the Peppol Reporting SQL backend (`peppol-reporting-backend-sql`) also supports DB2
+> (since `peppol-reporting` 4.2.0), so the reporting database may run on DB2 as well — using the same
+> `jcc` driver from `/ext`.
+
+See [[Configuration Properties]] for the full list of database settings.
 
 # <a name="demo"></a>Reference module: phoss-ap-extension-demo
 
