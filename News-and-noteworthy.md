@@ -1,6 +1,6 @@
 # Releases
 
-v0.10.4 - work in progress
+v0.10.4 - 2026-07-21
 * The deprecation warning for a legacy `.ms` configuration key (in `APCoreConfig` and `APDirSenderConfig`) is now logged only once per key, instead of on every access.
 * Fixed outbound sending masking the real transport error with `Phase4PeppolException: A Peppol Reporting item can only be created AFTER sending`.
   `OutboundOrchestrator` called `createPeppolReportingItemAfterSending(...)` unconditionally right after the AS4 send — on a failed send (e.g. a TLS handshake failure) that call threw, and the resulting exception overwrote the actual transport exception (captured in `aCaughtSendingEx`) in the sending report, so the sending report and logs only showed the reporting error instead of the underlying `PKIX path building failed` / `SSLHandshakeException`.
