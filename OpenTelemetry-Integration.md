@@ -106,7 +106,7 @@ All metrics use the `phoss.ap.*` namespace. Metric names follow OpenTelemetry se
 |---|---|---|---|
 | `phoss.ap.inbound.received` | counter | `{message}` | Inbound AS4 messages received and persisted (attributes: `phoss.ap.is_duplicate_as4`, `phoss.ap.is_duplicate_sbdh`) |
 | `phoss.ap.inbound.verification.accepted` | counter | `{document}` | Inbound documents that passed verification |
-| `phoss.ap.inbound.mls.correlated` | counter | `{message}` | Inbound MLS messages successfully correlated (attribute: `phoss.ap.mls.response_code`) |
+| `phoss.ap.inbound.mls.correlated` | counter | `{message}` | Inbound MLS messages successfully correlated (attributes: `phoss.ap.mls.response_code`, `phoss.ap.mls.reception_status`) |
 | `phoss.ap.inbound.forwarded` | counter | `{transaction}` | Inbound documents successfully forwarded (attribute: `phoss.ap.is_retry`) |
 | `phoss.ap.outbound.accepted` | counter | `{transaction}` | Outbound transactions accepted and queued for sending |
 | `phoss.ap.outbound.verification.accepted` | counter | `{document}` | Outbound documents that passed verification |
@@ -120,7 +120,7 @@ All metrics use the `phoss.ap.*` namespace. Metric names follow OpenTelemetry se
 | `phoss.ap.inbound.forwarding.duration` | histogram (double) | `s` | Time from AS4 reception to successful forwarding (attribute: `phoss.ap.is_retry`) |
 | `phoss.ap.outbound.sending.duration` | histogram (double) | `s` | Time from outbound transaction creation to confirmed AS4 receipt |
 | `phoss.ap.outbound.sending.attempts` | histogram (long) | `{attempt}` | Number of AS4 sending attempts before confirmed receipt |
-| `phoss.ap.mls.roundtrip.duration` | histogram (double) | `s` | Time from outbound send completion to MLS reception — **powers MLS-1 / MLS-2 SLA dashboards** (attribute: `phoss.ap.mls.response_code`) |
+| `phoss.ap.mls.roundtrip.duration` | histogram (double) | `s` | Time from outbound send completion to MLS reception — **powers MLS-1 / MLS-2 SLA dashboards** (attributes: `phoss.ap.mls.response_code`, `phoss.ap.mls.reception_status`) |
 | `phoss.ap.scheduler.cycle.duration` | histogram (double) | `s` | Wall-clock duration of a scheduler cycle (attributes: `phoss.ap.scheduler.name` ∈ {`retry`,`archival`,`cleanup`}, `phoss.ap.is_outbound`) |
 | `phoss.ap.scheduler.cycle.items` | histogram (long) | `{item}` | Number of items processed in a scheduler cycle (same attributes as above) |
 
@@ -175,7 +175,8 @@ The trace abstraction exposes a small enum (`EAPSpanKind`) that mirrors the Open
 | `phoss.ap.receiver.id` | string | spans, counters |
 | `phoss.ap.doctype.id` | string | spans, counters |
 | `phoss.ap.process.id` | string | spans, counters |
-| `phoss.ap.mls.response_code` | string | MLS correlation counter, spans |
+| `phoss.ap.mls.response_code` | string | MLS correlation counter + round-trip histogram, spans |
+| `phoss.ap.mls.reception_status` | string (`RECEIVED_AP`/`RECEIVED_AB`/`RECEIVED_RE`) | MLS correlation counter + round-trip histogram |
 | `phoss.ap.report.type` | string (`TSR`/`EUSR`) | reporting counter, spans |
 | `phoss.ap.report.year_month` | string (`YYYY-MM`) | reporting counter, spans |
 | `phoss.ap.report.item_count` | long | reporting spans |

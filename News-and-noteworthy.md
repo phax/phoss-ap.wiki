@@ -1,6 +1,10 @@
 # Releases
 
 v0.11.0 - work in progress
+* Enriched the `IAPLifecycleEventSPI.onInboundMLSCorrelated()` lifecycle callback so integrations get the full context when an MLS is received.
+  It now additionally provides the correlated outbound transaction ID, the resolved `EMlsReceptionStatus` (`RECEIVED_AP` / `RECEIVED_AB` / `RECEIVED_RE`), the MLS document ID, and the AS4 reception timestamp.
+  The OpenTelemetry metrics handler now also breaks the `phoss.ap.inbound.mls.correlated` counter and the `phoss.ap.mls.roundtrip.duration` histogram down by the new `phoss.ap.mls.reception_status` attribute.
+  See [#63](https://github.com/phax/phoss-ap/issues/63).
 * Added three optional **custom fields** (`custom1`, `custom2`, `custom3`, max 255 characters each) to outbound transactions.
   They can be supplied on all outbound submit endpoints (`/api/outbound/submit/...`, `/submit-sbd`, `/submit-auto/...` as query parameters; `/submit-s3` in the JSON body), are stored in the `outbound_transaction` table (and mirrored into `outbound_transaction_archive`), and are returned by the outbound status APIs when set.
   Values longer than 255 characters are rejected with HTTP `400`.

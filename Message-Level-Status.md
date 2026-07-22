@@ -264,9 +264,30 @@ All MLS configuration properties. See [Configuration Properties](Configuration-P
 | `mls.sending.enabled` | `true` | Global switch to enable or disable all outbound MLS sending. When `false`, no MLS responses are sent for any inbound transaction. |
 | `mls.type` | `ALWAYS_SEND` | MLS sending strategy: `FAILURE_ONLY` (only on rejection) or `ALWAYS_SEND` (for all outcomes). Captured per inbound transaction at reception time. |
 
-## Notifications
+## Notifications and lifecycle events
 
-The AP triggers notifications for MLS-related events via the `IAPNotificationHandlerSPI`:
+The AP dispatches MLS-related events to two [[runtime extension|Runtime Extensions]] SPIs, so integrations can react the moment an MLS is received instead of polling the [MLS query API](API-Specification#mls-apis).
+
+Success side — `IAPLifecycleEventSPI`:
+
+| Event | Method | When |
+|-------|--------|------|
+| MLS received & correlated | `onInboundMLSCorrelated()` | An inbound MLS response was successfully matched to the outbound business document it refers to |
+
+The `onInboundMLSCorrelated()` callback carries:
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `sMlsTransactionID` | `String` | Transaction ID of the inbound MLS |
+| `sReferencedSbdhInstanceID` | `String` | SBDH Instance Identifier of the original outbound document |
+| `sCorrelatedOutboundTransactionID` | `String` | Transaction ID of the correlated outbound business document — use it to look up sender, receiver, document type and process |
+| `eMlsResponseCode` | `EPeppolMLSResponseCode` | Response code carried by the MLS (`ACCEPTANCE` / `ACKNOWLEDGING` / `REJECTION`) |
+| `eMlsReceptionStatus` | `EMlsReceptionStatus` | Resulting reception status persisted on the outbound transaction (`RECEIVED_AP` / `RECEIVED_AB` / `RECEIVED_RE`) |
+| `sMlsDocumentID` | `String` (nullable) | Document ID of the received MLS ApplicationResponse |
+| `aMlsReceivedDT` | `OffsetDateTime` | AS4 reception timestamp of the MLS |
+| `aRoundTrip` | `Duration` (nullable) | Wall-clock time from outbound send completion to MLS reception; powers the MLS-1 / MLS-2 SLA histograms |
+
+Failure side — `IAPNotificationHandlerSPI`:
 
 | Event | Method | When |
 |-------|--------|------|
