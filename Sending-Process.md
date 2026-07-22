@@ -130,6 +130,9 @@ sequenceDiagram
 | mls_received_dt | When the MLS response was received (only for business_document) |
 | mls_id | The MLS message ID from the received MLS (only for business_document) |
 | mls_inbound_transaction_id | FK to the inbound_transaction that triggered this MLS response (only for mls_response) |
+| custom1 | Optional free-text custom field (max 255 chars). Null if not set. Set via `custom1` query parameter (or `custom1` in the `/submit-s3` JSON body) on the submit endpoints. Since 0.11.0. |
+| custom2 | Optional free-text custom field (max 255 chars). Null if not set. Set via `custom2` query parameter (or `custom2` in the `/submit-s3` JSON body) on the submit endpoints. Since 0.11.0. |
+| custom3 | Optional free-text custom field (max 255 chars). Null if not set. Set via `custom3` query parameter (or `custom3` in the `/submit-s3` JSON body) on the submit endpoints. Since 0.11.0. |
 
 ### `outbound_sending_attempt` (one row per sending try)
 

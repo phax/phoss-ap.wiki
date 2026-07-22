@@ -64,6 +64,9 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | mls_received_dt | timestamptz | yes | When the MLS response was received (only for business_document) |
 | mls_id | text | yes | The MLS message's own ID (cbc:ID) from the received MLS (only for business_document) |
 | mls_inbound_transaction_id | FK | yes | References the `inbound_transaction.id` that triggered this MLS response (only for mls_response) |
+| custom1 | varchar(255) | yes | Optional free-text custom field supplied at submission. Null if not set. Since 0.11.0 ([#64](https://github.com/phax/phoss-ap/issues/64)). |
+| custom2 | varchar(255) | yes | Optional free-text custom field supplied at submission. Null if not set. Since 0.11.0 ([#64](https://github.com/phax/phoss-ap/issues/64)). |
+| custom3 | varchar(255) | yes | Optional free-text custom field supplied at submission. Null if not set. Since 0.11.0 ([#64](https://github.com/phax/phoss-ap/issues/64)). |
 
 ## Outbound Sending Attempt Fields (one row per sending try)
 

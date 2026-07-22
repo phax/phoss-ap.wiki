@@ -1,5 +1,12 @@
 # Releases
 
+v0.11.0 - work in progress
+* Added three optional **custom fields** (`custom1`, `custom2`, `custom3`, max 255 characters each) to outbound transactions.
+  They can be supplied on all outbound submit endpoints (`/api/outbound/submit/...`, `/submit-sbd`, `/submit-auto/...` as query parameters; `/submit-s3` in the JSON body), are stored in the `outbound_transaction` table (and mirrored into `outbound_transaction_archive`), and are returned by the outbound status APIs when set.
+  Values longer than 255 characters are rejected with HTTP `400`.
+  Existing database rows are filled with `NULL` via a new Flyway migration (`V4`).
+  See [#64](https://github.com/phax/phoss-ap/issues/64).
+
 v0.10.4 - 2026-07-21
 * The deprecation warning for a legacy `.ms` configuration key (in `APCoreConfig` and `APDirSenderConfig`) is now logged only once per key, instead of on every access.
 * Fixed outbound sending masking the real transport error with `Phase4PeppolException: A Peppol Reporting item can only be created AFTER sending`.

@@ -42,12 +42,19 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - `c1CountryCode` — Country code of the sender (C1)
 
 **Query parameters** (optional):
-- `sbdhInstanceID` — Custom SBDH Instance Identifier. When omitted, a random UUID-based identifier is generated.
+- `sbdhInstanceID` — Custom SBDH Instance Identifier.
+  When omitted, a random UUID-based identifier is generated.
 - `mlsTo` — Alternative Peppol participant ID to receive MLS responses
-- `sbdhStandard` — SBDH Standard override for non-XML payloads (e.g., `urn:peppol:doctype:pdf+xml` for PDF). When omitted, auto-derived from the document type identifier.
+- `sbdhStandard` — SBDH Standard override for non-XML payloads (e.g., `urn:peppol:doctype:pdf+xml` for PDF).
+  When omitted, auto-derived from the document type identifier.
 - `sbdhTypeVersion` — SBDH TypeVersion override (e.g., `0`). When omitted, auto-derived from the document type identifier.
 - `sbdhType` — SBDH Type override (e.g., `factur-x`). When omitted, auto-derived from the document type identifier.
-- `payloadMimeType` — MIME type for binary payloads (e.g., `application/pdf`). When set, the payload is treated as binary content and wrapped in `<BinaryContent>` instead of XML. When omitted, the payload is treated as XML.
+- `payloadMimeType` — MIME type for binary payloads (e.g., `application/pdf`). When set, the payload is treated as binary content and wrapped in `<BinaryContent>` instead of XML.
+  When omitted, the payload is treated as XML.
+- `custom1`, `custom2`, `custom3` — Optional free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
+  Values longer than 255 characters are rejected with `400`.
+  Since 0.11.0.
+  See [#64](https://github.com/phax/phoss-ap/issues/64).
 
 **Request body**: The raw business document (e.g., UBL Invoice XML) or binary payload (e.g., PDF bytes when `payloadMimeType` is set)
 
@@ -84,6 +91,8 @@ Requires `outbound.s3.enabled=true` in configuration.
 - `sbdhTypeVersion` (optional) — SBDH TypeVersion override
 - `sbdhType` (optional) — SBDH Type override
 - `payloadMimeType` (optional) — MIME type for binary payloads (e.g., `application/pdf`)
+- `custom1`, `custom2`, `custom3` (optional) — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
+  Values longer than 255 characters are rejected with `400`. Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 
 **Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON on success.
 
@@ -101,6 +110,8 @@ Submits a complete Standard Business Document (with SBDH already present).
 
 **Parameters** (path or query):
 - `mlsTo` (optional) — Alternative Peppol participant ID to receive MLS responses
+- `custom1`, `custom2`, `custom3` (optional) — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs. Values longer than 255 characters are rejected with `400`.
+  Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 
 **Request body**: The complete SBD (SBDH + business document)
 
@@ -125,6 +136,8 @@ Submits a raw business document for outbound transmission with automatic documen
 **Query parameters** (optional):
 - `sbdhInstanceID` — Custom SBDH Instance Identifier. When omitted, a random UUID-based identifier is generated.
 - `mlsTo` — Alternative Peppol participant ID to receive MLS responses
+- `custom1`, `custom2`, `custom3` — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs. Values longer than 255 characters are rejected with `400`.
+  Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 
 **Request body**: The raw business document (e.g., UBL Invoice XML, CII CrossIndustryInvoice XML)
 
@@ -173,6 +186,8 @@ Returns the current status of a specific outbound transaction. By default only t
 - `mlsStatus` — MLS response reception status: pending, received_ap, received_ab, received_re, not_applicable (only for business_document)
 - `mlsReceivedDT` — When the MLS response was received (null if not yet; only for business_document)
 - `mlsId` — The MLS message ID from the received MLS (null if not yet; only for business_document)
+- `custom1`, `custom2`, `custom3` — Free-text custom fields supplied at submission (null if not set).
+  Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 - `attempts` — List of sending attempts, each with:
   - `as4MessageID` — AS4 Message ID used for this attempt
   - `as4Timestamp` — AS4 MessageInfo/Timestamp from this attempt (UTC). MLS Milestone M1 for business documents; M2 for MLS responses.
@@ -200,6 +215,8 @@ Returns all outbound transactions that are not yet in a final state.
 - `createdDT` — When the transaction was created
 - `errorDetails` — Summary error from the last failed attempt (null on success)
 - `mlsStatus` — MLS response reception status (only for business_document)
+- `custom1`, `custom2`, `custom3` — Free-text custom fields supplied at submission (null if not set).
+  Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 
 This includes transactions with status: `pending`, `sending`, `failed` (awaiting retry). It excludes `rejected`, `sent`, and `permanently_failed`.
 
