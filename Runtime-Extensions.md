@@ -67,7 +67,7 @@ All of the following are `java.util.ServiceLoader` SPIs defined in the `phoss-ap
 | SPI interface | Purpose | Cardinality |
 |---------------|---------|-------------|
 | `IAPLifecycleEventSPI` | Receive **success/lifecycle** callbacks — document received / forwarded / sent, reporting success, MLS correlation, scheduler cycle completions. | Many |
-| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, duplicate rejection, permanent send/forward failures, unexpected exceptions. | Many |
+| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, duplicate rejection, MLS correlation error, MLS_TO fallback, permanent send/forward failures, unexpected exceptions. | Many |
 | `IInboundDocumentVerifierSPI` | Optional verification of an inbound document. All registered verifiers must pass for the document to be accepted. | Many (all must pass) |
 | `IOutboundDocumentVerifierSPI` | Optional verification of an outbound document before sending. All registered verifiers must pass. | Many (all must pass) |
 | `IPeppolReceiverCheckSPI` | Decide whether this AP services a given receiver participant. If not, the inbound AS4 message is rejected before database storage. | Many |

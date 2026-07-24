@@ -66,6 +66,24 @@ The `mlsTo` value can be set on:
 - `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` -- via the `mlsTo` query parameter (see [[API Specification]])
 - `POST /api/outbound/submit-s3` -- via the `mlsTo` field in the JSON body (see [[API Specification]])
 
+### Determining the effective MLS receiver (since v0.11.0)
+
+When acting as C3, the AP determines where to send the MLS response following the [Peppol MLS SPOG](https://docs.peppol.eu/edelivery/guidelines/mls/) section 5.1 fallback chain:
+
+1. Use the `MLS_TO` value from the incoming SBDH **only if** it is present, syntactically a valid `0242` SPIS participant ID, **and** its 6-digit Main ID correlates to the sending C2's SPID Main ID (derived from the C2 signing certificate's `CN`). Redirecting an MLS to a *different* Service Provider is not allowed, so a non-correlating `MLS_TO` is treated as invalid and ignored.
+2. Otherwise fall back to the default SPID receiver `0242:<C2 Main ID>`, derived from the C2 Seat ID.
+
+The validation happens at reception time in `InboundOrchestrator.getValidMlsTo(...)`: a valid, correlating `MLS_TO` is persisted on the inbound transaction (`mls_to`), while an absent, syntactically invalid, or non-correlating value is dropped to `NULL` (with a warning logged) so the default SPID is used.
+
+### SMP lookup fallback (since v0.11.0)
+
+Before the MLS is sent, the effective MLS receiver is resolved via an SMP lookup (`OutboundOrchestrator`). Per MLS SPOG section 5.4, an unreachable receiver is handled differently for MLS than for regular business documents:
+
+- **Custom `MLS_TO` not reachable** — if the effective receiver is a custom `MLS_TO` (i.e. it differs from the default SPID) and it cannot be resolved in SMP (participant or MLS service not registered), the AP fires the `onSpecialMlsToNotReachable()` notification and **retries the lookup against the default SPID receiver**. Because a valid `MLS_TO` always shares C2's Main ID, the default SPID is `0242:<Main ID>` and is derivable from the receiver itself.
+- **Default SPID not reachable** — if the default SPID receiver itself cannot be resolved, the MLS transaction is **queued and retried** (per PNP Rule MLS-4) instead of being marked as permanently failed. Retries (which go through the generic two-argument sending path) reconstruct the same fallback automatically for `mls_response` transactions, so the behaviour is identical to the first attempt.
+
+In contrast, for a regular `business_document` transaction an unresolvable receiver remains a permanent failure. Transient SMP errors (retry-feasible errors, circuit-breaker rejection) always queue a retry against the same receiver, independent of MLS.
+
 ### Sending flow
 
 ```mermaid
@@ -292,3 +310,15 @@ Failure side — `IAPNotificationHandlerSPI`:
 | Event | Method | When |
 |-------|--------|------|
 | MLS correlation error | `onInboundMLSCorrelationError()` | An inbound MLS response cannot be correlated to any outbound business document (no matching SBDH Instance ID found) |
+| Special MLS_TO not reachable (since v0.11.0) | `onSpecialMlsToNotReachable()` | An outbound MLS could not be delivered to a custom `MLS_TO` receiver because it was not resolvable via SMP, and sending falls back to the default SPID receiver (see [SMP lookup fallback](#smp-lookup-fallback-since-v0110)) |
+
+The `onSpecialMlsToNotReachable()` callback carries:
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `sOutboundTransactionID` | `String` | Transaction ID of the outbound MLS being sent |
+| `sReferencedSbdhInstanceID` | `String` | SBDH Instance Identifier of the original business document the MLS refers to |
+| `sAttemptedMlsToParticipantID` | `String` | The custom `MLS_TO` receiver participant ID that could not be reached |
+| `sFallbackDefaultSpidParticipantID` | `String` | The default SPID receiver participant ID used as the fallback target |
+
+The OpenTelemetry metrics handler additionally increments the `phoss.ap.outbound.mls.special_to_not_reachable` counter.

@@ -1,6 +1,12 @@
 # Releases
 
 v0.11.0 - work in progress
+* Implemented the MLS `MLS_TO` fallback for SMP lookup, following the Peppol Service Provider Operational Guideline on MLS (SPOG, sections 5.1 and 5.4).
+  When acting as C3, an incoming `MLS_TO` is now only accepted if its SPID Main ID **correlates to the sending C2's Main ID** (from the AP certificate `CN`); a non-correlating `MLS_TO` is ignored (redirecting an MLS to a different Service Provider is not allowed) and the default SPID receiver is used.
+  When a custom `MLS_TO` receiver cannot be resolved via SMP, the AP now fires the new `IAPNotificationHandlerSPI.onSpecialMlsToNotReachable()` notification and **falls back to the default SPID** receiver (`0242:<Main ID>`); if even the default SPID is not resolvable, the MLS is queued and retried (per PNP Rule MLS-4) instead of failing permanently. Retries reconstruct the same fallback automatically for `mls_response` transactions.
+  The OpenTelemetry metrics handler exposes a new `phoss.ap.outbound.mls.special_to_not_reachable` counter.
+  Regular business-document sending is unaffected (an unresolvable receiver remains a permanent failure).
+  See [#66](https://github.com/phax/phoss-ap/issues/66) and the [[Message Level Status]] wiki page.
 * Enriched the `IAPLifecycleEventSPI.onInboundMLSCorrelated()` lifecycle callback so integrations get the full context when an MLS is received.
   It now additionally provides the correlated outbound transaction ID, the resolved `EMlsReceptionStatus` (`RECEIVED_AP` / `RECEIVED_AB` / `RECEIVED_RE`), the MLS document ID, and the AS4 reception timestamp.
   The OpenTelemetry metrics handler now also breaks the `phoss.ap.inbound.mls.correlated` counter and the `phoss.ap.mls.roundtrip.duration` histogram down by the new `phoss.ap.mls.reception_status` attribute.
