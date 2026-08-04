@@ -182,4 +182,5 @@ Duplicate detection is protected by unique constraints on `as4_message_id` and `
 ## Open Considerations
 
 - Index strategy for common query patterns (e.g., lookup by AS4 Message ID for reporting API, query failed transactions for retry scheduler, lookup by SBDH Instance ID)
+- The history APIs added in 0.11.0 (`/api/ops/inbound/history`, `/api/ops/outbound/history`) sort by `received_dt` / `created_dt`, for which no index exists — with large active tables, either keep page sizes small or add an index
 - Partitioning strategy if transaction volume is very high

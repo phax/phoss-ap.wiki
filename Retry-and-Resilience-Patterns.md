@@ -53,6 +53,10 @@ Each failed attempt creates a new `inbound_forwarding_attempt` row. The `next_re
 
 Same `SKIP LOCKED` approach as outbound retry — safe for concurrent instances without coordination.
 
+### Manual Replay (since 0.11.0)
+
+Once the automatic retries are exhausted (status `permanently_failed`), forwarding can be re-triggered manually via `POST /api/ops/inbound/{sbdhInstanceID}/replay`. The replay runs through the same forwarding pipeline as a scheduled retry — including circuit breaker, attempt recording and notification handlers — and is not restricted to failed transactions, so it can also re-deliver an already forwarded document. See [[API Specification]].
+
 ---
 
 ## Circuit Breaker for Outbound AS4 Sending

@@ -15,6 +15,16 @@ The REST API is the primary external interface for the Sender Backend (C2, outbo
 - **Recommendation**: Always configure a strong API token in production. Consider augmenting with IP allowlisting or mutual TLS for environments with stricter requirements.
 - **Shutdown protection**: The AP rejects new submissions during graceful shutdown, regardless of valid authentication.
 
+### Operations APIs (since 0.11.0)
+
+The `/api/ops/**` endpoints (see [[API Specification]]) are protected by the same single API token as all other `/api/**` endpoints — there is no separate role or scope for them. They are more powerful than the pure status APIs:
+
+- **Payload download** (`/api/ops/inbound/{sbdhInstanceID}/payload`, `/api/ops/outbound/{sbdhInstanceID}/payload`): returns the complete business document — invoices, orders and comparable sensitive content — over HTTP. Anyone holding the API token can read every stored document, including archived ones.
+- **History listing** (`/api/ops/inbound/history`, `/api/ops/outbound/history`): allows enumerating all active transactions, including sender/receiver participant IDs and error details, without knowing an SBDH Instance ID beforehand.
+- **Replay** (`/api/ops/inbound/{sbdhInstanceID}/replay`): re-delivers an already received document to the Receiver Backend. A caller with the API token can trigger duplicate deliveries; the Receiver Backend must handle repeated documents idempotently.
+
+**Recommendation**: If the operations APIs are not needed, block `/api/ops/**` at the reverse proxy. Where they are used, restrict them to the operations network / dedicated client certificates, and log access to them separately.
+
 ---
 
 ## Input Validation

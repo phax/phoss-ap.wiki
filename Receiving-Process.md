@@ -137,6 +137,8 @@ sequenceDiagram
     end
 ```
 
+Since 0.11.0 the same forwarding run can also be triggered manually for a single transaction via `POST /api/ops/inbound/{sbdhInstanceID}/replay` — see [[API Specification]].
+
 ## Inbound Message Metadata
 
 ### `inbound_transaction` (one row per received document)

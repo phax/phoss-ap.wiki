@@ -1,6 +1,16 @@
 # Releases
 
 v0.11.0 - work in progress
+* Added a new set of **Operations APIs** below `/api/ops` for transaction history auditing, payload inspection and manual re-forwarding:
+  `GET /api/ops/inbound/history` and `GET /api/ops/outbound/history` return the active transactions page-wise and newest first (`offset` / `limit` query parameters, default `0` / `50`);
+  `GET /api/ops/inbound/size` and `GET /api/ops/outbound/size` return the number of active (non-archived) transactions;
+  `GET /api/ops/inbound/{sbdhInstanceID}/payload` and `GET /api/ops/outbound/{sbdhInstanceID}/payload` return the stored raw document as `application/octet-stream` (looking into the archive table as well);
+  `POST /api/ops/inbound/{sbdhInstanceID}/replay` re-forwards an existing inbound transaction through the regular forwarding pipeline.
+  Backing this, `IInboundTransactionManager` and `IOutboundTransactionManager` received the new methods `getAllTransactions (int nOffset, int nLimit)` and `getTransactionCount ()`.
+  The endpoints require the `X-Token` header like all other `/api/**` endpoints, but they expose complete document payloads and can trigger duplicate deliveries to the Receiver Backend — see the [[API Specification]] and [[Security Considerations]] wiki pages.
+  See [#67](https://github.com/phax/phoss-ap/pull/67) / [#69](https://github.com/phax/phoss-ap/pull/69) - thx @dmaus2018
+* The generated OpenAPI document no longer contains the derived `asJson` property in the inbound transaction schema (`InboundTransactionResponse.getAsJson ()` is now marked as hidden).
+  Additionally the `sbdhInstanceID` path variables of the inbound status and "missing C4 country code" endpoints are now named explicitly, so their binding no longer relies on the compiler's `-parameters` flag.
 * Implemented the MLS `MLS_TO` fallback for SMP lookup, following the Peppol Service Provider Operational Guideline on MLS (SPOG, sections 5.1 and 5.4).
   When acting as C3, an incoming `MLS_TO` is now only accepted if its SPID Main ID **correlates to the sending C2's Main ID** (from the AP certificate `CN`); a non-correlating `MLS_TO` is ignored (redirecting an MLS to a different Service Provider is not allowed) and the default SPID receiver is used.
   When a custom `MLS_TO` receiver cannot be resolved via SMP, the AP now fires the new `IAPNotificationHandlerSPI.onSpecialMlsToNotReachable()` notification and **falls back to the default SPID** receiver (`0242:<Main ID>`); if even the default SPID is not resolvable, the MLS is queued and retried (per PNP Rule MLS-4) instead of failing permanently. Retries reconstruct the same fallback automatically for `mls_response` transactions.

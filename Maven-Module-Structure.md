@@ -205,7 +205,7 @@ The Spring Boot application that assembles everything into a runnable deployment
 
 **Contains:**
 - Spring Boot application entry point
-- REST controllers (outbound submit, status queries, inbound reporting API)
+- REST controllers (outbound submit, status queries, inbound reporting API, operations API)
 - AS4 servlet configuration (phase4 Peppol servlet registration)
 - Application configuration (application.properties)
 - Security / authentication (API token handling)

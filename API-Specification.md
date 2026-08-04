@@ -2,7 +2,7 @@
 
 ## Overview
 
-The AP exposes REST APIs for outbound document submission, status queries, and inbound reporting. All APIs are provided via Spring Boot.
+The AP exposes REST APIs for outbound document submission, status queries, inbound reporting, and operational tasks (history, payload retrieval, replay). All APIs are provided via Spring Boot.
 
 ## OpenAPI Specification (since v0.9.2)
 
@@ -428,6 +428,102 @@ Creates, validates, stores and sends both TSR and EUSR reports for the provided 
 
 ---
 
+## Operations APIs (since v0.11.0)
+
+Operational endpoints for transaction history auditing, payload inspection and manual re-forwarding. All of them are located below `/api/ops` and — like every other `/api/**` endpoint — require the `X-Token` header. In the OpenAPI document they are grouped under the `Operations` tag.
+
+These endpoints return full document payloads and can re-trigger delivery to the Receiver Backend, so they are more sensitive than the other query APIs — see [[Security Considerations]] before exposing them beyond the operations team.
+
+See [#69](https://github.com/phax/phoss-ap/pull/69) - thx @dmaus2018
+
+### GET — List Inbound Transaction History
+
+**Path**: `/api/ops/inbound/history`
+
+Returns inbound transactions page-wise, newest first (ordered by `received_dt` descending). Only the active `inbound_transaction` table is queried — already archived transactions are **not** included.
+
+**Query parameters** (optional):
+- `offset` (int, default `0`) — Number of rows to skip. Must be &ge; 0.
+- `limit` (int, default `50`) — Maximum number of rows to return. Must be &ge; 0.
+
+**Response**: List of inbound transactions (same fields as the inbound status response).
+
+Negative `offset` or `limit` values are rejected as an internal error — there is no dedicated `400` mapping. There is no database index on `received_dt`, so keep the page size moderate on large tables.
+
+### GET — Count Inbound Transactions
+
+**Path**: `/api/ops/inbound/size`
+
+Returns the number of rows in the active `inbound_transaction` table as a plain JSON number (e.g. `42`). Archived rows are not counted, so combined with the history endpoint this is the total number of pageable rows.
+
+### GET — Download Inbound Payload
+
+**Path**: `/api/ops/inbound/{sbdhInstanceID}/payload`
+
+Returns the stored raw document bytes of an inbound transaction as `application/octet-stream`. The transaction is looked up in the active `inbound_transaction` table first, and in `inbound_transaction_archive` if it is not found there.
+
+**Path parameters** (required):
+- `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Response**:
+- **200 OK** — The raw document content, read from the configured document storage backend.
+- **404 Not Found** — No transaction with this SBDH Instance ID exists, or the payload could not be read (e.g. the document file was already cleaned up, or the storage backend failed). The underlying cause is logged.
+
+### POST — Replay Inbound Transaction
+
+**Path**: `/api/ops/inbound/{sbdhInstanceID}/replay`
+
+Forces a re-forwarding of an already received inbound transaction to the configured Receiver Backend. The regular forwarding pipeline is used — circuit breaker, forwarding attempt recording, retry scheduling and the lifecycle/notification handlers all behave as for an automatic retry. Log entries of a replay are prefixed with `API Replay: `.
+
+**Path parameters** (required):
+- `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Response**:
+- **200 OK** — Forwarding succeeded. Body: the inbound transaction as re-read after the replay (same fields as the inbound status response).
+- **500 Internal Server Error** — Forwarding failed. Body: the inbound transaction as re-read after the replay, including the error details of the failed attempt.
+- **404 Not Found** — No transaction with this SBDH Instance ID exists.
+
+**Notes**:
+- The document is delivered to the Receiver Backend again — the backend must be able to cope with receiving the same document twice.
+- The lookup includes the archive table, but all state updates (status, forwarding attempt records) are written to the *active* tables only. Replaying an already archived transaction therefore re-forwards the document without updating its stored state.
+
+### GET — List Outbound Transaction History
+
+**Path**: `/api/ops/outbound/history`
+
+Returns outbound transactions page-wise, newest first (ordered by `created_dt` descending). Only the active `outbound_transaction` table is queried — already archived transactions are **not** included.
+
+**Query parameters** (optional):
+- `offset` (int, default `0`) — Number of rows to skip. Must be &ge; 0.
+- `limit` (int, default `50`) — Maximum number of rows to return. Must be &ge; 0.
+
+**Response**: List of outbound transactions (same fields as the outbound status response).
+
+The same restrictions as for the inbound history apply: negative values are rejected as an internal error, and there is no database index on `created_dt`.
+
+### GET — Count Outbound Transactions
+
+**Path**: `/api/ops/outbound/size`
+
+Returns the number of rows in the active `outbound_transaction` table as a plain JSON number (e.g. `42`). Archived rows are not counted.
+
+### GET — Download Outbound Payload
+
+**Path**: `/api/ops/outbound/{sbdhInstanceID}/payload`
+
+Returns the stored raw document bytes of an outbound transaction as `application/octet-stream`. The transaction is looked up in the active `outbound_transaction` table first, and in `outbound_transaction_archive` if it is not found there.
+
+**Path parameters** (required):
+- `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Response**:
+- **200 OK** — The raw document content, read from the configured document storage backend.
+- **404 Not Found** — No transaction with this SBDH Instance ID exists, or the payload could not be read. The underlying cause is logged.
+
+There is no outbound replay endpoint — outbound retries are driven by the retry scheduler (see [[Retry and Resilience Patterns]]).
+
+---
+
 ## Management APIs
 
 ### GET — Status
@@ -485,4 +581,4 @@ When the status endpoint is disabled via `management.status.enabled=false`, the 
 
 - All `/api/*` endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. If the token is not configured, API authentication is disabled.
 - The `/management/*` endpoints do not require API token authentication.
-- All responses are JSON.
+- All responses are JSON, except the Peppol Reporting APIs (XML) and the Operations payload endpoints (raw bytes).
