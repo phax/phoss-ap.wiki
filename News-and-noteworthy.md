@@ -1,6 +1,12 @@
 # Releases
 
 v0.11.0 - work in progress
+* Fixed the **SMP client caching**, so that repeated lookups of the same receiver no longer query the SMP server for every single message.
+  Previously each outbound message created its own `CachingSMPClientReadOnly` with an instance local cache, so a cache hit was impossible.
+  All SMP clients are now created by the new class `SMPClientManager`, which shares one process wide SMP response cache (`SMPClientCache` of peppol-commons 12.6.2) **and** one process wide HTTP connection pool between all SMP clients, so an SMP query no longer needs to establish a new TLS connection either.
+  The cache can be configured via the new properties `peppol.smp.cache.enabled` (default `true`), `peppol.smp.cache.ttl` (default `15m`) and `peppol.smp.cache.max-size` (default `1000` entries per cache) - see [[Configuration Properties]].
+  Note: inbound receiver checks in `peppol.receiver-check.mode=sml` still create one SMP client per message inside phase4 and are therefore not cached yet.
+  See [#68](https://github.com/phax/phoss-ap/issues/68)
 * Added a new set of **Operations APIs** below `/api/ops` for transaction history auditing, payload inspection and manual re-forwarding:
   `GET /api/ops/inbound/history` and `GET /api/ops/outbound/history` return the active transactions page-wise and newest first (`offset` / `limit` query parameters, default `0` / `50`);
   `GET /api/ops/inbound/size` and `GET /api/ops/outbound/size` return the number of active (non-archived) transactions;

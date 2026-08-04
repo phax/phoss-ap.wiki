@@ -80,6 +80,16 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
 * **`peppol.identifier.mode`**: The Peppol identifier validation mode. Either `strict` or `lax`. In `strict` mode (default), all Peppol identifier rules are enforced. In `lax` mode, identifier validation is more lenient. Default is `strict`.
 * **`peppol.revocation.soft-fail`** (since 0.9.0): Global soft-fail mode for certificate revocation checks. When `true`, certificate validation succeeds even if the revocation status cannot be determined (e.g. CRL/OCSP responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`. Default is `false` (hard fail on indeterminate revocation status).
 
+## SMP Client Cache (since 0.11.0)
+
+Outbound SMP lookups (Service Group and Service Metadata queries) are cached in memory and shared between all SMP clients of the process, so that sending many messages to the same receiver only triggers one SMP query per cache period. Only successful responses are cached - failures are always retried. All SMP clients additionally share a single HTTP connection pool.
+
+* **`peppol.smp.cache.enabled`** (since 0.11.0): Enable or disable the in-memory caching of SMP responses. Default is `true`. Set to `false` to query the SMP for every single message (e.g. while testing SMP registration changes).
+* **`peppol.smp.cache.ttl`** (since 0.11.0): Duration after which a cached SMP response is considered expired and is queried again. Default is `15m`. A shorter value picks up SMP changes faster, a longer value reduces the load on the SMP.
+* **`peppol.smp.cache.max-size`** (since 0.11.0): Maximum number of entries per cache (one cache for Service Groups and one for Service Metadata), evicting the least recently used entries first. Values &le; 0 mean no limit. Default is `1000`.
+
+Note: inbound receiver checks with `peppol.receiver-check.mode=sml` are performed inside phase4 and are not covered by this cache.
+
 # <a name="keystores"></a>AS4 Keystore and Truststore
 
 These properties configure the cryptographic material used by phase4 for AS4 message signing, encryption, and certificate validation.
