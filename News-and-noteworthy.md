@@ -1,6 +1,6 @@
 # Releases
 
-v0.11.0 - work in progress
+v0.11.0 - 2026-08-04
 * Fixed the **SMP client caching**, so that repeated lookups of the same receiver no longer query the SMP server for every single message.
   Previously each outbound message created its own `CachingSMPClientReadOnly` with an instance local cache, so a cache hit was impossible.
   All SMP clients are now created by the new class `SMPClientManager`, which shares one process wide SMP response cache (`SMPClientCache` of peppol-commons 12.6.2) **and** one process wide HTTP connection pool between all SMP clients, so an SMP query no longer needs to establish a new TLS connection either.
