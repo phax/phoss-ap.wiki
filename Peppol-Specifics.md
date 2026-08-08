@@ -32,26 +32,36 @@ Peppol mandates the use of a **Standard Business Document Header (SBDH)** as the
 
 For standard XML business documents (e.g., UBL Invoice), the SBDH `<Standard>`, `<TypeVersion>`, and `<Type>` elements are **auto-derived** from the Peppol Document Type Identifier. However, for binary payloads such as PDF documents, these values must be **explicitly provided** because they cannot be inferred from the document type alone.
 
+The deciding factor is the **syntax specific ID** — the part of the document type identifier before the `##`. For XML document types it is `<root NS>::<local name>` (e.g. `urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice`), which yields the SBDH `Standard` and `Type`. Non-XML document types have no such structure (e.g. `urn:peppol:doctype:pdf+xml`), so nothing can be derived — not even the `TypeVersion`, because the underlying parser rejects the whole identifier.
+
+Since 0.11.1 the submission APIs **reject** such a submission with `400` when any of the four parameters below is missing, naming the missing one. Before that, the transmission failed inside phase4 with `Failed to parse payload InputStream to a DOM node` (missing `payloadMimeType`) or with an `INVALID_PARAMETERS` sending result without any exception (missing `sbdhTypeVersion`). See [#70](https://github.com/phax/phoss-ap/issues/70).
+
 The AP supports four optional SBDH override parameters on the raw document submission API:
 
 | Parameter | Purpose | Example value |
 |-----------|---------|---------------|
 | `sbdhStandard` | SBDH `<Standard>` element | `urn:peppol:doctype:pdf+xml` |
 | `sbdhTypeVersion` | SBDH `<TypeVersion>` element | `0` |
-| `sbdhType` | SBDH `<Type>` element | `factur-x` |
+| `sbdhType` | SBDH `<Type>` element | `Invoice` |
 | `payloadMimeType` | MIME type for binary wrapping | `application/pdf` |
+
+The example values above are the ones for the French Factur-X document type `busdox-docid-qns::urn:peppol:doctype:pdf+xml##urn:cen.eu:en16931:2017#conformant#urn:peppol:france:billing:Factur-X:1.0::D22B`, taken verbatim from the example SBDH in *Peppol - France - Solution Architecture 1.3.0*, section 6.1.1.
+
+Note that `TypeVersion` is `0` and **not** `D22B` — i.e. it is *not* the version segment of the document type identifier, unlike for XML document types. This is precisely why the AP does not attempt to derive these values for non-XML document types: there is no mechanical rule, only the governing specification. Always take the values from the specification of the document type you are sending.
 
 When `payloadMimeType` is set:
 - The payload is wrapped as `<BinaryContent>` (base64-encoded) instead of inline XML
-- The `sbdhStandard`, `sbdhTypeVersion`, and `sbdhType` parameters should all be provided
+- The `sbdhStandard`, `sbdhTypeVersion`, and `sbdhType` parameters must all be provided
 - The SBDH is constructed using these explicit values
 
-**Example: Sending a Factur-X PDF**
+Setting `payloadMimeType` for a document type with an **XML** syntax specific ID is still accepted but logs a warning, because the resulting `<BinaryContent>` envelope is most likely not what the receiver expects.
+
+**Example: Sending a French Factur-X PDF**
 ```
 POST /api/outbound/submit/{senderID}/{receiverID}/{docTypeID}/{processID}/{c1CountryCode}
     ?sbdhStandard=urn:peppol:doctype:pdf+xml
     &sbdhTypeVersion=0
-    &sbdhType=factur-x
+    &sbdhType=Invoice
     &payloadMimeType=application/pdf
 
 Body: <raw PDF bytes>

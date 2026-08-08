@@ -51,6 +51,9 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - `sbdhType` — SBDH Type override (e.g., `factur-x`). When omitted, auto-derived from the document type identifier.
 - `payloadMimeType` — MIME type for binary payloads (e.g., `application/pdf`). When set, the payload is treated as binary content and wrapped in `<BinaryContent>` instead of XML.
   When omitted, the payload is treated as XML.
+
+  **Mandatory for non-XML document types**: if the document type identifier has a non-XML syntax specific ID (no `::` separating an XML root namespace URI from a local name — e.g. `urn:peppol:doctype:pdf+xml`), then all four of `payloadMimeType`, `sbdhStandard`, `sbdhTypeVersion` and `sbdhType` must be provided, because none of them can be derived from the document type identifier.
+  Missing ones are rejected with `400` since 0.11.1 — see [Peppol Specifics](Peppol-Specifics#sbdh-parameters-for-non-xml-payloads-eg-factur-x-pdf) and [#70](https://github.com/phax/phoss-ap/issues/70).
 - `custom1`, `custom2`, `custom3` — Optional free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
   Values longer than 255 characters are rejected with `400`.
   Since 0.11.0.
@@ -91,6 +94,8 @@ Requires `outbound.s3.enabled=true` in configuration.
 - `sbdhTypeVersion` (optional) — SBDH TypeVersion override
 - `sbdhType` (optional) — SBDH Type override
 - `payloadMimeType` (optional) — MIME type for binary payloads (e.g., `application/pdf`)
+
+  The four fields above are **mandatory** — and rejected with `400` when missing, since 0.11.1 — if the document type identifier has a non-XML syntax specific ID (e.g. `urn:peppol:doctype:pdf+xml`), exactly like on the `/submit/...` endpoint.
 - `custom1`, `custom2`, `custom3` (optional) — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
   Values longer than 255 characters are rejected with `400`. Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 

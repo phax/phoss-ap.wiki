@@ -1,5 +1,13 @@
 # Releases
 
+v0.11.1 - work in progress
+* The outbound submission APIs now **reject incomplete SBDH parameters for non-XML document types** with a `400` instead of letting the transmission fail deep inside phase4.
+  Document types whose syntax specific ID is not of the form `<root NS>::<local name>` — like `urn:peppol:doctype:pdf+xml`, used by the French Factur-X and the eB2B hybrid document types — carry neither an XML root element namespace URI nor a local name, so phase4 can derive none of the SBDH `Standard`, `TypeVersion` and `Type` values from them, and it must be told explicitly that the payload is not XML.
+  Submitting such a document type without `payloadMimeType` previously failed with `Failed to parse payload InputStream to a DOM node`, and omitting `sbdhTypeVersion` produced an `INVALID_PARAMETERS` sending result with no exception attached at all — up to 0.10.3 both were additionally masked by `A Peppol Reporting item can only be created AFTER sending`.
+  `POST /api/outbound/submit/...` and `POST /api/outbound/submit-s3` now require all four of `payloadMimeType`, `sbdhStandard`, `sbdhTypeVersion` and `sbdhType` for such document types and name the missing one in the error message.
+  Providing a `payloadMimeType` for an XML document type is still accepted, but now logs a warning.
+  See [#70](https://github.com/phax/phoss-ap/issues/70) - thx @RemyMarin
+
 v0.11.0 - 2026-08-05
 * Fixed the **SMP client caching**, so that repeated lookups of the same receiver no longer query the SMP server for every single message.
   Previously each outbound message created its own `CachingSMPClientReadOnly` with an instance local cache, so a cache hit was impossible.
