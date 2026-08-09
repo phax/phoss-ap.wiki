@@ -6,15 +6,16 @@ The sending process handles outbound Peppol document transmission from the Sende
 
 ## Process Steps
 
-1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, pre-built SBD, or S3 reference + metadata). Optionally includes an MLS_TO override. When an S3 reference is provided, the AP fetches the document from the sender's S3 bucket before proceeding.
-2. **Store document and metadata** - The document is written to disk under `storage.outbound.path` and the file path and metadata are persisted to the `outbound_transaction` table in the database.
-3. **Optional verification** - The document is validated via the pluggable verification SPI (`IDocumentVerifier`). If verification fails, the transaction status is set to `rejected`, a notification is triggered, and no sending attempt is made.
-4. **AS4 sending via phase4** - SMP lookup, SBDH creation (if needed, including MLS_TO in SBDH extensions), AS4 message construction, signing, and transmission. The synchronous AS4 receipt is checked. The SMP lookup results are cached in memory across all messages and all receivers (see the [SMP Client Cache](Configuration-Properties#smp-client-cache-since-0110) properties), and all SMP queries share one HTTP connection pool.
-5. **Record sending attempt** - Insert a row into `outbound_sending_attempt` with the outcome (AS4 Message ID, Receipt Message ID, HTTP status code, or error details). Update the parent `outbound_transaction` status accordingly.
-6. **On success: trigger outbound reporting** - The `onSuccessfulAS4Sending` callback triggers Peppol reporting for the outbound transaction.
-7. **On failure: schedule retry** - The transaction is marked for retry. The retry strategy (max attempts, backoff) is defined via customizable Java interfaces.
-8. **On permanent failure: notify** - When max retries are exhausted, the generic notification interface is invoked.
-9. **Receive MLS response (asynchronous)** - At a later point, the remote C3 may send an MLS response back via AS4. The AP receives it, correlates it with the original outbound transaction via the SBDH Instance Identifier, and updates the MLS status (received_ap, received_ab, or received_re).
+1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, raw document with auto-detected document type via DDD, pre-built SBD, or S3 reference + metadata). Optionally includes an MLS_TO override. When an S3 reference is provided, the AP fetches the document from the sender's S3 bucket before proceeding.
+2. **Store document** - The document is written to disk under `storage.outbound.path`; size and SHA-256 hash are computed while streaming.
+3. **Optional verification** - The document is validated via the pluggable verification SPI (`IOutboundDocumentVerifierSPI`) **before** any database record is created. If verification fails, no transaction is created at all, the `onOutboundVerificationRejection` notification is triggered, an error is returned to the caller, and no sending attempt is made.
+4. **Persist transaction** - The file path and metadata are persisted to the `outbound_transaction` table in the database in `pending` state.
+5. **AS4 sending via phase4** - The orchestrator performs the SMP lookup itself (NAPTR resolution + service metadata lookup, guarded by a per-SMP circuit breaker) and hands the resolved endpoint to phase4. phase4 then performs SBDH creation (if needed, including MLS_TO in SBDH extensions), AS4 message construction, signing, and transmission. The synchronous AS4 receipt is checked. If the SMP lookup shows that the receiver is not registered, the transaction is marked as `permanently_failed` without any AS4 sending attempt. The SMP lookup results are cached in memory across all messages and all receivers (see the [SMP Client Cache](Configuration-Properties#smp-client-cache-since-0110) properties), and all SMP queries share one HTTP connection pool.
+6. **Record sending attempt** - Insert a row into `outbound_sending_attempt` with the outcome (AS4 Message ID, Receipt Message ID, HTTP status code, or error details). Update the parent `outbound_transaction` status accordingly.
+7. **On success: trigger outbound reporting** - After a successful send, a Peppol Reporting item is created (via phase4's `createPeppolReportingItemAfterSending`) and stored, and the `onOutboundDocumentSent` lifecycle event is fired. The API response only signals overall success when the reporting item was stored as well.
+8. **On failure: schedule retry** - The transaction is marked for retry. The retry strategy (max attempts, exponential backoff) is defined via the `retry.sending.*` configuration properties.
+9. **On permanent failure: notify** - When max retries are exhausted, the generic notification interface is invoked.
+10. **Receive MLS response (asynchronous)** - At a later point, the remote C3 may send an MLS response back via AS4. The AP receives it, correlates it with the original outbound transaction via the SBDH Instance Identifier, and updates the MLS status (received_ap, received_ab, or received_re).
 
 ## Sequence Diagram: Sending
 
@@ -26,27 +27,31 @@ sequenceDiagram
     participant P4 as phase4
     participant RA as Remote AP (C3)
 
-    SB->>AP: 1. Submit doc (raw+meta, SBD, or S3 ref+meta, optional mlsTo)
-    AP->>DB: 2. Insert into outbound_transaction
+    SB->>AP: 1. Submit doc (raw+meta, auto-detect, SBD, or S3 ref+meta, optional mlsTo)
+    AP->>AP: 2. Store document to disk
+    AP->>AP: 3. Verify doc (optional)
+    note over AP: If verification fails: notify, return error (no DB record)
+
+    AP->>DB: 4. Insert into outbound_transaction (pending)
     DB-->>AP: stored OK
 
-    AP->>AP: 3. Verify doc (optional)
-    note over AP: If rejected: update DB, notify, return error
+    AP->>AP: 5. SMP lookup (cached)
+    note over AP: If receiver not registered: mark permanently_failed, no AS4 attempt
 
-    AP->>P4: 4. Trigger AS4 send
+    AP->>P4: 6. Trigger AS4 send
     P4->>RA: AS4 UserMessage
     RA-->>P4: AS4 Receipt
     P4-->>AP: AS4 result (Receipt MsgID, HTTP status)
 
-    AP->>DB: 5. Insert into outbound_sending_attempt
+    AP->>DB: 7. Insert into outbound_sending_attempt
     AP->>DB: Update outbound_transaction status
 
-    AP-->>SB: API response (queued/not queued + SBDH Instance ID)
-
     opt On success
-        AP->>AP: 6. Trigger outbound reporting callback
+        AP->>AP: 8. Create Peppol Reporting item
         AP->>DB: Store reporting record
     end
+
+    AP-->>SB: API response (Phase4PeppolSendingReport as JSON, HTTP 200 or 422)
 ```
 
 ### Retry Flow (asynchronous, triggered by scheduler)
@@ -58,7 +63,7 @@ sequenceDiagram
     participant P4 as phase4
     participant RA as Remote AP (C3)
 
-    S->>DB: Query outbound_transaction where status = failed
+    S->>DB: Query outbound_transaction where status = failed and next_retry_dt <= now (batched, SKIP LOCKED)
     DB-->>S: list of pending
 
     loop For each failed transaction
@@ -118,7 +123,7 @@ sequenceDiagram
 | sbdh_type_version | SBDH TypeVersion override (e.g. `0`). Null if auto-derived. Set via `sbdhTypeVersion` query parameter on the submit endpoint. |
 | sbdh_type | SBDH Type override (e.g. `factur-x`). Null if auto-derived. Set via `sbdhType` query parameter on the submit endpoint. |
 | payload_mime_type | MIME type for binary payloads (e.g. `application/pdf`). Null for XML payloads. Set via `payloadMimeType` query parameter on the submit endpoint. When set, the payload is wrapped in `<BinaryContent>` instead of being embedded as XML. |
-| status | pending, rejected, sending, sent, failed, permanently_failed |
+| status | pending, rejected, sending, sent, failed, permanently_failed. Note: `rejected` is defined but currently never set for outbound transactions — a verification failure prevents the transaction from being created in the first place. |
 | attempt_count | Total number of sending attempts (default 0) |
 | created_dt | When the transaction was initially created |
 | completed_dt | When the transaction reached its final successful state |
