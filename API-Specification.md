@@ -61,14 +61,13 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 
 **Request body**: The raw business document (e.g., UBL Invoice XML) or binary payload (e.g., PDF bytes when `payloadMimeType` is set)
 
-**Response**:
-- `status` — `queued` or `not_queued`
-- `sbdhInstanceID` — The SBDH Instance Identifier assigned to this transaction (returned regardless of status, so the Sender Backend can use it for tracking)
+**Response**: The document is sent **synchronously** — the response is only returned after the AS4 transmission has finished. The body is the phase4 `Phase4PeppolSendingReport` as JSON, containing among others `sbdhInstanceIdentifier`, `senderId`, `receiverId`, `docTypeId`, `processId`, `countryC1`, `c3SmpUrl`, `c3EndpointUrl`, `as4MessageId`, `sendingResult`, `sendingError`, `sendingDurationMillis`, `overallDurationMillis`, `sendingSuccess` and `overallSuccess`.
 
-**Error cases**:
-- Invalid or missing parameters
-- Document validation failure (if verification is enabled)
-- AP is shutting down (not accepting new messages)
+**Status codes**:
+- **200 OK** — Sent successfully (`overallSuccess` is `true`)
+- **400 Bad Request** — Invalid Peppol identifier (sender, receiver, document type or process), a custom field longer than 255 characters, or a missing SBDH parameter for a non-XML document type. The body is a JSON string with the error message.
+- **404 Not Found** — Sending is disabled in the configuration (`peppol.sending.enabled=false`); empty body
+- **422 Unprocessable Content** — The transaction could not be created (body: a JSON string with the error message), or sending failed (body: the sending report with `overallSuccess` set to `false`). Document validation failures — see [`verification.outbound.enabled`](Configuration-Properties#verification) — end up here as well.
 
 ### POST — Submit Document (from S3 reference)
 
@@ -99,13 +98,13 @@ Requires `outbound.s3.enabled=true` in configuration.
 - `custom1`, `custom2`, `custom3` (optional) — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
   Values longer than 255 characters are rejected with `400`. Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 
-**Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON on success.
+**Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON.
 
-**Error cases**:
-- Outbound S3 submission is disabled (`outbound.s3.enabled=false`)
-- Missing required fields
-- S3 bucket/key not accessible or document not found
-- Invalid Peppol identifiers
+**Status codes**:
+- **200 OK** — Sent successfully
+- **400 Bad Request** — Outbound S3 submission is disabled (`outbound.s3.enabled=false`), a required field is missing, an identifier is invalid, an SBDH parameter for a non-XML document type is missing, the S3 region or bucket configuration is incomplete, or the S3 object could not be fetched
+- **404 Not Found** — Sending is disabled in the configuration; empty body
+- **422 Unprocessable Content** — The transaction could not be created (e.g. outbound verification rejected the document), or sending failed and the body is the sending report
 
 ### POST — Submit Document (pre-built SBD)
 
@@ -113,19 +112,22 @@ Requires `outbound.s3.enabled=true` in configuration.
 
 Submits a complete Standard Business Document (with SBDH already present).
 
-**Parameters** (path or query):
-- `mlsTo` (optional) — Alternative Peppol participant ID to receive MLS responses
-- `custom1`, `custom2`, `custom3` (optional) — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs. Values longer than 255 characters are rejected with `400`.
+**Query parameters** (optional):
+- `mlsTo` — Alternative Peppol participant ID to receive MLS responses
+- `custom1`, `custom2`, `custom3` — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs. Values longer than 255 characters are rejected with `400`.
   Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 
 **Request body**: The complete SBD (SBDH + business document)
 
-**Response**: Same as above (`status` + `sbdhInstanceID`)
+**Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON.
 
 All metadata (sender ID, receiver ID, document type, process, C1 country code) is extracted from the SBDH.
 
-**Error cases**:
-- Document validation failure when verification is enabled — see [`verification.outbound.enabled`](Configuration-Properties#verification) (since 0.9.0)
+**Status codes**:
+- **200 OK** — Sent successfully
+- **400 Bad Request** — The SBD could not be submitted (unparsable SBD, invalid identifiers, custom field longer than 255 characters) or document validation failed when verification is enabled — see [`verification.outbound.enabled`](Configuration-Properties#verification) (since 0.9.0)
+- **404 Not Found** — Sending is disabled in the configuration; empty body
+- **422 Unprocessable Content** — Sending failed; the body is the sending report
 
 ### POST — Submit Document (auto-detect document type) (since v0.2.0)
 
@@ -146,14 +148,13 @@ Submits a raw business document for outbound transmission with automatic documen
 
 **Request body**: The raw business document (e.g., UBL Invoice XML, CII CrossIndustryInvoice XML)
 
-**Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON on success.
+**Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON.
 
-**Error cases**:
-- Empty request body (`400`)
-- Request body is not valid XML (`400`)
-- Unable to determine document type from the XML (`400`) — the document does not match any known Peppol format
-- DDD determined document type but not the process identifier (`400`)
-- Invalid sender or receiver participant ID (`400`)
+**Status codes**:
+- **200 OK** — Sent successfully
+- **400 Bad Request** — Empty request body, body is not valid XML, the document type could not be determined from the XML (the document matches no known Peppol format), DDD determined the document type but no process identifier, an invalid sender or receiver participant ID, a custom field longer than 255 characters, or the transaction could not be created (e.g. outbound verification rejected the document)
+- **404 Not Found** — Sending is disabled in the configuration; empty body
+- **422 Unprocessable Content** — Sending failed; the body is the sending report
 
 **Note**: Unlike the full `/api/outbound/submit/...` endpoint, this endpoint does not support binary payloads or SBDH overrides (`sbdhStandard`, `sbdhTypeVersion`, `sbdhType`, `payloadMimeType`) — it is designed for standard Peppol XML documents where the document type can be inferred from the XML content.
 
@@ -216,9 +217,17 @@ Triggers the creation of a Peppol Reporting record for a previously received inb
 - `sbdhInstanceID` — The SBDH Instance Identifier of the inbound message
 - `c4CountryCode` — Country code of the final receiver (C4)
 
-**Response**:
-- `status` — `ok` or `error`
-- `errorDetails` — Error description if the SBDH Instance ID was not found or reporting was already triggered
+**Response** (200 OK):
+- `transactionID` — Internal ID of the inbound transaction
+- `status` — Always `updated`
+- `message` — `C4 country code set to '<code>'`
+
+**Status codes**:
+- **200 OK** — Country code stored and reporting record created
+- **400 Bad Request** — The transaction already has a C4 country code stored; empty body
+- **404 Not Found** — No inbound transaction with the given SBDH Instance ID; empty body
+
+The response is `200` even if storing the Peppol Reporting item itself failed — such a failure is only logged and passed to the notification handlers, and `reporting_status` then stays `pending`.
 
 **Behavior**:
 1. Looks up the `inbound_transaction` by SBDH Instance ID.
@@ -345,6 +354,10 @@ Returns the MLS-2 SLA report measuring **M3 - M1**: the time between successfull
 
 ## Peppol Reporting APIs
 
+All three endpoints take the reporting period as `{year}/{month}` path variables and require a Peppol Reporting backend to be configured.
+The values are clamped instead of being rejected: a `year` below 2024 is raised to 2024, and a `month` outside 1-12 is moved into that range.
+A period in the future is rejected with `500` and the generic Spring error JSON, because the resulting `IllegalArgumentException` is not mapped to a dedicated status code.
+
 ### GET — Create TSR (Transaction Statistics Report)
 
 **Path**: `/api/reporting/create-tsr/{year}/{month}`
@@ -355,9 +368,9 @@ Creates a TSR (Transaction Statistics Report) for the provided year/month. Retur
 - `year` — The year (e.g., `2026`)
 - `month` — The month (e.g., `3`)
 
-**Response**: TSR XML document (`application/xml`)
-
-**Note**: Requires a Peppol Reporting backend to be configured.
+**Response**:
+- **200 OK** — The TSR XML document (`application/xml`)
+- **500 Internal Server Error** — Body `Failed to read Peppol Reporting backend data`, e.g. when the reporting backend is not reachable
 
 ### GET — Create EUSR (End User Statistics Report)
 
@@ -369,9 +382,9 @@ Creates an EUSR (End User Statistics Report) for the provided year/month. Return
 - `year` — The year (e.g., `2026`)
 - `month` — The month (e.g., `3`)
 
-**Response**: EUSR XML document (`application/xml`)
-
-**Note**: Requires a Peppol Reporting backend to be configured.
+**Response**:
+- **200 OK** — The EUSR XML document (`application/xml`)
+- **500 Internal Server Error** — Body `Failed to read Peppol Reporting backend data`, e.g. when the reporting backend is not reachable
 
 ### GET — Create, Validate, Store and Send Reports
 
@@ -383,9 +396,9 @@ Creates, validates, stores and sends both TSR and EUSR reports for the provided 
 - `year` — The year (e.g., `2026`)
 - `month` — The month (e.g., `3`)
 
-**Response**: XML result (`application/xml`)
-
-**Note**: Requires a Peppol Reporting backend to be configured.
+**Response**: Not a document, but a plain text status line (the content type is nevertheless declared as `application/xml`):
+- **200 OK** — Body `Done - check report storage`; the created reports are in the configured report storage
+- **500 Internal Server Error** — Body `Error creating or sending Peppol Reports`
 
 ---
 
@@ -508,6 +521,8 @@ Returns non-sensitive configuration values, version information, and runtime met
   "version.java": "21.0.2",
   "version.phase4": "4.4.1",
   "version.peppol-commons": "12.4.0",
+  "version.ddd": "0.8.10",
+  "database.type": "POSTGRESQL",
   "peppol.stage": "test",
   "peppol.owner.seatid": "POP000001",
   "peppol.owner.countrycode": "AT",
@@ -524,9 +539,14 @@ Returns non-sensitive configuration values, version information, and runtime met
   "proxy.http.configured": false,
   "proxy.http.username.configured": false,
   "duplicate.detection.as4.mode": "reject",
-  "duplicate.detection.sbdh.mode": "reject"
+  "duplicate.detection.sbdh.mode": "reject",
+  "sentry.enabled": false,
+  "otel.enabled": false,
+  "dns.config.servers": ["/192.168.0.1:53"]
 }
 ```
+
+`startup.datetime`, `peppol.stage` and `peppol.owner.seatid` are only contained if they have a value; all other keys are always present.
 
 When the status endpoint is disabled via `management.status.enabled=false`, the response is:
 
@@ -541,5 +561,7 @@ When the status endpoint is disabled via `management.status.enabled=false`, the 
 ## Notes
 
 - All `/api/*` endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. If the token is not configured, API authentication is disabled.
+  A missing or wrong token results in `401` with the body `{"error":"Invalid or missing API token"}`.
 - The `/management/*` endpoints do not require API token authentication.
 - All responses are JSON, except the Peppol Reporting APIs (XML) and the Operations payload endpoints (raw bytes).
+- The AS4 receiving endpoint is registered at `/as4` by the phase4 servlet — see [[Receiving Process]]. It is not part of these REST APIs and is not protected by the `X-Token` header, because it uses AS4 message level security instead.
