@@ -1,6 +1,17 @@
 # Releases
 
-v0.11.1 - work in progress
+v0.12.0 - work in progress
+* **Breaking change**: the method `InboundTransactionResponse.getAsJson ()` was renamed to `InboundTransactionResponse.toJson ()`.
+  The old name matched the JavaBean getter pattern, so Jackson picked it up as an additional `asJson` property, recursed into the returned ph-json `IJsonObject` and failed with `Could not write JSON: Conversion from type java.lang.String to type java.lang.Byte failed!`.
+  Because of that **all inbound read APIs returned HTTP 500** — `GET /api/inbound/status/{sbdhInstanceID}`, `GET /api/inbound/missing-c4-country-code`, `GET /api/inbound/missing-c4-country-code/{sbdhInstanceID}`, `GET /api/ops/inbound/history`, `POST /api/ops/inbound/{sbdhInstanceID}/replay` and `GET /api/inbound/in-processing` (the latter only as soon as it had rows, which made an idle AP look healthy).
+  The `@Schema (hidden = true)` marker added in 0.11.0 only removed the derived property from the OpenAPI document, but not from the runtime JSON serialization.
+  Outbound APIs were never affected, because `OutboundTransactionResponse` has no such method.
+  The JSON metadata sidecar files written by the filesystem, SFTP and S3 forwarders are unchanged.
+  See [#77](https://github.com/phax/phoss-ap/issues/77) - thx @StefanKert
+* The [[API Specification]] now documents the **actual JSON property names** of the inbound and outbound transaction responses.
+  They are derived from the JavaBean getters, so the internal transaction ID is serialized as `ID` (and not as `id`), the AS4 Message ID of an inbound transaction as `AS4MessageID` (and not as `as4MessageID`), and the two inbound duplicate flags as `duplicateAS4` and `duplicateSBDH` (and not as `isDuplicateAS4` and `isDuplicateSBDH`).
+  The JSON metadata sidecar files written by the filesystem, SFTP and S3 forwarders are not affected and keep using `id`, `as4MessageID`, `isDuplicateAS4` and `isDuplicateSBDH`.
+  Additionally the documented response field lists were aligned with the fields the endpoints really return.
 * The outbound submission APIs now **reject incomplete SBDH parameters for non-XML document types** with a `400` instead of letting the transmission fail deep inside phase4.
   Document types whose syntax specific ID is not of the form `<root NS>::<local name>` — like `urn:peppol:doctype:pdf+xml`, used by the French Factur-X and the eB2B hybrid document types — carry neither an XML root element namespace URI nor a local name, so phase4 can derive none of the SBDH `Standard`, `TypeVersion` and `Type` values from them, and it must be told explicitly that the payload is not XML.
   Submitting such a document type without `payloadMimeType` previously failed with `Failed to parse payload InputStream to a DOM node`, and omitting `sbdhTypeVersion` produced an `INVALID_PARAMETERS` sending result with no exception attached at all — up to 0.10.3 both were additionally masked by `A Peppol Reporting item can only be created AFTER sending`.

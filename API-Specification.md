@@ -53,7 +53,7 @@ Submits a raw business document for outbound transmission. The AP creates the SB
   When omitted, the payload is treated as XML.
 
   **Mandatory for non-XML document types**: if the document type identifier has a non-XML syntax specific ID (no `::` separating an XML root namespace URI from a local name — e.g. `urn:peppol:doctype:pdf+xml`), then all four of `payloadMimeType`, `sbdhStandard`, `sbdhTypeVersion` and `sbdhType` must be provided, because none of them can be derived from the document type identifier.
-  Missing ones are rejected with `400` since 0.11.1 — see [Peppol Specifics](Peppol-Specifics#sbdh-parameters-for-non-xml-payloads-eg-factur-x-pdf) and [#70](https://github.com/phax/phoss-ap/issues/70).
+  Missing ones are rejected with `400` since 0.12.0 — see [Peppol Specifics](Peppol-Specifics#sbdh-parameters-for-non-xml-payloads-eg-factur-x-pdf) and [#70](https://github.com/phax/phoss-ap/issues/70).
 - `custom1`, `custom2`, `custom3` — Optional free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
   Values longer than 255 characters are rejected with `400`.
   Since 0.11.0.
@@ -95,7 +95,7 @@ Requires `outbound.s3.enabled=true` in configuration.
 - `sbdhType` (optional) — SBDH Type override
 - `payloadMimeType` (optional) — MIME type for binary payloads (e.g., `application/pdf`)
 
-  The four fields above are **mandatory** — and rejected with `400` when missing, since 0.11.1 — if the document type identifier has a non-XML syntax specific ID (e.g. `urn:peppol:doctype:pdf+xml`), exactly like on the `/submit/...` endpoint.
+  The four fields above are **mandatory** — and rejected with `400` when missing, since 0.12.0 — if the document type identifier has a non-XML syntax specific ID (e.g. `urn:peppol:doctype:pdf+xml`), exactly like on the `/submit/...` endpoint.
 - `custom1`, `custom2`, `custom3` (optional) — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
   Values longer than 255 characters are rejected with `400`. Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
 
@@ -169,38 +169,28 @@ Returns the current status of a specific outbound transaction. By default only t
 **Query parameters** (optional):
 - `includeArchive` (boolean, default `false`, since 0.9.0) — When `true`, the `outbound_transaction_archive` table is consulted if the transaction is no longer present in the active table. See [#29](https://github.com/phax/phoss-ap/issues/29).
 
-**Response**:
-- `sbdhInstanceID` — Echo of the identifier
+**Response**: The JSON serialization of `OutboundTransactionResponse`. All fields below are always present; those without a value are serialized as `null`.
+- `ID` — Internal transaction ID assigned by the AP
 - `transactionType` — `business_document` or `mls_response`
 - `senderID` — Peppol Participant ID of the sender
 - `receiverID` — Peppol Participant ID of the receiver
 - `docTypeID` — Peppol Document Type Identifier
 - `processID` — Peppol Process Identifier
-- `sourceType` — How the document was submitted: `payload_only` (AP creates SBDH) or `prebuilt_sbd` (SBDH already present)
-- `documentSize` — Size of the document in bytes
-- `documentHash` — SHA-256 hash of the document payload
-- `c1CountryCode` — Country of the sender (C1)
+- `sbdhInstanceID` — Peppol SBDH Instance Identifier
 - `status` — Current transaction status (pending, rejected, sending, sent, failed, permanently_failed)
 - `attemptCount` — Total number of sending attempts so far
-- `createdDT` — When the transaction was created
+- `createdDT` — When the transaction was created (ISO-8601, UTC)
 - `completedDT` — When successfully completed (null if not yet)
 - `reportingStatus` — Whether reporting has been triggered (pending, reported)
 - `nextRetryDT` — Planned date/time of the next sending retry (null unless status is failed)
 - `errorDetails` — Summary error from the last failed attempt (null on success)
-- `mlsTo` — MLS_TO override if set (null otherwise; only for business_document)
 - `mlsStatus` — MLS response reception status: pending, received_ap, received_ab, received_re, not_applicable (only for business_document)
-- `mlsReceivedDT` — When the MLS response was received (null if not yet; only for business_document)
-- `mlsId` — The MLS message ID from the received MLS (null if not yet; only for business_document)
 - `custom1`, `custom2`, `custom3` — Free-text custom fields supplied at submission (null if not set).
   Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
-- `attempts` — List of sending attempts, each with:
-  - `as4MessageID` — AS4 Message ID used for this attempt
-  - `as4Timestamp` — AS4 MessageInfo/Timestamp from this attempt (UTC). MLS Milestone M1 for business documents; M2 for MLS responses.
-  - `receiptMessageID` — AS4 Message ID from the synchronous receipt (null on failure)
-  - `httpStatusCode` — HTTP status code from the AS4 response (null on failure)
-  - `attemptDT` — Date/time of this sending attempt
-  - `attemptStatus` — Outcome of this attempt (success, failed)
-  - `errorDetails` — Error message or reason for failure (null on success)
+
+Note the capitalization of `ID`: the JSON property names are derived from the JavaBean getters, and a name starting with two upper case letters is left untouched.
+
+Data stored on the transaction but **not** contained in this response: source type, document size, document hash, C1 country code, `MLS_TO` target, MLS reception date/time, MLS message ID and the individual sending attempts.
 
 ### GET — List Outbound Transactions In Transmission
 
@@ -208,20 +198,7 @@ Returns the current status of a specific outbound transaction. By default only t
 
 Returns all outbound transactions that are not yet in a final state.
 
-**Response**: List of outbound transactions with summary fields:
-- `sbdhInstanceID` — Peppol SBDH Instance Identifier
-- `transactionType` — `business_document` or `mls_response`
-- `senderID` — Peppol Participant ID of the sender
-- `receiverID` — Peppol Participant ID of the receiver
-- `docTypeID` — Peppol Document Type Identifier
-- `processID` — Peppol Process Identifier
-- `status` — Current transaction status
-- `attemptCount` — Total number of sending attempts so far
-- `createdDT` — When the transaction was created
-- `errorDetails` — Summary error from the last failed attempt (null on success)
-- `mlsStatus` — MLS response reception status (only for business_document)
-- `custom1`, `custom2`, `custom3` — Free-text custom fields supplied at submission (null if not set).
-  Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
+**Response**: List of outbound transactions (same fields as the outbound status response).
 
 This includes transactions with status: `pending`, `sending`, `failed` (awaiting retry). It excludes `rejected`, `sent`, and `permanently_failed`.
 
@@ -261,39 +238,32 @@ Returns the current status of a specific inbound transaction. By default only th
 **Query parameters** (optional):
 - `includeArchive` (boolean, default `false`, since 0.9.0) — When `true`, the `inbound_transaction_archive` table is consulted if the transaction is no longer present in the active table. See [#29](https://github.com/phax/phoss-ap/issues/29).
 
-**Response**:
-- `sbdhInstanceID` — Echo of the identifier
-- `incomingID` — The phase4 Incoming ID
-- `c2SeatID` — Peppol Seat ID of the sending AP (C2)
-- `c3SeatID` — Peppol Seat ID of the receiving AP (C3)
-- `signingCertCN` — Subject CN of the signing certificate
-- `as4MessageID` — The AS4 Message ID from the inbound message
-- `as4Timestamp` — AS4 MessageInfo/Timestamp from the incoming AS4 message (UTC). MLS Milestone M1 for business documents; M2 for MLS messages.
+**Response**: The JSON serialization of `InboundTransactionResponse`. All fields below are always present; those without a value are serialized as `null`.
+- `ID` — Internal transaction ID assigned by the AP
 - `senderID` — Peppol Participant ID of the sender
 - `receiverID` — Peppol Participant ID of the receiver
 - `docTypeID` — Peppol Document Type Identifier
 - `processID` — Peppol Process Identifier
-- `documentSize` — Size of the received SBD in bytes
-- `documentHash` — SHA-256 hash of the received SBD payload
-- `c4CountryCode` — C4 country code (null if not yet reported)
-- `isDuplicateAS4` — Duplicate detected on AS4 Message ID level
-- `isDuplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
+- `AS4MessageID` — The AS4 Message ID from the inbound message
+- `sbdhInstanceID` — Peppol SBDH Instance Identifier
+- `c2SeatID` — Peppol Seat ID of the sending AP (C2). Since 0.10.2.
+- `c3SeatID` — Peppol Seat ID of the receiving AP (C3). Since 0.10.2.
 - `status` — Current transaction status (received, rejected, forwarding, forwarded, forward_failed, permanently_failed)
 - `attemptCount` — Total number of forwarding attempts
-- `receivedDT` — When the message was received
+- `receivedDT` — When the message was received (ISO-8601, UTC)
 - `completedDT` — When successfully completed (null if not yet)
 - `reportingStatus` — Whether reporting has been triggered (pending, reported)
 - `nextRetryDT` — Planned date/time of the next forwarding retry (null unless status is forward_failed)
-- `errorDetails` — Summary error from the last failed forwarding attempt
-- `mlsTo` — MLS_TO target participant ID (from SBDH extension, null if not set)
-- `mlsType` — MLS sending strategy (FAILURE_ONLY or ALWAYS_SEND)
+- `errorDetails` — Summary error from the last failed forwarding attempt (null on success)
+- `c4CountryCode` — C4 country code (null if not yet reported). Since 0.1.3.
+- `duplicateAS4` — Duplicate detected on AS4 Message ID level
+- `duplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
 - `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
-- `mlsOutboundTransactionID` — ID of the outbound transaction representing the MLS sending (null if not yet created)
-- `forwardingAttempts` — List of forwarding attempts, each with:
-  - `attemptDT` — Date/time of this forwarding attempt
-  - `attemptStatus` — Outcome of this attempt (success, failed)
-  - `errorCode` — Machine-readable error code classifying the failure (null on success)
-  - `errorDetails` — Error message or reason for failure (null on success)
+
+Note the naming of `ID`, `AS4MessageID`, `duplicateAS4` and `duplicateSBDH`: the JSON property names are derived from the JavaBean getters, so a name starting with two upper case letters is left untouched, and the `is` prefix of a boolean getter is not part of the name.
+The JSON metadata sidecar files written by the filesystem, SFTP and S3 forwarders contain the same data, but use `id`, `as4MessageID`, `isDuplicateAS4` and `isDuplicateSBDH` instead, and omit all fields without a value.
+
+Data stored on the transaction but **not** contained in this response: phase4 Incoming ID, signing certificate CN, AS4 timestamp, document size, document hash, C1 country code, `MLS_TO` target, MLS type, the ID of the MLS outbound transaction and the individual forwarding attempts.
 
 ### GET — List Inbound Transactions In Processing
 
@@ -301,21 +271,7 @@ Returns the current status of a specific inbound transaction. By default only th
 
 Returns all inbound transactions that are not yet in a final state.
 
-**Response**: List of inbound transactions with summary fields:
-- `sbdhInstanceID` — Peppol SBDH Instance Identifier
-- `as4MessageID` — The AS4 Message ID from the inbound message
-- `incomingID` — The phase4 Incoming ID
-- `senderID` — Peppol Participant ID of the sender
-- `receiverID` — Peppol Participant ID of the receiver
-- `docTypeID` — Peppol Document Type Identifier
-- `processID` — Peppol Process Identifier
-- `status` — Current transaction status
-- `attemptCount` — Total number of forwarding attempts
-- `receivedDT` — When the message was received
-- `reportingStatus` — Whether reporting has been triggered (pending, reported)
-- `errorDetails` — Summary error from the last failed forwarding attempt (null on success)
-- `mlsType` — MLS sending strategy (FAILURE_ONLY or ALWAYS_SEND)
-- `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
+**Response**: List of inbound transactions (same fields as the inbound status response).
 
 This includes transactions with status: `received`, `forwarding`, `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, and `permanently_failed`.
 

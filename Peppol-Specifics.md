@@ -34,7 +34,7 @@ For standard XML business documents (e.g., UBL Invoice), the SBDH `<Standard>`, 
 
 The deciding factor is the **syntax specific ID** — the part of the document type identifier before the `##`. For XML document types it is `<root NS>::<local name>` (e.g. `urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice`), which yields the SBDH `Standard` and `Type`. Non-XML document types have no such structure (e.g. `urn:peppol:doctype:pdf+xml`), so nothing can be derived — not even the `TypeVersion`, because the underlying parser rejects the whole identifier.
 
-Since 0.11.1 the submission APIs **reject** such a submission with `400` when any of the four parameters below is missing, naming the missing one. Before that, the transmission failed inside phase4 with `Failed to parse payload InputStream to a DOM node` (missing `payloadMimeType`) or with an `INVALID_PARAMETERS` sending result without any exception (missing `sbdhTypeVersion`). See [#70](https://github.com/phax/phoss-ap/issues/70).
+Since 0.12.0 the submission APIs **reject** such a submission with `400` when any of the four parameters below is missing, naming the missing one. Before that, the transmission failed inside phase4 with `Failed to parse payload InputStream to a DOM node` (missing `payloadMimeType`) or with an `INVALID_PARAMETERS` sending result without any exception (missing `sbdhTypeVersion`). See [#70](https://github.com/phax/phoss-ap/issues/70).
 
 The AP supports four optional SBDH override parameters on the raw document submission API:
 
