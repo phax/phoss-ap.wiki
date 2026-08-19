@@ -1,6 +1,13 @@
 # Releases
 
 v0.12.0 - work in progress
+* Improved the **End User ID determination for Peppol Reporting** (EUSR), so that a single End User addressed via different Peppol identifier schemes is no longer counted multiple times.
+  The End User ID (C1 when sending, C4 when receiving) is no longer the participant identifier as-is, but is now derived via the new `PeppolEndUserHelper` of peppol-commons 12.8.1 (through the new method `APPeppolReportingHelper.getEffectiveEndUserID (...)`).
+  It unifies the identifier and maps the Belgian VAT numbers (`9925`) onto the Belgian enterprise numbers (`0208`, leading `BE` removed), the German VAT numbers (`9930`) onto the German Electronic Business Addresses (`0246`) and the removed Finnish OVT identifiers (`0037`) onto the Finnish OVT codes (`0216`) - so `9925:BE0123456789` and `0208:0123456789` now count as one single End User.
+  The unification uses the identifier factory selected via `peppol.identifier.mode`, and deployments can add or remove mapping rules via `PeppolEndUserHelper`.
+  Note: End User IDs of previously stored reporting items are not migrated, so a month that was partially recorded with the old logic may still contain both variants.
+  See [phax/peppol-commons#80](https://github.com/phax/peppol-commons/issues/80) and the [[Peppol Specifics]] wiki page.
+* Updated to peppol-commons 12.8.1
 * **Breaking change**: the method `InboundTransactionResponse.getAsJson ()` was renamed to `InboundTransactionResponse.toJson ()`.
   The old name matched the JavaBean getter pattern, so Jackson picked it up as an additional `asJson` property, recursed into the returned ph-json `IJsonObject` and failed with `Could not write JSON: Conversion from type java.lang.String to type java.lang.Byte failed!`.
   Because of that **all inbound read APIs returned HTTP 500** — `GET /api/inbound/status/{sbdhInstanceID}`, `GET /api/inbound/missing-c4-country-code`, `GET /api/inbound/missing-c4-country-code/{sbdhInstanceID}`, `GET /api/ops/inbound/history`, `POST /api/ops/inbound/{sbdhInstanceID}/replay` and `GET /api/inbound/in-processing` (the latter only as soon as it had rows, which made an idle AP look healthy).

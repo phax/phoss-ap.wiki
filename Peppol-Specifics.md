@@ -161,6 +161,24 @@ Peppol requires APs to submit periodic **Transaction Status Reports (TSR)** and 
 - Reporting status is tracked per transaction (`pending` / `reported`)
 - The reporting sender ID is a Peppol Participant ID configured via `peppol.reporting.senderid`
 
+### End User ID determination
+
+The EUSR counts **unique End Users**. The End User is C1 (the sender participant) for outbound transactions and C4 (the receiver participant) for inbound transactions.
+
+Using the participant identifier directly as the End User ID would over-count End Users, because several countries run multiple identifier schemes in parallel that all address the same organisation. phoss AP therefore derives the End User ID via `PeppolEndUserHelper` of peppol-commons (called through `APPeppolReportingHelper.getEffectiveEndUserID (...)`). It unifies the identifier (case insensitive schemes are lower cased) and applies these default mappings:
+
+| Source scheme | Target scheme | Value conversion |
+|---------------|---------------|------------------|
+| `9925` (Belgian VAT number) | `0208` (Belgian enterprise number) | leading `BE` is removed, case insensitive |
+| `9930` (German VAT number) | `0246` (German Electronic Business Address) | unchanged |
+| `0037` (Finnish OVT identifier, removed from the code list) | `0216` (Finnish OVT code) | hyphen inside the Business ID is removed, a missing `0037` prefix is added |
+
+So sending to `9925:BE0123456789` and to `0208:0123456789` counts as one single End User. The resulting End User ID is the URI encoded participant identifier - e.g. `iso6523-actorid-upis::0208:0123456789`.
+
+The identifier factory used for the unification is the one selected via `peppol.identifier.mode`, so identifiers accepted by the AP are unified the same way. Participant identifiers that the identifier factory rejects are used unmodified (and logged as a warning).
+
+Deployments that need additional mappings can adjust them at startup - e.g. from a [[Runtime Extensions]] SPI implementation - via `PeppolEndUserHelper.registerMapping (...)`, `PeppolEndUserHelper.unregisterMapping (...)`, `PeppolEndUserHelper.unregisterAllMappingsOfSourceISO6523Code (...)` and `PeppolEndUserHelper.removeAllMappings ()`. See [peppol-commons issue #80](https://github.com/phax/peppol-commons/issues/80).
+
 **Difference in other networks**: Different or no reporting requirements. Report formats, submission schedules, and required data points would differ.
 
 ---
