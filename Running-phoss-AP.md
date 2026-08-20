@@ -234,6 +234,52 @@ Start:
 docker compose up -d
 ```
 
+### Data Directory
+
+*Since 0.12.0.* The image sets `GLOBAL_DATAPATH=/var/phoss-ap/data/`, so all runtime data — stored
+documents and AS4 dumps — is written below the `/var/phoss-ap/data` volume that the image declares.
+Mount a named volume or a host directory there to keep the data across container recreations.
+
+Before 0.12.0 the image had no such default, and the `global.datapath=generated/` value of the
+bundled `application.properties` was resolved relative to the working directory `/`. Data therefore
+ended up in `/generated` inside the container — outside of every volume, and lost when the container
+was removed. If you are upgrading from an older image and mounted `/var/phoss-ap/data` without also
+setting `GLOBAL_DATAPATH`, check the old location for data first.
+
+### Running as a non-root User
+
+*Since 0.12.0.* The image runs as `root` by default, but can be run as an arbitrary non-root UID, as
+required by Kubernetes namespaces enforcing the `restricted` PodSecurity profile and by OpenShift:
+
+```bash
+docker run -d --name phoss-ap -p 8080:8080 \
+  --user 10001:0 \
+  -e PHOSSAP_JDBC_URL=jdbc:postgresql://host.docker.internal:5432/phoss-ap \
+  -e PHOSSAP_JDBC_USER=peppol \
+  -e PHOSSAP_JDBC_PASSWORD=peppol \
+  phelger/phoss-ap
+```
+
+The Kubernetes equivalent:
+
+```yaml
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+```
+
+`/app.jar` is world readable, and `/ext` and `/var/phoss-ap/data` are group owned by GID 0 with the
+group permissions mirroring the owner permissions — GID 0 is the group Kubernetes uses when
+`runAsGroup` is not set. Run with that group (`--user <uid>:0` in Docker) or make the mounted data
+volume writable for the pod in another way, e.g. via `fsGroup`.
+
+A **bind-mounted** host directory keeps its host ownership, so it must be writable for the UID the
+container runs as. This does not apply to named volumes, which inherit the ownership from the image.
+
 ---
 
 ## Extensions and Custom Drivers
