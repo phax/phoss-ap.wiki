@@ -49,6 +49,19 @@ Analogous to outbound, configured via:
 
 Each failed attempt creates a new `inbound_forwarding_attempt` row. The `next_retry_dt` on the parent `inbound_transaction` is updated accordingly.
 
+---
+
+## Deferred Verification Retry (since v0.12.0)
+
+With `verification.verifier-fail-mode=deferred`, an inbound document whose verifier backend service was unavailable is parked in status `verification_deferred` instead of being rejected. The same scheduler cycle that drives the forwarding retries also re-verifies these documents.
+
+- Selection: `status = verification_deferred AND next_retry_dt <= NOW()`, batched with `FOR UPDATE SKIP LOCKED` — like the forwarding retry.
+- Schedule: a **fixed** interval (`verification.deferred.retry-interval`, default `5m`) instead of exponential backoff — the AP is waiting for a service to come back, not backing off from a rejecting peer.
+- Bound: a wall-clock deadline (`verification.deferred.max-duration`, default `12h`, relative to `received_dt`) instead of an attempt counter. When it is exceeded, the document is rejected and the negative MLS is sent, so C2 always gets a final answer.
+- The forwarding `attempt_count` is deliberately **not** touched by a deferral, so a long verifier outage does not consume the forwarding retry budget.
+
+Once the verifiers accept the document, the processing continues where it was interrupted — MLS correlation, forwarding to C4 and the positive MLS to C2.
+
 ### Multi-Instance Safety
 
 Same `SKIP LOCKED` approach as outbound retry — safe for concurrent instances without coordination.

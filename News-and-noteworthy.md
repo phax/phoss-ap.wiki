@@ -1,6 +1,25 @@
 # Releases
 
 v0.12.0 - work in progress
+* **BREAKING — `IInboundDocumentVerifierSPI.verifyInboundDocument (...)` returns the new `VerificationOutcome` instead of `@Nullable MlsOutcome`.**
+  `MlsOutcome` is the MLS *response* DTO; using it to say "I could not check this document" required a `REJECTION` response code for something that is not a rejection.
+  The new return type states the three cases explicitly: `VerificationOutcome.passed ()`, `VerificationOutcome.rejected (aMlsOutcome)` (its issues still flow into the MLS response; there is also a message-only variant without MLS details) and `VerificationOutcome.serviceUnavailable (sMessage)` for "the verifier backend service was unavailable, so nothing was verified".
+  The latter is deliberately **not** a rejection of the document any more - see the fail mode below.
+  Migration: `return null` becomes `return VerificationOutcome.passed ()`, `return MlsOutcome.rejection (...)` becomes `return VerificationOutcome.rejected (MlsOutcome.rejection (...))`. `MlsOutcome` itself is unchanged.
+  The SPI additionally got a `getVerifierName ()` method with a default implementation returning the local class name. That name is used in log messages, in the transaction `error_details` and in the generated MLS response, so a verifier can now present a stable name independent of its class name.
+* Added a configurable **fail mode for unavailable inbound document verifiers**, controlled by the new `verification.verifier-fail-mode` property:
+  `closed` (default, unchanged behaviour) rejects the document and sends a negative MLS to C2;
+  `open` forwards the unverified document to C4 and logs a warning per document (the `onInboundVerificationAccepted` callback is deliberately not fired, because nothing was verified);
+  `deferred` parks the document in the new inbound status `verification_deferred` and re-verifies it later, without sending an MLS in the meantime.
+  All registered verifiers are now evaluated before the fail mode is applied, so an explicit **rejection always wins over an unavailability** - previously the first failing verifier ended the evaluation.
+  In `deferred` mode the re-verification runs in the regular retry scheduler cycle every `verification.deferred.retry-interval` (default `5m`); after `verification.deferred.max-duration` (default `12h`, relative to the reception of the document) the document is rejected anyway, so that C2 always gets a final answer.
+  Once the verification passes, the processing continues exactly where it was interrupted: an incoming MLS is correlated with its outbound transaction, the document is forwarded to C4 and the positive MLS is sent to C2.
+  The **forwarding attempt count is never modified by a deferral** - deferred verification and forwarding retries are counted and scheduled independently.
+  `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually. Unlike the replay endpoint it does not look into the archive.
+  New status `verification_deferred` (no DB migration needed - the `status` column is untyped text) is included in `GET /api/inbound/in-processing`.
+  See [#71](https://github.com/phax/phoss-ap/issues/71) and [#72](https://github.com/phax/phoss-ap/pull/72) - thx @dmaus2018, and the [[Receiving Process]] wiki page.
+* The built-in `PhormDocumentVerifier` now reports a **failed phorm call as "service unavailable"** instead of rejecting the document with `BUSINESS_RULE_VIOLATION_FATAL`.
+  With the default fail mode `closed` the outcome is unchanged (the document is rejected), but the reason code is now `FAILURE_OF_DELIVERY` and the new fail modes work out of the box for the shipped verifier.
 * Improved the **End User ID determination for Peppol Reporting** (EUSR), so that a single End User addressed via different Peppol identifier schemes is no longer counted multiple times.
   The End User ID (C1 when sending, C4 when receiving) is no longer the participant identifier as-is, but is now derived via the new `PeppolEndUserHelper` of peppol-commons 12.8.1 (through the new method `APPeppolReportingHelper.getEffectiveEndUserID (...)`).
   It unifies the identifier and maps the Belgian VAT numbers (`9925`) onto the Belgian enterprise numbers (`0208`, leading `BE` removed), the German VAT numbers (`9930`) onto the German Electronic Business Addresses (`0246`) and the removed Finnish OVT identifiers (`0037`) onto the Finnish OVT codes (`0216`) - so `9925:BE0123456789` and `0208:0123456789` now count as one single End User.

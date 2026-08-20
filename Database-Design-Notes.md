@@ -106,13 +106,13 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | c4_country_code | char(2) | yes | Country of the final receiver (C4), set via reporting |
 | is_duplicate_as4 | boolean | no | Duplicate detected on AS4 Message ID level (default false) |
 | is_duplicate_sbdh | boolean | no | Duplicate detected on SBDH Instance Identifier level (default false) |
-| status | text | no | received, rejected, forwarding, forwarded, forward_failed, permanently_failed |
-| attempt_count | int | no | Total number of forwarding attempts so far (default 0) |
+| status | text | no | received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed |
+| attempt_count | int | no | Total number of **forwarding** attempts so far (default 0). Deliberately not touched by a deferred verification |
 | received_dt | timestamptz | no | When the message was received via AS4 |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
 | reporting_status | text | no | Whether reporting record has been created (pending, reported) |
-| next_retry_dt | timestamptz | yes | Planned date/time of the next forwarding retry (set when status is `forward_failed`, cleared on success or permanent failure) |
-| error_details | text | yes | Summary error from the last failed forwarding attempt |
+| next_retry_dt | timestamptz | yes | Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`), cleared on success or permanent failure |
+| error_details | text | yes | Summary error from the last failed forwarding attempt, or the reason of a deferred verification (`VERIFIER_UNAVAILABLE [...]`) or of a verification rejection (`VERIFICATION_REJECTED [...]`) |
 | mls_to | text | yes | MLS_TO target participant ID extracted from SBDH extension |
 | mls_type | text | no | MLS sending strategy active at time of reception: FAILURE_ONLY or ALWAYS_SEND |
 | mls_response_code | text | yes | MLS response code to be sent or already sent: RE, AP, AB |

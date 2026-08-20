@@ -71,6 +71,8 @@ Both outbound and inbound documents can optionally be verified before further pr
 
 The verification step is optional — if no plugin is configured, processing continues without verification. Multiple verification plugins can be chained; the first rejecting inbound verifier wins (fail-fast).
 
+**Since v0.12.0**, `verifyInboundDocument` returns a `VerificationOutcome` (`passed` / `rejected` / `serviceUnavailable`) instead of a `@Nullable MlsOutcome`, so an inbound verifier can report that its backend service is **unavailable** without pretending to reject the document. That is not a verdict about the document: the remaining verifiers are still evaluated (a real rejection wins over an unavailability), and the configured `verification.verifier-fail-mode` (`closed` / `open` / `deferred`) decides whether the document is rejected, forwarded unverified, or parked in the new status `verification_deferred` for a later re-verification. See [[Receiving Process]] for the full flow.
+
 ### Built-in Validation Service Integration
 
 The `phoss-ap-validation` module provides a built-in verification implementation that calls the "phorm Validation Service". It uses the `/api/dd_and_validate/` endpoint which auto-detects the document type and validates it against the appropriate Peppol BIS rules. The validation response is parsed via `PhiveJsonHelper.getAsValidationResultList` from the phive library. For inbound documents, `PhiveToMlsMapper` maps the phive `ValidationResultList` to a detailed `MlsOutcome`. For outbound documents, any phive error rejects the document with `ESuccess.FAILURE`.

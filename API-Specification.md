@@ -257,13 +257,13 @@ Returns the current status of a specific inbound transaction. By default only th
 - `sbdhInstanceID` — Peppol SBDH Instance Identifier
 - `c2SeatID` — Peppol Seat ID of the sending AP (C2). Since 0.10.2.
 - `c3SeatID` — Peppol Seat ID of the receiving AP (C3). Since 0.10.2.
-- `status` — Current transaction status (received, rejected, forwarding, forwarded, forward_failed, permanently_failed)
+- `status` — Current transaction status (received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed)
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received (ISO-8601, UTC)
 - `completedDT` — When successfully completed (null if not yet)
 - `reportingStatus` — Whether reporting has been triggered (pending, reported)
-- `nextRetryDT` — Planned date/time of the next forwarding retry (null unless status is forward_failed)
-- `errorDetails` — Summary error from the last failed forwarding attempt (null on success)
+- `nextRetryDT` — Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`)
+- `errorDetails` — Summary error from the last failed forwarding attempt, or the reason of a deferred verification (`VERIFIER_UNAVAILABLE [...]`) or of a verification rejection (`VERIFICATION_REJECTED [...]`); null on success
 - `c4CountryCode` — C4 country code (null if not yet reported). Since 0.1.3.
 - `duplicateAS4` — Duplicate detected on AS4 Message ID level
 - `duplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
@@ -282,7 +282,7 @@ Returns all inbound transactions that are not yet in a final state.
 
 **Response**: List of inbound transactions (same fields as the inbound status response).
 
-This includes transactions with status: `received`, `forwarding`, `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, and `permanently_failed`.
+This includes transactions with status: `received`, `verification_deferred` (awaiting re-verification, since 0.12.0), `forwarding` and `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, and `permanently_failed`.
 
 ### GET — List Inbound Transactions Missing C4 Country Code (since v0.1.3)
 
@@ -460,6 +460,25 @@ Forces a re-forwarding of an already received inbound transaction to the configu
 **Notes**:
 - The document is delivered to the Receiver Backend again — the backend must be able to cope with receiving the same document twice.
 - The lookup includes the archive table, but all state updates (status, forwarding attempt records) are written to the *active* tables only. Replaying an already archived transaction therefore re-forwards the document without updating its stored state.
+
+### POST — Re-verify and Forward Inbound Transaction (since v0.12.0)
+
+**Path**: `/api/ops/inbound/{sbdhInstanceID}/reverify-and-forward`
+
+Manually resumes an inbound transaction whose verification was deferred (status `verification_deferred`), without waiting for the next scheduled re-verification. All registered inbound document verifiers are evaluated again against the stored payload; if they all accept the document, the processing continues where it was interrupted — an incoming MLS is correlated, the document is forwarded to C4 and the positive MLS is sent to C2. Log entries are prefixed with `API ReverifyAndForward: `.
+
+**Path parameters** (required):
+- `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Response**:
+- **200 OK** — The document was verified and forwarded. Body: the inbound transaction as re-read afterwards (same fields as the inbound status response).
+- **500 Internal Server Error** — The verification failed, is still deferred, or the forwarding failed. Body: the inbound transaction as re-read afterwards, including its error details.
+- **404 Not Found** — No active transaction with this SBDH Instance ID exists.
+
+**Notes**:
+- Unlike the replay endpoint, the lookup does **not** include the archive table — an archived transaction is done.
+- The endpoint can be called for a transaction in any state. For a document that was already forwarded, this results in a second delivery to the Receiver Backend.
+- If a verifier is still unavailable, the transaction stays in `verification_deferred` (or is rejected once `verification.deferred.max-duration` is exceeded) and the endpoint returns 500.
 
 ### GET — List Outbound Transaction History
 

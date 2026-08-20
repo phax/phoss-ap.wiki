@@ -452,10 +452,17 @@ Per-C3 circuit breaker for outbound AS4 sending. Implemented in-memory using Fai
 
 * **`verification.outbound.enabled`**: Enable or disable optional verification of outbound documents before AS4 sending. Default is `false`.
 * **`verification.inbound.enabled`**: Enable or disable optional verification of inbound documents before forwarding. Default is `false`.
+* **`verification.verifier-fail-mode`** (since v0.12.0): What to do when an **inbound** document verifier cannot make a verdict, because its backend service is unavailable (connection refused, HTTP 5xx, timeout). Possible values:
+  * `closed` (default) — the document is rejected and a negative MLS (RE) is sent to C2. This is the behaviour of all versions before v0.12.0.
+  * `open` — the unverified document is forwarded to C4 and a warning is logged for every such document. The `onInboundVerificationAccepted` lifecycle callback is deliberately **not** fired, because nothing was verified.
+  * `deferred` — the transaction is set to status `verification_deferred` and re-verified later; no MLS is sent while the verification is deferred.
+  The mode is only applied to unavailable verifier services. A verifier that inspected the document and rejected it always leads to a rejection.
+* **`verification.deferred.retry-interval`** (since v0.12.0): Only used with `verification.verifier-fail-mode=deferred`. The interval between two re-verification attempts. Default is `5m`.
+* **`verification.deferred.max-duration`** (since v0.12.0): Only used with `verification.verifier-fail-mode=deferred`. The maximum duration — relative to the reception of the document — for which the verification may be deferred. Afterwards the document is rejected and a negative MLS is sent to C2, so that C2 finally gets an answer. Default is `12h`.
 * **`verification.phorm.url`**: Base URL of the phorm Validation Service used for document verification (e.g. `http://localhost:8080`). Default is `http://localhost:8080`.
 * **`verification.phorm.token`**: The `X-Token` header value required by the phorm Validation Service for authentication. If empty, no token is sent.
 
-The built-in verification implementation (`phoss-ap-validation` module) calls the phorm Validation Service's `/api/dd_and_validate/` endpoint. The service auto-detects the document type and validates it against Peppol BIS rules. If the overall validation conformance is `INVALID`, the document is rejected. Custom verification logic can also be provided via the pluggable `IDocumentVerifier` SPI.
+The built-in verification implementation (`phoss-ap-validation` module) calls the phorm Validation Service's `/api/dd_and_validate/` endpoint. The service auto-detects the document type and validates it against Peppol BIS rules. If the overall validation conformance is `INVALID`, the document is rejected. If the phorm service cannot be called at all (HTTP error, timeout, connection refused), the document is **not** rejected since v0.12.0 — the service is reported as unavailable and `verification.verifier-fail-mode` decides what happens. Custom verification logic can also be provided via the pluggable `IDocumentVerifier` SPI.
 
 # <a name="mls"></a>MLS Configuration
 

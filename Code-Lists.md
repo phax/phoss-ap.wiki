@@ -51,6 +51,7 @@ Lifecycle status of an inbound transaction.
 |------|-------|-------|-------------|
 | Received | `received` | No | Received via AS4 and stored in DB, awaiting processing |
 | Rejected | `rejected` | Yes | Failed optional verification — no forwarding attempt will be made |
+| Verification Deferred | `verification_deferred` | No | A document verifier was unavailable — scheduled for re-verification (since v0.12.0) |
 | Forwarding | `forwarding` | No | Forwarding to Receiver Backend (C3) is currently in progress |
 | Forwarded | `forwarded` | Yes | Successfully forwarded to Receiver Backend (C3) |
 | Forward Failed | `forward_failed` | No | Last forwarding attempt failed — scheduled for retry |

@@ -119,6 +119,10 @@ MLS response transactions follow the same retry logic as business document trans
 > A `null` return (or any non-`REJECTION` outcome) means the verifier passes; a non-`null` `MlsOutcome` with response code `REJECTION` causes rejection and the contained `MlsOutcomeIssue` entries flow into the MLS line responses.
 > See [News and noteworthy](News-and-noteworthy#v0100---unreleased) for the migration note.
 
+> **Breaking change in v0.12.0.** `verifyInboundDocument` returns `VerificationOutcome` instead of `@Nullable MlsOutcome`.
+> `VerificationOutcome.rejected (aMlsOutcome)` keeps the issue mapping described here unchanged; `VerificationOutcome.serviceUnavailable (sMessage)` states that the document could not be inspected at all, which is handled per `verification.verifier-fail-mode` and is never an implicit rejection.
+> For a rejection without MLS details — and for an unavailability that ends up as a rejection — the AP generates a single `FD` line response naming the verifier.
+
 Rejection MLS responses now contain a line response per failed validation entry instead of a single generic `BV`/`NA` placeholder. Issues are grouped by `errorField` into MLS line responses (one line response per distinct error field).
 
 Verifier implementations decide the status reason of each issue. The bundled `PhormDocumentVerifier` in `phoss-ap-validation` maps phive `ValidationResultList`s to `MlsOutcome` via `PhiveToMlsMapper`:

@@ -11,6 +11,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 3. **Store document and metadata** - The document is written to disk under `storage.inbound.path` and the file path, metadata, phase4 Incoming ID, and MLS configuration (MLS_TO from SBDH extension, MLS_TYPE from instance config) are persisted to the `inbound_transaction` table in the database.
 4. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
 5. **Optional verification** - The received document is validated via the pluggable verification SPI (`IInboundDocumentVerifierSPI`). By default, the `phoss-ap-validation` module calls the phorm Validation Service to validate the document against Peppol BIS rules. If verification fails, the transaction status is set to `rejected`, a notification is triggered, an MLS response with code RE (Rejection) is sent back to C2 asynchronously (not when the received document is itself an MLR or MLS), and no forwarding attempt is made. The AS4 receipt returned to C2 is still positive in this case. The MLS response carries the verifier's detailed issues (`SV` / `BV` / `BW`) — see [[Message Level Status#verifier-driven-issue-mapping-since-v0100|Message Level Status — verifier-driven issue mapping]].
+   All registered verifiers are evaluated; the first explicit **rejection** wins immediately and always takes precedence over an unavailable verifier. Since v0.12.0, a verifier whose backend service is **unavailable** (connection refused, HTTP 5xx, timeout) is not treated as a rejection — see [Deferred verification](#deferred-verification-since-v0120) below.
 6. **Incoming MLS correlation** - If the received document is itself an MLS, it is parsed as a UBL ApplicationResponse and correlated to the original outbound transaction via its reference ID (the SBDH Instance ID of the original business document) — see the [MLS Reception Flow](Sending-Process#mls-reception-flow-asynchronous-initiated-by-remote-c3) on the Sending Process page. The MLS then continues through the regular forwarding step below like any other document.
 7. **Forward to Receiver Backend** - Deliver the SBD via the forwarding mode configured by the `forwarding.mode` property:
    - `http_post_async` — HTTP POST (async reporting)
@@ -144,6 +145,29 @@ sequenceDiagram
 
 Since 0.11.0 the same forwarding run can also be triggered manually for a single transaction via `POST /api/ops/inbound/{sbdhInstanceID}/replay` — see [[API Specification]].
 
+## Deferred Verification (since v0.12.0)
+
+An inbound document verifier can fail in two fundamentally different ways: it can **inspect the document and reject it** (malware found, invalid document), or it can **not inspect the document at all**, because its backend service is unavailable (ICAP connection refused, phorm HTTP 5xx, timeout). Before v0.12.0 both cases were treated as a rejection, so a verifier outage produced permanent negative MLS responses for perfectly valid documents.
+
+A verifier signals unavailability by returning `VerificationOutcome.serviceUnavailable (sMessage)`. What happens then is controlled by `verification.verifier-fail-mode`:
+
+| Mode | Behaviour |
+|------|-----------|
+| `closed` (default) | Like a rejection: status `rejected`, negative MLS (RE) to C2. The pre-v0.12.0 behaviour. |
+| `open` | The unverified document is forwarded to C4; a warning is logged per document. The `onInboundVerificationAccepted` callback is not fired. |
+| `deferred` | Status `verification_deferred`, `next_retry_dt` set, **no MLS sent yet**. |
+
+In `deferred` mode:
+
+- The retry scheduler picks the transaction up every `verification.deferred.retry-interval` (default `5m`) and re-runs **all** verifiers against the stored payload.
+- Once they accept, the processing continues exactly where it was interrupted: an incoming MLS is correlated with its outbound transaction, the document is forwarded to C4 and the positive MLS is sent to C2.
+- If a verifier rejects the document on a later attempt, it is rejected as usual, including the negative MLS.
+- If the verifiers are still unavailable `verification.deferred.max-duration` (default `12h`) after the document was received, the document is rejected and the negative MLS is sent — C2 always gets a final answer.
+- The **forwarding** `attempt_count` is never modified by a deferral; deferred verification and forwarding retries are counted and scheduled independently.
+- `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually.
+
+The AS4 receipt returned to C2 at reception time is positive in all three modes — the document was received correctly, it just could not be verified yet.
+
 ## Inbound Message Metadata
 
 ### `inbound_transaction` (one row per received document)
@@ -168,13 +192,13 @@ Since 0.11.0 the same forwarding run can also be triggered manually for a single
 | c4_country_code | Country of the final receiver (C4), set via reporting |
 | is_duplicate_as4 | Duplicate detected on AS4 Message ID level |
 | is_duplicate_sbdh | Duplicate detected on SBDH Instance Identifier level |
-| status | received, rejected, forwarding, forwarded, forward_failed, permanently_failed |
-| attempt_count | Total number of forwarding attempts (default 0) |
+| status | received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed |
+| attempt_count | Total number of **forwarding** attempts (default 0) — a deferred verification does not change it |
 | received_dt | When the message was received via AS4 |
 | completed_dt | When the transaction reached its final successful state |
 | reporting_status | Whether reporting record has been created (pending, reported) |
-| next_retry_dt | Planned date/time of the next forwarding retry (null unless status is forward_failed) |
-| error_details | Summary error from the last failed forwarding attempt |
+| next_retry_dt | Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`) |
+| error_details | Summary error from the last failed forwarding attempt, or the reason of a deferred verification / verification rejection |
 | mls_to | MLS_TO target participant ID (from SBDH extension) |
 | mls_type | MLS sending strategy at time of reception (FAILURE_ONLY, ALWAYS_SEND) |
 | mls_response_code | MLS response code sent or to be sent (RE, AP, AB) |
