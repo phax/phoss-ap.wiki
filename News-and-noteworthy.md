@@ -1,6 +1,8 @@
 # Releases
 
 v0.12.0 - work in progress
+* Added a minimal **root page** (`index.html`) to the web application, so that opening the AP base URL in a browser no longer results in a "Whitelabel Error Page".
+  It briefly states that the AP has no user interface and links to `/management/status`, `/actuator/health` and the OpenAPI specification at `/openapi/v3/api-docs`.
 * Improved the **End User ID determination for Peppol Reporting** (EUSR), so that a single End User addressed via different Peppol identifier schemes is no longer counted multiple times.
   The End User ID (C1 when sending, C4 when receiving) is no longer the participant identifier as-is, but is now derived via the new `PeppolEndUserHelper` of peppol-commons 12.8.1 (through the new method `APPeppolReportingHelper.getEffectiveEndUserID (...)`).
   It unifies the identifier and maps the Belgian VAT numbers (`9925`) onto the Belgian enterprise numbers (`0208`, leading `BE` removed), the German VAT numbers (`9930`) onto the German Electronic Business Addresses (`0246`) and the removed Finnish OVT identifiers (`0037`) onto the Finnish OVT codes (`0216`) - so `9925:BE0123456789` and `0208:0123456789` now count as one single End User.
