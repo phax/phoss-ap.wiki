@@ -165,6 +165,7 @@ In `deferred` mode:
 - If the verifiers are still unavailable `verification.deferred.max-duration` (default `12h`) after the document was received, the document is rejected and the negative MLS is sent — C2 always gets a final answer.
 - The **forwarding** `attempt_count` is never modified by a deferral; deferred verification and forwarding retries are counted and scheduled independently.
 - `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually.
+- Every deferral fires `IAPNotificationHandlerSPI.onInboundVerificationDeferred (sTransactionID, sSbdhInstanceID, sVerifierName, aNextRetryDT, sErrorDetails)` and increments the `phoss.ap.inbound.verification.deferred` OTel counter — including every unsuccessful re-verification. **Alert on this**: the deferral window only helps if somebody fixes the verifier inside it. When the maximum duration is exceeded, the regular `onInboundVerificationRejection (...)` fires instead.
 
 The AS4 receipt returned to C2 at reception time is positive in all three modes — the document was received correctly, it just could not be verified yet.
 

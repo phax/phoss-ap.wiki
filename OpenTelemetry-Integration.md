@@ -77,7 +77,7 @@ The AP exposes two complementary SPI interfaces in `phoss-ap-api`. The OTel modu
 
 | SPI | Purpose | When to implement |
 |---|---|---|
-| `IAPNotificationHandlerSPI` | **Failure** callbacks: verification rejections, inbound duplicate rejections, MLS correlation errors, permanent forwarding/sending failures, reporting failures, unexpected exceptions. | Error trackers (Sentry-like): per-failure grouping, alerting, stack traces. |
+| `IAPNotificationHandlerSPI` | **Failure** callbacks: verification rejections, deferred verifications, inbound duplicate rejections, MLS correlation errors, permanent forwarding/sending failures, reporting failures, unexpected exceptions. | Error trackers (Sentry-like): per-failure grouping, alerting, stack traces. |
 | `IAPLifecycleEventSPI` | **Positive** lifecycle events: inbound received/verified/forwarded, MLS correlated (with round-trip duration), outbound accepted/verified/sent (with sending duration + attempts), reporting success, retry/archival/cleanup scheduler cycles (with duration + item count). | Observability backends (OTel-like): throughput counters, SLA histograms, dashboards. |
 
 The split is deliberate: positive lifecycle events do not belong in an error tracker (cost and noise). Adding the lifecycle SPI is fully additive — existing notification handlers are unaffected.
@@ -91,6 +91,7 @@ All metrics use the `phoss.ap.*` namespace. Metric names follow OpenTelemetry se
 | Metric | Instrument | Unit | Description |
 |---|---|---|---|
 | `phoss.ap.inbound.verification.rejections` | counter | `{transaction}` | Inbound transactions rejected by verification |
+| `phoss.ap.inbound.verification.deferred` | counter | `{document}` | Inbound documents whose verification was deferred, because a verifier made no verdict (since v0.12.0). Incremented on **every** deferral, i.e. also on every unsuccessful re-verification — a rising counter means a verifier needs attention |
 | `phoss.ap.outbound.verification.rejections` | counter | `{document}` | Outbound documents rejected by verification before sending |
 | `phoss.ap.inbound.receiver.not_serviced` | counter | `{message}` | Inbound messages whose receiver is not serviced by this AP |
 | `phoss.ap.inbound.mls.correlation_errors` | counter | `{message}` | Inbound MLS messages that could not be correlated to an outbound transaction |

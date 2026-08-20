@@ -18,6 +18,11 @@ v0.12.0 - work in progress
   `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually. Unlike the replay endpoint it does not look into the archive.
   New status `verification_deferred` (no DB migration needed - the `status` column is untyped text) is included in `GET /api/inbound/in-processing`.
   See [#71](https://github.com/phax/phoss-ap/issues/71) and [#72](https://github.com/phax/phoss-ap/pull/72) - thx @dmaus2018, and the [[Receiving Process]] wiki page.
+* **BREAKING — new `IAPNotificationHandlerSPI.onInboundVerificationDeferred (...)` callback.**
+  It is deliberately **not** a `default` method, so every implementation must handle it - the SPI has other breaking changes in this version anyway.
+  It carries the transaction ID, the SBDH Instance Identifier, the name of the verifier that made no verdict, the date and time of the next scheduled re-verification and the error details, and it is fired on **every** deferral, i.e. also on every unsuccessful re-verification.
+  A deferred document is neither forwarded nor rejected and no MLS was sent to C2 yet, so this callback is the signal that a verifier needs operator attention - if nobody reacts within `verification.deferred.max-duration`, the document is rejected and the existing `onInboundVerificationRejection (...)` fires.
+  The bundled implementations were extended accordingly: the OpenTelemetry handler increments the new `phoss.ap.inbound.verification.deferred` counter, the Sentry handler logs it as a **warning** (not an error - the document is not lost yet) and the demo extension logs it.
 * The built-in `PhormDocumentVerifier` now reports a **failed phorm call as "service unavailable"** instead of rejecting the document with `BUSINESS_RULE_VIOLATION_FATAL`.
   With the default fail mode `closed` the outcome is unchanged (the document is rejected), but the reason code is now `FAILURE_OF_DELIVERY` and the new fail modes work out of the box for the shipped verifier.
 * (Docker) The official image can now run as an **arbitrary non-root UID**, so it works in Kubernetes namespaces enforcing the `restricted` PodSecurity profile (`runAsNonRoot` / `runAsUser`) and on OpenShift.
