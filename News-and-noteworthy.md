@@ -20,6 +20,16 @@ v0.12.0 - work in progress
   See [#71](https://github.com/phax/phoss-ap/issues/71) and [#72](https://github.com/phax/phoss-ap/pull/72) - thx @dmaus2018, and the [[Receiving Process]] wiki page.
 * The built-in `PhormDocumentVerifier` now reports a **failed phorm call as "service unavailable"** instead of rejecting the document with `BUSINESS_RULE_VIOLATION_FATAL`.
   With the default fail mode `closed` the outcome is unchanged (the document is rejected), but the reason code is now `FAILURE_OF_DELIVERY` and the new fail modes work out of the box for the shipped verifier.
+* (Docker) The official image can now run as an **arbitrary non-root UID**, so it works in Kubernetes namespaces enforcing the `restricted` PodSecurity profile (`runAsNonRoot` / `runAsUser`) and on OpenShift.
+  `/app.jar` was added from a remote URL and therefore had mode `0600 root:root`, so a non-root UID could not read it and startup failed with `cp: cannot open '/app.jar' for reading: Permission denied` - it is now added with `--chmod=0444`.
+  Additionally `/ext` and `/var/phoss-ap/data` are now group owned by GID 0 with the group permissions mirroring the owner permissions, which is the group Kubernetes uses when `runAsGroup` is not set.
+  The image still runs as `root` by default, so existing deployments are unaffected.
+  See [#79](https://github.com/phax/phoss-ap/issues/79) - thx @walles12
+* (Docker) The image now sets `GLOBAL_DATAPATH=/var/phoss-ap/data/`, so documents and AS4 dumps are written to the `/var/phoss-ap/data` volume that the image declares.
+  Previously the `global.datapath=generated/` default of the bundled `application.properties` was resolved relative to the working directory `/`, so everything ended up in `/generated` inside the container - a location that is not covered by any volume and is therefore lost when the container is removed, and that is not writable for a non-root UID.
+  Deployments that mounted `/var/phoss-ap/data` but did not set `GLOBAL_DATAPATH` themselves should check the old location for data before upgrading.
+* Added a minimal **root page** (`index.html`) to the web application, so that opening the AP base URL in a browser no longer results in a "Whitelabel Error Page".
+  It briefly states that the AP has no user interface and links to `/management/status`, `/actuator/health` and the OpenAPI specification at `/openapi/v3/api-docs`.
 * Improved the **End User ID determination for Peppol Reporting** (EUSR), so that a single End User addressed via different Peppol identifier schemes is no longer counted multiple times.
   The End User ID (C1 when sending, C4 when receiving) is no longer the participant identifier as-is, but is now derived via the new `PeppolEndUserHelper` of peppol-commons 12.8.1 (through the new method `APPeppolReportingHelper.getEffectiveEndUserID (...)`).
   It unifies the identifier and maps the Belgian VAT numbers (`9925`) onto the Belgian enterprise numbers (`0208`, leading `BE` removed), the German VAT numbers (`9930`) onto the German Electronic Business Addresses (`0246`) and the removed Finnish OVT identifiers (`0037`) onto the Finnish OVT codes (`0216`) - so `9925:BE0123456789` and `0208:0123456789` now count as one single End User.

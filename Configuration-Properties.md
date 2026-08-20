@@ -64,7 +64,7 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
 * **`global.debug`**: Enable or disable overall debug mode. Enables additional checks that should not be active in production (e.g. verbose logging, slower validation). Default is `false`.
 * **`global.production`**: Enable or disable overall production mode. When `false`, certain production-only functionality may be disabled. Default is `false`.
 * **`global.nostartupinfo`**: Set to `true` to suppress the startup information banner. Default is `false`.
-* **`global.datapath`**: The path where all relevant data files are stored (e.g. keystores, dumps, logs). Should be an absolute path in production (e.g. `/var/phoss-ap/data`).
+* **`global.datapath`**: The path where all relevant data files are stored (e.g. keystores, dumps, logs). Should be an absolute path in production (e.g. `/var/phoss-ap/data`). The official Docker image sets this to `/var/phoss-ap/data/` since 0.12.0 - see [[Running phoss AP]].
 
 # <a name="peppol"></a>Peppol Configuration
 
