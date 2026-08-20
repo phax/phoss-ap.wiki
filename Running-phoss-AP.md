@@ -215,6 +215,11 @@ services:
     volumes:
       - ap-data:/var/phoss-ap/data
       - ./keystore.p12:/config/keystore.p12:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     depends_on:
       - postgres
 
@@ -291,6 +296,13 @@ GET http://localhost:8080/actuator/health
 ```
 
 This can be used for Docker health checks, load balancer probes, and monitoring.
+
+The official Docker image already defines a `HEALTHCHECK` on this endpoint:
+
+```dockerfile
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+```
 
 ---
 
