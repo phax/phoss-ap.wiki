@@ -59,6 +59,47 @@ Lifecycle status of an inbound transaction.
 
 ---
 
+## Inbound Verification Result (since v0.12.0)
+
+The verdict of the inbound document verification, stored in `inbound_transaction.verification_result`.
+
+It is deliberately **independent of the [Inbound Transaction Status](#inbound-transaction-status-since-v010)**: the status describes the lifecycle of a transaction and is overwritten by every forwarding attempt, whereas the verdict has to survive for auditing. `NULL` means that no verification was performed (yet) — either because `verification.inbound.enabled` is `false`, or because the verification is still deferred.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Passed | `passed` | The document was inspected by all verifiers and accepted |
+| Rejected | `rejected` | The document was inspected and rejected — either by an explicit verifier rejection, or because a verifier was unavailable and `verification.verifier-fail-mode=closed` was configured |
+| Unverified | `unverified` | The document was never inspected, because a verifier was unavailable and `verification.verifier-fail-mode=open` was configured — it was forwarded unverified |
+
+The accompanying column `verification_details` carries the findings as a JSON array of `VerificationIssue` objects — the transport-neutral form, not their MLS projection, so it is identical to what the outbound submit API returns. It is `NULL` if the verifier provided no individual findings, and on a passed verification the findings are warnings. See [Verification Issue Level and Type](Code-Lists#verification-issue-level-and-type-since-v0120) for the value ranges and [[Message Level Status]] for the MLS mapping.
+
+---
+
+<a name="verification-issue-level-and-type-since-v0120"></a>
+## Verification Issue Level and Type (since v0.12.0)
+
+A `VerificationIssue` is a single finding of a document verification, independent of how it is later reported: for an inbound document the issues are mapped to Peppol MLS line responses, for an outbound document they are returned to the submitter as JSON.
+
+The two dimensions are deliberately separate, because the Peppol MLS status reason codes conflate them into a single value and therefore cannot express, for example, "an XSD warning".
+
+**Level** — does the issue prevent the document from being accepted?
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Error | `error` | The issue prevents the document from being accepted |
+| Warning | `warning` | Worth reporting, but does not prevent acceptance |
+
+**Type** — what kind of rule was violated?
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Syntax | `syntax` | A structural or syntactical violation, e.g. an XML Schema validation failure |
+| Business Rule | `business_rule` | A business rule violation, e.g. a failed Schematron assertion |
+
+An issue additionally carries `code` (the machine-readable rule identifier such as `PEPPOL-EN16931-R001`, if the verifier provides one), `location` (an XPath expression, if known) and a human-readable `description`. See [[Message Level Status]] for how level and type are projected onto the MLS status reason codes, and [[API Specification]] for the JSON shape.
+
+---
+
 ## Attempt Status (since v0.1.0)
 
 Outcome of a single sending or forwarding attempt.

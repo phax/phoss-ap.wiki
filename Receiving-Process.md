@@ -12,6 +12,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 4. **If storage fails** - Respond with an AS4 error to the remote sending AP (C2). The transaction is not recorded.
 5. **Optional verification** - The received document is validated via the pluggable verification SPI (`IInboundDocumentVerifierSPI`). By default, the `phoss-ap-validation` module calls the phorm Validation Service to validate the document against Peppol BIS rules. If verification fails, the transaction status is set to `rejected`, a notification is triggered, an MLS response with code RE (Rejection) is sent back to C2 asynchronously (not when the received document is itself an MLR or MLS), and no forwarding attempt is made. The AS4 receipt returned to C2 is still positive in this case. The MLS response carries the verifier's detailed issues (`SV` / `BV` / `BW`) — see [[Message Level Status#verifier-driven-issue-mapping-since-v0100|Message Level Status — verifier-driven issue mapping]].
    All registered verifiers are evaluated; the first explicit **rejection** wins immediately and always takes precedence over an unavailable verifier. Since v0.12.0, a verifier whose backend service is **unavailable** (connection refused, HTTP 5xx, timeout) is not treated as a rejection — see [Deferred verification](#deferred-verification-since-v0120) below.
+   Since v0.12.0, the verdict is additionally persisted in `inbound_transaction.verification_result` (`passed` / `rejected` / `unverified`) together with the findings as a JSON array of `VerificationIssue` objects in `verification_details`. That is deliberately **independent of the transaction status**, which the forwarding state machine overwrites — see [Inbound Verification Result](Code-Lists#inbound-verification-result-since-v0120).
 6. **Incoming MLS correlation** - If the received document is itself an MLS, it is parsed as a UBL ApplicationResponse and correlated to the original outbound transaction via its reference ID (the SBDH Instance ID of the original business document) — see the [MLS Reception Flow](Sending-Process#mls-reception-flow-asynchronous-initiated-by-remote-c3) on the Sending Process page. The MLS then continues through the regular forwarding step below like any other document.
 7. **Forward to Receiver Backend** - Deliver the SBD via the forwarding mode configured by the `forwarding.mode` property:
    - `http_post_async` — HTTP POST (async reporting)
@@ -154,8 +155,8 @@ A verifier signals unavailability by returning `VerificationOutcome.serviceUnava
 | Mode | Behaviour |
 |------|-----------|
 | `closed` (default) | Like a rejection: status `rejected`, negative MLS (RE) to C2. The pre-v0.12.0 behaviour. |
-| `open` | The unverified document is forwarded to C4; a warning is logged per document. The `onInboundVerificationAccepted` callback is not fired. |
-| `deferred` | Status `verification_deferred`, `next_retry_dt` set, **no MLS sent yet**. |
+| `open` | The unverified document is forwarded to C4; a warning is logged per document. The `onInboundVerificationAccepted` callback is not fired. Since v0.12.0 the transaction is recorded as `verification_result = unverified`, so such a document stays distinguishable from a properly verified one. |
+| `deferred` | Status `verification_deferred`, `next_retry_dt` set, **no MLS sent yet**. Nothing is recorded in `verification_result` yet, because the verdict is still open. |
 
 In `deferred` mode:
 

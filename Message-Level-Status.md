@@ -125,21 +125,47 @@ MLS response transactions follow the same retry logic as business document trans
 
 Rejection MLS responses now contain a line response per failed validation entry instead of a single generic `BV`/`NA` placeholder. Issues are grouped by `errorField` into MLS line responses (one line response per distinct error field).
 
-Verifier implementations decide the status reason of each issue. The bundled `PhormDocumentVerifier` in `phoss-ap-validation` maps phive `ValidationResultList`s to `MlsOutcome` via `PhiveToMlsMapper`:
+**Since v0.12.0, line responses are not limited to rejections.** MLS permits details on the positive response codes as well, so the warnings of a verification that *accepted* the document are sent to C2 as line responses of the `AP` / `AB` response — previously they were discarded. Whether the MLS is a rejection is decided by the AP's verdict and by the severity of the findings, not by their mere presence:
 
-| phive source | phive severity | MLS status reason |
-|--------------|----------------|-------------------|
-| XSD validation artefact (`EValidationBaseType.XSD`) | any failure | `SV` (Syntax Violation) |
-| Schematron / other artefact | `ERROR` or `FATAL_ERROR` | `BV` (Business Rule Violation, fatal) |
-| Schematron / other artefact | `WARN` | `BW` (Business Rule Warning) |
-| _any_ | below `WARN` | dropped |
+| Verification result | MLS response code | Line responses |
+|---------------------|-------------------|----------------|
+| Passed, no findings | `AP` / `AB` | none |
+| Passed, warnings only | `AP` / `AB` | one `BW` per warning |
+| Rejected, at least one error | `RE` | one per finding (`SV` / `BV` / `BW`) |
+| Rejected, warnings only (contradictory) | `RE` | a synthesized `BV`/`NA` naming the verifier, plus the warnings |
 
-Each issue's `errorField` and `description` are derived from the phive `IError`:
+`AP` versus `AB` is decided by the forwarder, not by the verification: `AP` for delivery with confirmation, `AB` without.
+
+Verifier implementations report `VerificationIssue`s; the status reason of each MLS line response is derived from them when the MLS is built. The bundled `PhormDocumentVerifier` in `phoss-ap-validation` maps phive `ValidationResultList`s to issues via `PhiveToVerificationMapper`, and `MlsOutcomeIssue.fromVerificationIssue (...)` projects them onto MLS:
+
+First, phive is mapped to a `VerificationIssue` (since v0.12.0):
+
+| phive source | phive severity | `type` | `level` |
+|--------------|----------------|--------|---------|
+| XSD validation artefact (`EValidationBaseType.XSD`) | `ERROR` / `FATAL_ERROR` | `syntax` | `error` |
+| XSD validation artefact | `WARN` | `syntax` | `warning` |
+| Schematron / other artefact | `ERROR` / `FATAL_ERROR` | `business_rule` | `error` |
+| Schematron / other artefact | `WARN` | `business_rule` | `warning` |
+| _any_ | below `WARN` | dropped | dropped |
+
+Then the issue is projected onto MLS. The projection is **severity-first**, because reporting a warning as a fatal violation would tell C2 that the document is unusable:
+
+| `level` | `type` | MLS status reason |
+|---------|--------|-------------------|
+| `error` | `syntax` | `SV` (Syntax Violation) |
+| `error` | `business_rule` | `BV` (Business Rule Violation, fatal) |
+| `warning` | _any_ | `BW` (Business Rule Warning) |
+
+> **Changed in v0.12.0.** An XSD entry with severity `WARN` previously became `SV`, i.e. a fatal syntax violation. It is now reported as `BW`. Fatal entries are unaffected, so the MLS produced for a genuinely invalid document is unchanged.
+
+The remaining MLS fields are derived as before:
 
 | MLS field | Derived from |
 |-----------|--------------|
-| `errorField` | `IError.getErrorFieldName()` (the failed Schematron assertion's XPath context) if present; else the formatted `IError.getErrorLocation()`; else `NA` (`CPeppolMLS.LINE_ID_NOT_AVAILABLE`) |
-| `description` | `[ruleID] ` + localised `IError.getErrorText(locale)` when both are present; otherwise whichever is available; falls back to `"Validation failure"` |
+| `errorField` | `VerificationIssue.getLocation()` — the failed Schematron assertion's XPath context if present, else the formatted `IError.getErrorLocation()`; `NA` (`CPeppolMLS.LINE_ID_NOT_AVAILABLE`) when the issue has no location |
+| `description` | `[code] ` + `VerificationIssue.getDescription()` when a rule ID is present, otherwise the description alone; falls back to `"Validation failure"` |
+
+The rule ID is a **separate field** (`code`) on the neutral issue and is only folded into the description here, because MLS has nowhere else to put it. Consumers of the outbound submit API get it as its own JSON field — see [[API Specification]].
 
 If the call to the configured Phorm Validation Service itself fails (network error, malformed response, missing token), the verifier produces a single `BV`/`NA` rejection with description `"Phorm validation service call failed - see server log for details"`. `FD` is reserved for permanent inability to forward to C4 and is **not** used for verifier-call failures.
 

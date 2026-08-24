@@ -35,13 +35,13 @@ All data entering the AP via the REST API or AS4 must be validated before proces
 
 - **Raw document + metadata submission**: Validate all required parameters (`senderID`, `receiverID`, `docTypeID`, `processID`, `c1CountryCode`). Ensure identifiers conform to Peppol identifier syntax. Reject oversized payloads via `spring.servlet.multipart.max-file-size` / `max-request-size`.
 - **Pre-built SBD submission**: Parse and validate the SBDH structure. Ensure all required metadata fields can be extracted. Reject malformed XML before storage.
-- **Optional document verification**: The pluggable `IDocumentVerifier` SPI can enforce schema validation, Schematron rules, or custom business rules on outbound documents before AS4 sending. Configured via `verification.outbound.enabled`.
+- **Optional document verification**: The pluggable `IOutboundDocumentVerifierSPI` can enforce schema validation, Schematron rules, or custom business rules on outbound documents before AS4 sending. Configured via `verification.outbound.enabled`.
 
 ### Inbound (Remote AP input)
 
 - **AS4 message validation**: Handled by phase4 (signature validation, certificate chain, message structure).
 - **Receiver verification**: Before storing the document, the AP checks whether it services the addressed receiver participant for the given document type and process via the pluggable `IReceiverCheck` SPI. If the receiver is not serviced, an AS4 error `EBMS:0004` / `PEPPOL:NOT_SERVICED` is returned to C2. No database entry is created. This prevents the AP from accepting and storing documents it cannot deliver.
-- **Optional document verification**: The same `IDocumentVerifier` SPI can validate inbound documents before forwarding to the Receiver Backend. Configured via `verification.inbound.enabled`. Rejection triggers MLS RE response back to C2. Since v0.12.0, `verification.verifier-fail-mode` decides what happens when a verifier backend service is unavailable — note that `open` forwards **unverified** documents to C4 and should not be used with a virus scanning verifier.
+- **Optional document verification**: The sibling `IInboundDocumentVerifierSPI` can validate inbound documents before forwarding to the Receiver Backend. Configured via `verification.inbound.enabled`. Rejection triggers MLS RE response back to C2. Since v0.12.0, `verification.verifier-fail-mode` decides what happens when a verifier backend service is unavailable — note that `open` forwards **unverified** documents to C4 and should not be used with a virus scanning verifier.
 - **MLS_TO redirect protection**: A custom `MLS_TO` value in the inbound SBDH is only honored if its SPID Main ID correlates to the sending C2's Main ID (from the signing certificate `CN`). A non-correlating value is ignored and the MLS is sent to the default SPID instead, so a crafted SBDH cannot redirect an MLS to a different Service Provider (MLS SPOG section 5.1). See [[Message Level Status]].
 - **Reporting API input**: Validate `sbdhInstanceID` and `countryC4` parameters. Ensure the referenced transaction exists and has not already been reported.
 

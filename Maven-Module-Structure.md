@@ -74,7 +74,7 @@ Java interfaces, shared model classes, and enums. This is the contract layer tha
 - `com.helger.phoss.ap.api.otel.CPhossAPOtel` (since 0.9.0) — constants for the instrumentation scope, metric names, span names and attribute keys
 - Retry strategy interface — customizable retry behavior (max attempts, backoff)
 - Receiver check interface (`IReceiverCheck` or similar) — pluggable SPI for verifying that this AP services the addressed receiver participant
-- Document verification interface (`IDocumentVerifier` or similar) — optional pluggable verification SPI for both outbound and inbound documents
+- Document verification interfaces — `IDocumentVerifier` as the shared base, plus the pluggable `IInboundDocumentVerifierSPI` and `IOutboundDocumentVerifierSPI`
 - Domain model classes (transaction types, status enums, MLS codes, etc.)
 - Callback interfaces (`onSuccessfulAS4Sending`, etc.)
 
@@ -163,7 +163,7 @@ Optional module providing document verification via the phorm Validation Service
 
 **Contains:**
 - `PhormDocumentVerifier` — calls the phorm Validation Service's `/api/dd_and_validate/` endpoint, parses the phive JSON response, and rejects documents that contain at least one phive `ERROR`
-- `PhiveToMlsMapper` — converts a phive `ValidationResultList` to a detailed `MlsOutcome` for inbound rejections (see [[Message Level Status#verifier-driven-issue-mapping-since-v0100|verifier-driven issue mapping]])
+- `PhiveToVerificationMapper` — converts a phive `ValidationResultList` to transport-neutral `VerificationIssue`s, used for both directions (since v0.12.0; was `PhiveToMlsMapper`, which mapped straight to `MlsOutcome`). See [verifier-driven issue mapping](Message-Level-Status#verifier-driven-issue-mapping-since-v0100)
 - ServiceLoader registration files for both inbound and outbound verifier SPIs
 
 **Dependencies:** phoss-ap-api, phoss-ap-basic, ph-httpclient, ph-json, phive-result.

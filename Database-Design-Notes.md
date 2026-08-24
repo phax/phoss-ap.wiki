@@ -117,6 +117,8 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | mls_type | text | no | MLS sending strategy active at time of reception: FAILURE_ONLY or ALWAYS_SEND |
 | mls_response_code | text | yes | MLS response code to be sent or already sent: RE, AP, AB |
 | mls_outbound_transaction_id | FK | yes | References the `outbound_transaction.id` that represents the MLS response sending |
+| verification_result | text | yes | Verdict of the inbound document verification: `passed`, `rejected` or `unverified`; `NULL` if not verified (yet). Independent of `status`, so it survives the forwarding state machine and is **not** cleared on completion (since v0.12.0) |
+| verification_details | text | yes | The findings of the verification as a JSON array of `VerificationIssue` objects. `NULL` if the verifier provided none; on a passed verification the findings are warnings (since v0.12.0) |
 
 ## Inbound Forwarding Attempt Fields (one row per forwarding try)
 

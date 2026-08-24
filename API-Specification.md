@@ -67,7 +67,38 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 - **200 OK** — Sent successfully (`overallSuccess` is `true`)
 - **400 Bad Request** — Invalid Peppol identifier (sender, receiver, document type or process), a custom field longer than 255 characters, or a missing SBDH parameter for a non-XML document type. The body is a JSON string with the error message.
 - **404 Not Found** — Sending is disabled in the configuration (`peppol.sending.enabled=false`); empty body
-- **422 Unprocessable Content** — The transaction could not be created (body: a JSON string with the error message), or sending failed (body: the sending report with `overallSuccess` set to `false`). Document validation failures — see [`verification.outbound.enabled`](Configuration-Properties#verification) — end up here as well.
+- **422 Unprocessable Content** — The transaction could not be created (body: the [submit error object](#outbound-submit-error-body-since-v0120)), or sending failed (body: the sending report with `overallSuccess` set to `false`). Document validation failures — see [`verification.outbound.enabled`](Configuration-Properties#verification) — end up here as well.
+
+<a name="outbound-submit-error-body-since-v0120"></a>
+#### Submit error body (since v0.12.0)
+
+When an outbound submission fails before sending, the body is a JSON **object** (before v0.12.0 it was a bare JSON string with a generic message such as `"Failed to submit outbound transaction"`):
+
+```json
+{
+  "errorMessage": "Document validation failed",
+  "verifierName": "PhormDocumentVerifier",
+  "verificationPerformed": true,
+  "verificationIssues": [
+    {
+      "level": "error",
+      "type": "business_rule",
+      "code": "PEPPOL-EN16931-R001",
+      "location": "/Invoice/cbc:ID",
+      "description": "An Invoice shall have an Invoice number"
+    }
+  ]
+}
+```
+
+- `errorMessage` — always present
+- `verifierName` — only present for a verification failure: which of the registered verifiers objected. Useful when more than one is configured
+- `verificationPerformed` — only present for a verification failure. `true` means the document was inspected and found invalid; `false` means a verifier could not make a verdict at all (e.g. the validation service was unreachable). Outbound verification has no fail mode, so the submission is blocked either way, but a client should retry the second case and not the first
+- `verificationIssues` — only present if the verifier provided individual findings. `code` is the machine-readable rule identifier and is what a client should branch on; `location` and `code` are omitted when unknown. See [Inbound Verification Result](Code-Lists#verification-issue-level-and-type-since-v0120) for the value ranges
+
+A **rejected outbound document does not create an outbound transaction**, so there is no transaction ID to query afterwards — the document is never sent.
+
+When verification accepts the document but produces warnings, the successful sending report gains a `verificationWarnings` array with the same issue objects. If there are no warnings the response is unchanged. The inbound counterpart reports such warnings to C2 as line responses of the positive MLS — see [[Message Level Status]].
 
 ### POST — Submit Document (from S3 reference)
 
@@ -104,7 +135,7 @@ Requires `outbound.s3.enabled=true` in configuration.
 - **200 OK** — Sent successfully
 - **400 Bad Request** — Outbound S3 submission is disabled (`outbound.s3.enabled=false`), a required field is missing, an identifier is invalid, an SBDH parameter for a non-XML document type is missing, the S3 region or bucket configuration is incomplete, or the S3 object could not be fetched
 - **404 Not Found** — Sending is disabled in the configuration; empty body
-- **422 Unprocessable Content** — The transaction could not be created (e.g. outbound verification rejected the document), or sending failed and the body is the sending report
+- **422 Unprocessable Content** — The transaction could not be created (e.g. outbound verification rejected the document; body: the [submit error object](#outbound-submit-error-body-since-v0120)), or sending failed and the body is the sending report
 
 ### POST — Submit Document (pre-built SBD)
 
@@ -268,6 +299,8 @@ Returns the current status of a specific inbound transaction. By default only th
 - `duplicateAS4` — Duplicate detected on AS4 Message ID level
 - `duplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
 - `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
+- `verificationResult` — Verdict of the inbound document verification (`passed`, `rejected`, `unverified`; null if not verified yet). Deliberately independent of `status`, so it also survives a forwarding. Since 0.12.0.
+- `verificationDetails` — The findings of the verification as a JSON array string, each element a `VerificationIssue` (`level`, `type`, `code`, `location`, `description`) — the same shape the outbound submit API returns. `null` if the verifier provided no individual findings. On a passed verification these are warnings. Since 0.12.0.
 
 Note the naming of `ID`, `AS4MessageID`, `duplicateAS4` and `duplicateSBDH`: the JSON property names are derived from the JavaBean getters, so a name starting with two upper case letters is left untouched, and the `is` prefix of a boolean getter is not part of the name.
 The JSON metadata sidecar files written by the filesystem, SFTP and S3 forwarders contain the same data, but use `id`, `as4MessageID`, `isDuplicateAS4` and `isDuplicateSBDH` instead, and omit all fields without a value.
