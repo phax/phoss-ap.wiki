@@ -23,9 +23,9 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 
    After a successful primary forwarding, all configured secondary forwarders additionally receive a copy asynchronously (fire-and-forget, no retry) — see [[Forwarding Process]].
 8. **Record forwarding attempt** - Insert a row into `inbound_forwarding_attempt` with the outcome (success or failure + error details). Update the parent `inbound_transaction` status accordingly.
-9. **If forwarding fails** - The document will be retried by a periodic scheduler (only if the receiver allows a retry and the maximum attempt count is not yet reached). Each retry creates a new `inbound_forwarding_attempt` row.
+9. **If forwarding fails** - The document will be retried by a periodic scheduler (only if the receiver allows a retry and the maximum attempt count is not yet reached). Each retry creates a new `inbound_forwarding_attempt` row. If the forwarder circuit breaker is open, no forwarding is attempted at all: no attempt row is written and the `attempt_count` stays unchanged, but the transaction is set to `forward_failed` with a `next_retry_dt`, so that the scheduler picks it up again once the breaker closes.
 10. **Reporting** - After successful forwarding, the C4 country code is taken from the synchronous HTTP POST response if present; otherwise the configured determination modes (`forwarding.c4countrycode.modes`: receiver participant ID, Business Card cache) are tried in order. If a C4 country code is available, the reporting record is stored immediately; otherwise the Receiver Backend reports asynchronously via the reporting API (SBDH Instance ID + C4 country code).
-11. **On permanent forwarding failure** - Notification via generic interface. An MLS response with code AB (Acknowledging) and the text "Forwarding to C4 failed for now" is sent back to C2 asynchronously (not when the received document is an MLR or MLS). Deliberately no RE with status reason FD is sent: the PNP reserves FD for a permanent inability to deliver, and the forwarding problem is assumed to be resolvable later.
+11. **On permanent forwarding failure** - Notification via generic interface. This also covers the case that no document forwarder is configured at all, which is a local configuration error but must still be answered towards C2. An MLS response with code AB (Acknowledging) and the text "Forwarding to C4 failed for now" is sent back to C2 asynchronously (not when the received document is an MLR or MLS). Deliberately no RE with status reason FD is sent: the PNP reserves FD for a permanent inability to deliver, and the forwarding problem is assumed to be resolvable later.
 12. **Send MLS response** - Based on the forwarding outcome and the MLS_TYPE configuration, the AP generates an MLS response and sends it back to C2 (unless MLS sending is globally disabled via `mls.sending.enabled`). The response code depends on the outcome and forwarding mode:
     - **RE** (Rejection) — On verification failure (status reason `SV`, `BV` and/or `BW` per issue)
     - **AP** (Approved) — On successful forwarding with delivery confirmation (the HTTP modes)
@@ -162,12 +162,53 @@ In `deferred` mode:
 - The retry scheduler picks the transaction up every `verification.deferred.retry-interval` (default `5m`) and re-runs **all** verifiers against the stored payload.
 - Once they accept, the processing continues exactly where it was interrupted: an incoming MLS is correlated with its outbound transaction, the document is forwarded to C4 and the positive MLS is sent to C2.
 - If a verifier rejects the document on a later attempt, it is rejected as usual, including the negative MLS.
-- If the verifiers are still unavailable `verification.deferred.max-duration` (default `12h`) after the document was received, the document is rejected and the negative MLS is sent — C2 always gets a final answer.
+- If the verifiers are still unavailable `verification.deferred.max-duration` (default `12h`) after the document was received, the document is rejected and the negative MLS is sent — C2 always gets a final answer. A re-verification is never scheduled beyond that deadline, so the rejection happens at the first scheduler cycle at or after it.
 - The **forwarding** `attempt_count` is never modified by a deferral; deferred verification and forwarding retries are counted and scheduled independently.
-- `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually.
+- A verifier reports "unavailable" not only for an outage, but also when the call could not be made at all — a misconfigured endpoint URL or token, or an unreadable stored payload. In `deferred` mode such a **configuration error also parks the affected documents** until `verification.deferred.max-duration` is exceeded, which is another reason to act on the deferral notification rather than to wait it out.
+- `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually. It only accepts transactions in status `verification_deferred` and answers 409 for anything else — see [[API Specification]].
 - Every deferral fires `IAPNotificationHandlerSPI.onInboundVerificationDeferred (sTransactionID, sSbdhInstanceID, sVerifierName, aNextRetryDT, sErrorDetails)` and increments the `phoss.ap.inbound.verification.deferred` OTel counter — including every unsuccessful re-verification. **Alert on this**: the deferral window only helps if somebody fixes the verifier inside it. When the maximum duration is exceeded, the regular `onInboundVerificationRejection (...)` fires instead.
 
 The AS4 receipt returned to C2 at reception time is positive in all three modes — the document was received correctly, it just could not be verified yet.
+
+### Verification Outcome and Retry Flow
+
+The diagram shows how the three fail modes act on the same verifier evaluation, and the re-verification loop of the `deferred` mode. The same loop is entered from the initial reception and from every re-verification, so a document that was deferred is verified with exactly the same logic as a freshly received one.
+
+```mermaid
+flowchart TD
+    RCV["Document received via AS4, stored on disk,<br/>inbound_transaction created - status = received"]
+    VER["Run ALL registered inbound verifiers"]
+    REJQ{"Any verifier<br/>rejected the document?"}
+    UNQ{"Any verifier<br/>unavailable?"}
+    MODE{"verification.<br/>verifier-fail-mode"}
+    MAXQ{"received_dt + max-duration<br/>already passed?"}
+    DEFER["status = verification_deferred<br/>next_retry_dt = now + retry-interval<br/>error_details = verifier name + reason<br/>NO MLS sent to C2<br/>attempt_count unchanged<br/>onInboundVerificationDeferred + OTel counter"]
+    SCHED["RetryScheduler cycle picks up<br/>status = verification_deferred with<br/>next_retry_dt reached<br/>batched, FOR UPDATE SKIP LOCKED"]
+    MAN["Manual trigger:<br/>POST /api/ops/inbound/.../reverify-and-forward"]
+    ACC["onInboundVerificationAccepted"]
+    OPENM["Warning logged per document -<br/>deliberately no 'verification accepted' callback,<br/>because nothing was verified"]
+    CONT["Correlate the incoming MLS, if the document is an MLS<br/>Forward the SBD to C4<br/>Positive MLS - AP or AB - to C2"]
+    REJ["status = rejected<br/>negative MLS - RE - to C2<br/>onInboundVerificationRejection"]
+
+    RCV --> VER
+    VER --> REJQ
+    REJQ -- yes --> REJ
+    REJQ -- no --> UNQ
+    UNQ -- no --> ACC
+    ACC --> CONT
+    UNQ -- yes --> MODE
+    MODE -- closed --> REJ
+    MODE -- open --> OPENM
+    OPENM --> CONT
+    MODE -- deferred --> MAXQ
+    MAXQ -- yes --> REJ
+    MAXQ -- no --> DEFER
+    DEFER --> SCHED
+    SCHED --> VER
+    MAN --> VER
+```
+
+The re-verification is a separate loop from the forwarding retry loop shown above: it is driven by `status = verification_deferred`, while the forwarding retry is driven by `status = forward_failed`. A document therefore leaves the deferral loop as soon as the verifiers produce a verdict, and only then starts to consume forwarding attempts.
 
 ## Inbound Message Metadata
 
@@ -198,8 +239,8 @@ The AS4 receipt returned to C2 at reception time is positive in all three modes 
 | received_dt | When the message was received via AS4 |
 | completed_dt | When the transaction reached its final successful state |
 | reporting_status | Whether reporting record has been created (pending, reported) |
-| next_retry_dt | Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`) |
-| error_details | Summary error from the last failed forwarding attempt, or the reason of a deferred verification / verification rejection |
+| next_retry_dt | Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`); cleared when the document was successfully forwarded |
+| error_details | Summary error from the last failed forwarding attempt, or the reason of a deferred verification / verification rejection; cleared when the document was successfully forwarded |
 | mls_to | MLS_TO target participant ID (from SBDH extension) |
 | mls_type | MLS sending strategy at time of reception (FAILURE_ONLY, ALWAYS_SEND) |
 | mls_response_code | MLS response code sent or to be sent (RE, AP, AB) |

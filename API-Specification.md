@@ -472,12 +472,13 @@ Manually resumes an inbound transaction whose verification was deferred (status 
 
 **Response**:
 - **200 OK** — The document was verified and forwarded. Body: the inbound transaction as re-read afterwards (same fields as the inbound status response).
+- **409 Conflict** — The transaction is not in status `verification_deferred`. Body: the inbound transaction as it is.
 - **500 Internal Server Error** — The verification failed, is still deferred, or the forwarding failed. Body: the inbound transaction as re-read afterwards, including its error details.
 - **404 Not Found** — No active transaction with this SBDH Instance ID exists.
 
 **Notes**:
 - Unlike the replay endpoint, the lookup does **not** include the archive table — an archived transaction is done.
-- The endpoint can be called for a transaction in any state. For a document that was already forwarded, this results in a second delivery to the Receiver Backend.
+- Only a transaction in status `verification_deferred` may be resumed; any other status is answered with 409. Re-verifying an already forwarded document would deliver it to the Receiver Backend a second time and could produce an MLS that contradicts the one already sent for that document. Use the replay endpoint if a deliberate re-delivery is wanted.
 - If a verifier is still unavailable, the transaction stays in `verification_deferred` (or is rejected once `verification.deferred.max-duration` is exceeded) and the endpoint returns 500.
 
 ### GET — List Outbound Transaction History

@@ -1,6 +1,23 @@
 # Releases
 
 v0.12.0 - work in progress
+* Fixed: an inbound document was **stuck forever when the forwarder circuit breaker was open**.
+  No forwarding was attempted in that case, but the transaction status was left untouched - and neither the retry scheduler (which only looks at `forward_failed`) nor the startup recovery (which only resets `forwarding`) ever picked such a transaction up again, so C2 never received an MLS for it.
+  The transaction is now set to `forward_failed` with a `next_retry_dt` of one `retry.forwarding.initial-backoff`, and the situation is logged as a warning.
+  No `inbound_forwarding_attempt` row is written and the `attempt_count` stays unchanged, because nothing was actually tried - so an open circuit breaker no longer consumes the retry budget either.
+  With the deferred verification this was even more visible: a document that passed its re-verification while the breaker was open stayed in `verification_deferred` with a `next_retry_dt` in the past and was re-verified in every scheduler cycle, without ever reaching the maximum deferral duration.
+* Fixed: if **no document forwarder was configured**, the inbound transaction went to `permanently_failed` silently - without an MLS to C2, without the `onInboundPermanentForwardingFailure (...)` notification and without error details in the database.
+  All three now happen, as for any other permanent forwarding failure. The reason is stored as `No document forwarder configured`.
+* Fixed: `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` accepted transactions **in any status** and now answers `409 Conflict` for anything but `verification_deferred`.
+  Re-verifying an already forwarded document delivered it to the Receiver Backend a second time, and - because the endpoint really re-runs the verifiers - a verifier that had become reachable again could send an MLS `RE` for a document for which an MLS `AP` had already been sent.
+  A deliberate re-delivery is still possible via the replay endpoint.
+* Fixed: a **Peppol Reporting item was created a second time** when an already reported inbound transaction was forwarded again - e.g. via the replay API - which over-reported the received document to the Peppol network.
+  `APPeppolReportingHelper.createInboundPeppolReportingItem (...)` now returns success without storing anything, if the transaction is already in reporting status `reported`.
+* Fixed: a completed inbound transaction kept the `next_retry_dt` and the `error_details` of the previous failure or deferral, so a successfully forwarded document still looked like it had a retry pending. Both columns are now cleared together with the status.
+* Fixed: a re-verification was scheduled a full `verification.deferred.retry-interval` beyond `verification.deferred.max-duration`, so the final rejection could arrive one interval later than documented. The next re-verification is now clamped to the deadline.
+* An inbound document verifier that violates its `@NonNull` contract and returns `null` no longer produces a `NullPointerException` that ends up as an AS4 error towards C2. Such an outcome is treated as a passed verification, as the pre-0.12.0 API defined for `null`.
+* The re-verification cycle of the retry scheduler now opens a `phoss.ap.scheduler.cycle` OpenTelemetry span with `phoss.ap.scheduler.name = reverify`, like the inbound and the outbound retry cycles.
+  It deliberately does not fire `IAPLifecycleEventSPI.onRetrySchedulerCycle (...)`, because that callback only distinguishes inbound from outbound.
 * **BREAKING — `IInboundDocumentVerifierSPI.verifyInboundDocument (...)` returns the new `VerificationOutcome` instead of `@Nullable MlsOutcome`.**
   `MlsOutcome` is the MLS *response* DTO; using it to say "I could not check this document" required a `REJECTION` response code for something that is not a rejection.
   The new return type states the three cases explicitly: `VerificationOutcome.passed ()`, `VerificationOutcome.rejected (aMlsOutcome)` (its issues still flow into the MLS response; there is also a message-only variant without MLS details) and `VerificationOutcome.serviceUnavailable (sMessage)` for "the verifier backend service was unavailable, so nothing was verified".
@@ -23,8 +40,10 @@ v0.12.0 - work in progress
   It carries the transaction ID, the SBDH Instance Identifier, the name of the verifier that made no verdict, the date and time of the next scheduled re-verification and the error details, and it is fired on **every** deferral, i.e. also on every unsuccessful re-verification.
   A deferred document is neither forwarded nor rejected and no MLS was sent to C2 yet, so this callback is the signal that a verifier needs operator attention - if nobody reacts within `verification.deferred.max-duration`, the document is rejected and the existing `onInboundVerificationRejection (...)` fires.
   The bundled implementations were extended accordingly: the OpenTelemetry handler increments the new `phoss.ap.inbound.verification.deferred` counter, the Sentry handler logs it as a **warning** (not an error - the document is not lost yet) and the demo extension logs it.
-* The built-in `PhormDocumentVerifier` now reports a **failed phorm call as "service unavailable"** instead of rejecting the document with `BUSINESS_RULE_VIOLATION_FATAL`.
-  With the default fail mode `closed` the outcome is unchanged (the document is rejected), but the reason code is now `FAILURE_OF_DELIVERY` and the new fail modes work out of the box for the shipped verifier.
+* The built-in `PhormDocumentVerifier` now reports a **failed phorm call as "service unavailable"** instead of rejecting the document itself.
+  With the default fail mode `closed` the outcome is unchanged - the document is rejected and the MLS keeps the status reason code `BUSINESS_RULE_VIOLATION_FATAL` - but the new fail modes now work out of the box for the shipped verifier.
+  phoss AP never sends the status reason code `FAILURE_OF_DELIVERY`: the PNP reserves it for a *permanent* inability to deliver, and every case in which phoss AP cannot deliver is assumed to be resolvable later.
+  A call that could not be made at all (phorm not reachable, misconfigured URL or token, unreadable payload) is reported as unavailable as well, so in `deferred` mode a configuration error also parks the affected documents - see the [[Receiving Process]] wiki page.
 * (Docker) The official image can now run as an **arbitrary non-root UID**, so it works in Kubernetes namespaces enforcing the `restricted` PodSecurity profile (`runAsNonRoot` / `runAsUser`) and on OpenShift.
   `/app.jar` was added from a remote URL and therefore had mode `0600 root:root`, so a non-root UID could not read it and startup failed with `cp: cannot open '/app.jar' for reading: Permission denied` - it is now added with `--chmod=0444`.
   Additionally `/ext` and `/var/phoss-ap/data` are now group owned by GID 0 with the group permissions mirroring the owner permissions, which is the group Kubernetes uses when `runAsGroup` is not set.
