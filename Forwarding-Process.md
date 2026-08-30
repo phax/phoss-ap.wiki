@@ -33,6 +33,7 @@ The SBD is POSTed to the Receiver Backend. The AP only checks for a successful H
 - **URL**: Configured via `forwarding.http.endpoint`
 - **Content-Type**: `application/xml`
 - **Body**: The raw SBD XML (SBDH envelope + business document)
+- **Headers**: `X-SBDH-Instance-ID`, plus `X-Verification-Result` as soon as an inbound verification produced a verdict, and optionally `X-Verification-Details` / `X-Verification-Details-Truncated` *(since v0.12.0)* — see [Automatic HTTP Headers](Configuration-Properties#automatic-http-headers). Custom headers are added on top.
 
 ### Expected Response
 
@@ -68,6 +69,7 @@ The SBD is POSTed to the Receiver Backend. The response must contain a JSON obje
 - **URL**: Configured via `forwarding.http.endpoint`
 - **Content-Type**: `application/xml`
 - **Body**: The raw SBD XML (SBDH envelope + business document)
+- **Headers**: `X-SBDH-Instance-ID`, plus `X-Verification-Result` as soon as an inbound verification produced a verdict, and optionally `X-Verification-Details` / `X-Verification-Details-Truncated` *(since v0.12.0)* — see [Automatic HTTP Headers](Configuration-Properties#automatic-http-headers). Custom headers are added on top.
 
 ### Expected Response
 
@@ -268,6 +270,14 @@ The SBD is forwarded by a deployment-provided `IDocumentForwarderProviderSPI` im
 The provider is discovered via `java.util.ServiceLoader` from `META-INF/services/com.helger.phoss.ap.api.spi.IDocumentForwarderProviderSPI`. The AP iterates all registered providers, matches the configured `forwarding.spi.id` against each provider's `getID()`, and instantiates the forwarder returned by `createDocumentForwarder()`. The AP fails to start if no provider matches the configured ID.
 
 After creation, the AP calls `initFromConfiguration(config, "forwarding.")` on the forwarder. The SPI-provided forwarder may read any additional `forwarding.*` keys it needs.
+
+### What a forwarder receives (since v0.12.0)
+
+A forwarder implements `ForwardingResult forwardDocument (IForwardableDocument)`. `IForwardableDocument` describes the document to forward without tying it to a *received* one, so a document the AP generates itself can be forwarded through the same code path. Its `kind ()` — see [Forwardable Kind](Code-Lists#forwardable-kind-since-v0120) — tells C4 whether this is a business document, an MLS received from the network, or a copy of an MLS this AP sent.
+
+`documentPath ()` is absolute, so the same forwarder serves the inbound and the outbound storage root. `metadataJson ()` is a lazily evaluated supplier of the JSON sidecar that the `s3`, `sftp` and `filesystem` modes write; it may be `null`.
+
+The former `forwardDocument (IInboundTransaction)` remains as an adapting `default` method, so **calling** code is unaffected — but implementing only that signature no longer compiles. See [Breaking SPI changes in 0.12.0](Runtime-Extensions#breaking-0120) for the porting table.
 
 ### Delivery confirmation
 

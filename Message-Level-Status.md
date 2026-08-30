@@ -43,6 +43,8 @@ When the AP receives an inbound business document and determines the forwarding 
 | Document verification failure | RE (Rejection) | `SV`, `BV` and/or `BW` per issue — chosen by the verifier (see [below](#verifier-driven-issue-mapping-since-v0100)) |
 | Permanent forwarding failure (max retries exhausted) | RE (Rejection) | FD (Failure of Delivery) |
 
+**Since v0.12.0 a transaction with `verification_result = rejected` gets exactly one MLS, the `RE` of the rejection.** Such a transaction only exists if a rejected document is nevertheless forwarded to C4 via `verification.inbound.rejection-forwarding` — see [Forwarding a rejected document](Receiving-Process#forwarding-a-rejected-document-since-v0120). Any later MLS for it is suppressed, because it would contradict the `RE` that was already sent: neither the positive `AP` / `AB` after a successful forwarding, nor the "forwarding failed" MLS when the retries are exhausted, is sent. The suppression is derived from the persisted verdict, so it applies identically to the initial receive path, the retry scheduler and the operations endpoints, and `mls_response_code` stays `RE`.
+
 ### MLS sending strategy (MLS_TYPE)
 
 The `mls.type` configuration property controls when MLS responses are sent:

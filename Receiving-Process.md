@@ -13,6 +13,7 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 5. **Optional verification** - The received document is validated via the pluggable verification SPI (`IInboundDocumentVerifierSPI`). By default, the `phoss-ap-validation` module calls the phorm Validation Service to validate the document against Peppol BIS rules. If verification fails, the transaction status is set to `rejected`, a notification is triggered, an MLS response with code RE (Rejection) is sent back to C2 asynchronously (not when the received document is itself an MLR or MLS), and no forwarding attempt is made. The AS4 receipt returned to C2 is still positive in this case. The MLS response carries the verifier's detailed issues (`SV` / `BV` / `BW`) — see [[Message Level Status#verifier-driven-issue-mapping-since-v0100|Message Level Status — verifier-driven issue mapping]].
    All registered verifiers are evaluated; the first explicit **rejection** wins immediately and always takes precedence over an unavailable verifier. Since v0.12.0, a verifier whose backend service is **unavailable** (connection refused, HTTP 5xx, timeout) is not treated as a rejection — see [Deferred verification](#deferred-verification-since-v0120) below.
    Since v0.12.0, the verdict is additionally persisted in `inbound_transaction.verification_result` (`passed` / `rejected` / `unverified`) together with the findings as a JSON array of `VerificationIssue` objects in `verification_details`. That is deliberately **independent of the transaction status**, which the forwarding state machine overwrites — see [Inbound Verification Result](Code-Lists#inbound-verification-result-since-v0120).
+   Also since v0.12.0, a rejected document can optionally still be forwarded to C4 via `verification.inbound.rejection-forwarding` — see [Forwarding a rejected document](#forwarding-a-rejected-document-since-v0120) below. The default `none` keeps the behaviour described above.
 6. **Incoming MLS correlation** - If the received document is itself an MLS, it is parsed as a UBL ApplicationResponse and correlated to the original outbound transaction via its reference ID (the SBDH Instance ID of the original business document) — see the [MLS Reception Flow](Sending-Process#mls-reception-flow-asynchronous-initiated-by-remote-c3) on the Sending Process page. The MLS then continues through the regular forwarding step below like any other document.
 7. **Forward to Receiver Backend** - Deliver the SBD via the forwarding mode configured by the `forwarding.mode` property:
    - `http_post_async` — HTTP POST (async reporting)
@@ -173,7 +174,7 @@ The AS4 receipt returned to C2 at reception time is positive in all three modes 
 
 ### Verification Outcome and Retry Flow
 
-The diagram shows how the three fail modes act on the same verifier evaluation, and the re-verification loop of the `deferred` mode. The same loop is entered from the initial reception and from every re-verification, so a document that was deferred is verified with exactly the same logic as a freshly received one.
+The diagram shows how the three fail modes act on the same verifier evaluation, the re-verification loop of the `deferred` mode, and what `verification.inbound.rejection-forwarding` does with a rejected document. The same loop is entered from the initial reception and from every re-verification, so a document that was deferred is verified with exactly the same logic as a freshly received one.
 
 ```mermaid
 flowchart TD
@@ -189,27 +190,62 @@ flowchart TD
     ACC["onInboundVerificationAccepted"]
     OPENM["Warning logged per document -<br/>deliberately no 'verification accepted' callback,<br/>because nothing was verified"]
     CONT["Correlate the incoming MLS, if the document is an MLS<br/>Forward the SBD to C4<br/>Positive MLS - AP or AB - to C2"]
-    REJ["status = rejected<br/>negative MLS - RE - to C2<br/>onInboundVerificationRejection"]
+    REJREC["Record the rejection:<br/>verification_result = rejected<br/>verification_details = findings<br/>negative MLS - RE - to C2<br/>onInboundVerificationRejection"]
+    FWDMODE{"verification.inbound.<br/>rejection-forwarding"}
+    REJNONE["status = rejected<br/>error_details = verifier name + reason<br/>document never forwarded"]
+    REJBE["status = rejected, as in mode none<br/>+ fire-and-forget copy to the primary and to all<br/>secondary forwarders - failures logged only,<br/>no attempt row, no retry"]
+    REJFWD["Regular forwarding to C4 incl. retries<br/>status = forwarded / permanently_failed<br/>verification_result stays rejected<br/>NO further MLS to C2"]
 
     RCV --> VER
     VER --> REJQ
-    REJQ -- yes --> REJ
+    REJQ -- yes --> REJREC
     REJQ -- no --> UNQ
     UNQ -- no --> ACC
     ACC --> CONT
     UNQ -- yes --> MODE
-    MODE -- closed --> REJ
+    MODE -- closed --> REJREC
     MODE -- open --> OPENM
     OPENM --> CONT
     MODE -- deferred --> MAXQ
-    MAXQ -- yes --> REJ
+    MAXQ -- yes --> REJREC
     MAXQ -- no --> DEFER
     DEFER --> SCHED
     SCHED --> VER
     MAN --> VER
+    REJREC --> FWDMODE
+    FWDMODE -- none --> REJNONE
+    FWDMODE -- best-effort --> REJBE
+    FWDMODE -- retry --> REJFWD
 ```
 
 The re-verification is a separate loop from the forwarding retry loop shown above: it is driven by `status = verification_deferred`, while the forwarding retry is driven by `status = forward_failed`. A document therefore leaves the deferral loop as soon as the verifiers produce a verdict, and only then starts to consume forwarding attempts.
+
+<a name="forwarding-a-rejected-document-since-v0120"></a>
+## Forwarding a Rejected Document (since v0.12.0)
+
+By default a verification rejection is a dead end inside phoss-ap: the document is never forwarded and only C2 learns about it, via the negative MLS. Some deployments need the opposite — the UAE Peppol DCTCE / TDD-TDS model requires C3 to act on an invoice that failed the content validation, by generating a Tax Data Summary instead of a Tax Data Document, which means the failed document has to reach C4 while the rejection stays recorded.
+
+`verification.inbound.rejection-forwarding` selects the delivery strength for such a document. It is **opt-in**: the default `none` is byte-for-byte the pre-v0.12.0 behaviour.
+
+| Mode | Transaction status | Forwarding | `inbound_forwarding_attempt` rows |
+|---|---|---|---|
+| `none` (default) | `rejected` | none | none |
+| `best-effort` | `rejected` | fire-and-forget copy to the primary **and** all secondary forwarders, failures logged only | none |
+| `retry` | `forwarding` → `forwarded` / `forward_failed` / `permanently_failed` | regular forwarding state machine incl. backoff and retries | one per attempt |
+
+What is **identical in all three modes**:
+
+- The verdict `verification_result = rejected` and the findings in `verification_details` are always written. In mode `retry` they survive every forwarding status transition, because the forwarding only touches `status`, `attempt_count`, `next_retry_dt` and `error_details`.
+- The negative MLS (`RE`) is always sent to C2, and `onInboundVerificationRejection (...)` always fires.
+- The AS4 receipt returned to C2 stays positive.
+
+What is specific to the forwarding modes:
+
+- **C2 receives exactly one MLS.** A rejected-but-forwarded transaction would otherwise get a second, contradicting one: the positive `AP` / `AB` after a successful forwarding, or the `acknowledging` MLS when the forwarding retries are exhausted. Both are suppressed, derived from the persisted `verification_result` rather than from a call parameter — so the retry scheduler and the operations endpoint behave exactly like the initial receive path. `mls_response_code` therefore stays `RE`.
+- **Peppol Reporting counts the document.** In mode `retry` a successful forwarding creates the inbound reporting item as for any other forwarded document — the document *was* received over the Peppol network. In the modes `none` and `best-effort` no reporting item is created, because none is created without a successful regular forwarding. This is a deliberate decision: enabling `retry` moves the reported TSR figures upwards.
+- **The mode applies to every rejection verdict**, not only to an explicit verifier rejection — so also to a document rejected because a verifier was unavailable and `verification.verifier-fail-mode=closed` was configured, and to one whose `verification.deferred.max-duration` was exceeded.
+- In mode `best-effort` the copy is dispatched through the same fire-and-forget contract as the [secondary forwarders](Forwarding-Process#secondary-forwarders-since-v090): asynchronous, no retry, no SLA, a failing or throwing forwarder is logged and does not stop the remaining ones.
+- `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` is **not** widened by this. It still only accepts transactions in status `verification_deferred` and answers 409 for anything else, so a rejected document is terminal for the operator API. In mode `retry` such a document ends in `forwarded` or `permanently_failed` anyway, and a deliberate re-delivery is still possible via the replay endpoint.
 
 ## Inbound Message Metadata
 

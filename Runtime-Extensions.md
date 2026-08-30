@@ -17,6 +17,7 @@ directory* that the AP adds to its classpath on startup.
 
 * [How it works](#how)
 * [Available extension points](#spis)
+* [Breaking SPI changes in 0.12.0](#breaking-0120)
 * [Writing an extension](#writing)
 * [Registering the SPI implementation](#registering)
 * [Loading it — plain JVM / shell script](#load-shell)
@@ -66,8 +67,8 @@ All of the following are `java.util.ServiceLoader` SPIs defined in the `phoss-ap
 
 | SPI interface | Purpose | Cardinality |
 |---------------|---------|-------------|
-| `IAPLifecycleEventSPI` | Receive **success/lifecycle** callbacks — document received / forwarded / sent, reporting success, MLS correlation, scheduler cycle completions. | Many |
-| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, deferred verifications (`onInboundVerificationDeferred()`, since 0.12.0), duplicate rejection, MLS correlation error, MLS_TO fallback, permanent send/forward failures, unexpected exceptions. | Many |
+| `IAPLifecycleEventSPI` | Receive **success/lifecycle** callbacks — document received / forwarded / sent, reporting success, MLS correlation, scheduler cycle completions. `onInboundDocumentForwarded ()` also carries the `EVerificationResult` of the document *(since 0.12.0)*. | Many |
+| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, deferred verifications (`onInboundVerificationDeferred()`, since 0.12.0), duplicate rejection, MLS correlation error, MLS_TO fallback, permanent send/forward failures, unexpected exceptions. `onInboundVerificationRejection ()` also carries the `MlsOutcome` of the rejection *(since 0.12.0)*. | Many |
 | `IInboundDocumentVerifierSPI` | Optional verification of an inbound document. All registered verifiers must pass for the document to be accepted. Returns a `VerificationOutcome` — `passed ()`, `rejected (...)` or `serviceUnavailable (...)`; the latter is never an implicit rejection, it is handled per `verification.verifier-fail-mode`. `getVerifierName ()` (default: the local class name) names the verifier in logs, error details and MLS responses. *Return type and name method since 0.12.0.* | Many (all must pass) |
 | `IOutboundDocumentVerifierSPI` | Optional verification of an outbound document before sending. All registered verifiers must pass. | Many (all must pass) |
 | `IPeppolReceiverCheckSPI` | Decide whether this AP services a given receiver participant. If not, the inbound AS4 message is rejected before database storage. | Many |
@@ -78,6 +79,65 @@ The built-in modules `phoss-ap-otel` (`IAPLifecycleEventSPI` + `IAPNotificationH
 `phoss-ap-sentry` (`IAPNotificationHandlerSPI`) and `phoss-ap-validation`
 (`I*DocumentVerifierSPI`) are themselves implementations of these SPIs and can be used as
 references.
+
+# <a name="breaking-0120"></a>Breaking SPI changes in 0.12.0
+
+Version 0.12.0 changes five SPI signatures. **Every external implementation must be adapted**, or it
+will no longer compile against `phoss-ap-api` 0.12.0. There is no default-method fallback on purpose:
+a silently unimplemented callback is worse than a compile error.
+
+| Interface | Before 0.12.0 | Since 0.12.0 |
+|-----------|---------------|--------------|
+| `IInboundDocumentVerifierSPI` | `@Nullable MlsOutcome verifyInboundDocument (...)` | `VerificationOutcome verifyInboundDocument (...)` |
+| `IOutboundDocumentVerifierSPI` | `ESuccess verifyOutboundDocument (...)` | `VerificationOutcome verifyOutboundDocument (...)` |
+| `IAPNotificationHandlerSPI` | `onInboundVerificationRejection (String, String, String)` | `onInboundVerificationRejection (String, String, String, MlsOutcome)` |
+| `IAPLifecycleEventSPI` | `onInboundDocumentForwarded (String, String, Duration, boolean)` | `onInboundDocumentForwarded (String, String, Duration, boolean, EVerificationResult)` |
+| `IDocumentForwarder` | `ForwardingResult forwardDocument (IInboundTransaction)` — abstract | `ForwardingResult forwardDocument (IForwardableDocument)` — abstract; the `IInboundTransaction` overload becomes an adapting `default` |
+
+**`onInboundVerificationRejection` — the new `MlsOutcome`** carries the structured findings that led
+to the rejection: the MLS response code plus the individual issues, i.e. the very same data that is
+sent to C2 as the negative MLS. It is never `null`, and it is also handed out for a document that
+receives no MLS at all (an MLR or an MLS itself), because it describes the *verdict* and not the
+message that was sent. A downstream consumer that builds a report from a rejection no longer needs a
+second lookup against the REST API.
+
+**`IDocumentForwarder` — the new `IForwardableDocument`.** Forwarding was hard-wired to a *received*
+document, which blocks forwarding anything the AP generates itself — a copy of an outbound MLS, for
+instance. The document to forward is now described by a neutral
+[`ForwardableDocument`](Code-Lists#forwardable-kind-since-v0120) record instead of an
+`IInboundTransaction`.
+
+A forwarder implements `forwardDocument (IForwardableDocument)`; the old
+`forwardDocument (IInboundTransaction)` remains as a `default` method that adapts its argument via
+`ForwardableDocument.fromInbound (...)` and calls the new one, so **callers** need no change at all.
+**Implementors do**: the new method is abstract, so a forwarder that implements only the old
+signature no longer compiles.
+
+Porting is mechanical — the accessors are record components, not getters:
+
+| Before | After |
+|---|---|
+| `aTx.getID ()` | `aDoc.id ()` |
+| `aTx.getSbdhInstanceID ()` | `aDoc.sbdhInstanceID ()` |
+| `aTx.getDocumentPath ()` | `aDoc.documentPath ()` |
+| `aTx.getDocumentSize ()` | `aDoc.documentSize ()` |
+| `aTx.getReceivedDT ()` | `aDoc.timestamp ()` |
+| `aTx.getIncomingID ()` | `aDoc.localID ()` |
+| `aTx.getVerificationResult ()` / `getVerificationDetails ()` | `aDoc.verificationResult ()` / `aDoc.verificationDetails ()` |
+| `InboundTransactionResponse.fromDomain (aTx)...` | `aDoc.metadataJson ().get ()` |
+
+`documentPath ()` is absolute, so the same forwarder serves the inbound and the outbound storage root
+without knowing which it is. `metadataJson ()` is a `Supplier` and may be `null`: the JSON is only
+rendered by the forwarders that actually write a sidecar. Because that supplier is a lambda, two
+independently built `ForwardableDocument` instances are never `equals ()` — compare them component
+wise if you ever need to.
+
+**`onInboundDocumentForwarded` — the new `EVerificationResult`** is the persisted verdict of the
+inbound verification, or `null` if no verification was performed. The interesting value is
+`REJECTED`: it means the document was forwarded to C4 *despite* having been rejected, which only
+happens when [`verification.inbound.rejection-forwarding`](Configuration-Properties#verification)
+is set to `retry`. A `best-effort` copy never reaches this callback, because it deliberately bypasses
+the forwarding state machine.
 
 # <a name="writing"></a>Writing an extension
 

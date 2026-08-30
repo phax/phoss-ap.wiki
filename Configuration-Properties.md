@@ -264,6 +264,17 @@ forwarding.endpoint=https://backend.example.com/inbound
 
 * **`forwarding.http.endpoint`**: The URL of the Receiver Backend endpoint to POST the SBD to.
 
+### Automatic HTTP Headers
+
+Every forwarding request carries these headers, independent of the custom ones below:
+
+* **`X-SBDH-Instance-ID`**: The SBDH Instance Identifier, so the Receiver Backend can obtain it without deserializing the SBD stream.
+* **`X-Verification-Result`** *(since v0.12.0)*: The verdict of the inbound verification — `passed`, `rejected` or `unverified` (see [Inbound Verification Result](Code-Lists#inbound-verification-result-since-v0120)). The header is sent as soon as a verdict exists; it is **absent** when `verification.inbound.enabled=false` or while the verification is still deferred. A value of `rejected` means the document was forwarded despite its rejection, i.e. `verification.inbound.rejection-forwarding` is not `none`.
+
+* **`forwarding.http.verification-details`** *(since v0.12.0)*: If `true`, the verification findings are additionally sent as the base64 encoded JSON array of the `verification_details` column in the header `X-Verification-Details`. Default is `false`.
+  * The header value is limited to 4096 characters. If the issue list does not fit, the trailing issues are dropped until it does — what remains is still a valid JSON array — and `X-Verification-Details-Truncated: true` is sent alongside. The [REST API](API-Specification) stays the authoritative source for the complete list.
+  * The header is skipped entirely if the stored details are empty or cannot be parsed as a JSON array.
+
 ### Custom HTTP Headers (since v0.2.0)
 
 Custom HTTP headers can be added to every forwarding request using indexed properties. This is useful for authentication (e.g., Bearer tokens, API keys) or passing custom metadata to the Receiver Backend.
@@ -457,6 +468,14 @@ Per-C3 circuit breaker for outbound AS4 sending. Implemented in-memory using Fai
   * `open` — the unverified document is forwarded to C4 and a warning is logged for every such document. The `onInboundVerificationAccepted` lifecycle callback is deliberately **not** fired, because nothing was verified.
   * `deferred` — the transaction is set to status `verification_deferred` and re-verified later; no MLS is sent while the verification is deferred.
   The mode is only applied to unavailable verifier services. A verifier that inspected the document and rejected it always leads to a rejection.
+* **`verification.inbound.rejection-forwarding`** (since v0.12.0): What to do with an **inbound** document that did not pass the verification. The rejection itself is unaffected: the verdict `rejected` is always recorded in `verification_result` and the negative MLS (`RE`) is always sent to C2 — this only decides if the rejected document nevertheless reaches C4. Possible values:
+  * `none` (default) — the document is never forwarded and the transaction ends in status `rejected`. This is the behaviour of all versions before v0.12.0.
+  * `best-effort` — a fire-and-forget copy is dispatched to the primary and to all secondary forwarders. The transaction still ends in status `rejected`, no `inbound_forwarding_attempt` row is written and a failing forwarder is only logged — there is no retry.
+  * `retry` — the document runs through the regular forwarding state machine including the retries, so the transaction ends in status `forwarded` or `permanently_failed` while `verification_result` stays `rejected`.
+  This exists for deployments in which C4 must be able to act on a document that failed the content validation — e.g. the UAE Peppol DCTCE model, where C3 has to produce a Tax Data Summary instead of a Tax Data Document for such an invoice.
+  The mode applies to **every** rejection verdict, so also to a document rejected because a verifier was unavailable and `verification.verifier-fail-mode=closed` was configured, and to one whose `verification.deferred.max-duration` was exceeded.
+  In the modes `best-effort` and `retry` C2 receives exactly one MLS, namely the `RE` of the rejection; the later positive MLS and the "forwarding failed" MLS are suppressed. In mode `retry` an inbound Peppol Reporting item **is** created on successful forwarding, exactly as for any other forwarded document.
+  See [Verification Rejection Forwarding](Code-Lists#verification-rejection-forwarding-since-v0120) and [[Receiving Process]].
 * **`verification.deferred.retry-interval`** (since v0.12.0): Only used with `verification.verifier-fail-mode=deferred`. The interval between two re-verification attempts. Default is `5m`.
 * **`verification.deferred.max-duration`** (since v0.12.0): Only used with `verification.verifier-fail-mode=deferred`. The maximum duration — relative to the reception of the document — for which the verification may be deferred. Afterwards the document is rejected and a negative MLS is sent to C2, so that C2 finally gets an answer. Default is `12h`.
 * **`verification.phorm.url`**: Base URL of the phorm Validation Service used for document verification (e.g. `http://localhost:8080`). Default is `http://localhost:8080`.
@@ -527,12 +546,16 @@ On startup, files found in the `pending/` directory from a previous run are reco
 
 These settings are needed when the AP runs behind an outbound proxy server. They affect AS4 sending, SMP lookups, CRL downloads, and reporting submission.
 
-* **`http.proxy.enabled`**: Enable or disable the use of an outbound HTTP proxy. Default is `false`.
+* **`http.proxy.enabled`**: Kill switch for the outbound HTTP proxy. The proxy is used as soon as host and port are set; only an explicit `false` disables it again.
 * **`http.proxy.host`**: Proxy host name or IP address.
 * **`http.proxy.port`**: Proxy port number.
 * **`http.proxy.username`**: Optional username for proxy authentication.
 * **`http.proxy.password`**: Optional password for proxy authentication.
-* **`http.proxy.nonProxyHosts`**: Pipe-separated list of hosts that should bypass the proxy (e.g. `localhost|127.0.0.1`).
+* **`http.proxy.nonProxyHosts`**: Pipe-separated list of hosts that should bypass the proxy (e.g. `localhost|127.0.0.1`). The host names are matched exactly — wildcards like `*.example.com` are not supported.
+
+Since v0.12.0 a configured proxy is additionally installed as the JVM wide default `ProxySelector` at startup. This is required because not every outbound connection goes through Apache HttpClient: the certificate revocation check that the JSSE PKIX trust manager performs during a TLS handshake downloads the CRL and contacts the OCSP responder through the JDK internal `URLConnection`, which only honours the default `ProxySelector`. Without it, TLS handshakes towards SMPs and APs hang on the CRL fetch and then fail with a `CertPathValidatorException` in a proxy-only network.
+
+If `http.proxy.username` is set, the credentials are also registered as the JVM default `Authenticator`, restricted to proxy authentication requests. Note that the JDK refuses `Basic` proxy authentication for HTTPS tunnels by default; since CRL distribution points and OCSP responders are addressed via `http://`, this does not apply to the revocation checks.
 
 # <a name="shutdown"></a>Shutdown and Startup Recovery
 

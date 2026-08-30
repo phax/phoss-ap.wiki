@@ -109,6 +109,7 @@ All metrics use the `phoss.ap.*` namespace. Metric names follow OpenTelemetry se
 | `phoss.ap.inbound.verification.accepted` | counter | `{document}` | Inbound documents that passed verification |
 | `phoss.ap.inbound.mls.correlated` | counter | `{message}` | Inbound MLS messages successfully correlated (attributes: `phoss.ap.mls.response_code`, `phoss.ap.mls.reception_status`) |
 | `phoss.ap.inbound.forwarded` | counter | `{transaction}` | Inbound documents successfully forwarded (attribute: `phoss.ap.is_retry`) |
+| `phoss.ap.inbound.verification.rejections.forwarded` | counter | `{transaction}` | Inbound documents that were forwarded despite having been rejected by verification (since v0.12.0, attribute: `phoss.ap.is_retry`). A subset of `phoss.ap.inbound.forwarded`; only counts the rejection forwarding mode `retry`, because a `best-effort` copy never runs through the forwarding state machine |
 | `phoss.ap.outbound.accepted` | counter | `{transaction}` | Outbound transactions accepted and queued for sending |
 | `phoss.ap.outbound.verification.accepted` | counter | `{document}` | Outbound documents that passed verification |
 | `phoss.ap.outbound.sent` | counter | `{transaction}` | Outbound transactions successfully sent via AS4 |
@@ -137,6 +138,8 @@ Manual instrumentation is emitted across `phoss-ap-core` and `phoss-ap-forwardin
 | `phoss.ap.inbound.duplicate_check` | AS4 / SBDH duplicate detection | `INTERNAL` |
 | `phoss.ap.inbound.c4_resolve` | Resolution of the C4 country code (sync-forwarding response) | `INTERNAL` |
 | `phoss.ap.inbound.forward` | Forwarding to the Receiver Backend (top-level forwarding span) | `PRODUCER` |
+| `phoss.ap.inbound.forward.secondary` | Fire-and-forget dispatch to one configured secondary forwarder (one span per forwarder, attribute `phoss.ap.forwarder.index`) | `PRODUCER` |
+| `phoss.ap.inbound.forward.rejected` | Fire-and-forget dispatch of a verification-rejected document with `verification.inbound.rejection-forwarding=best-effort` (one span per forwarder, attribute `phoss.ap.forwarder.index`; since v0.12.0) | `PRODUCER` |
 | `phoss.ap.forwarder.dispatch` | Inner span emitted by each individual forwarder implementation (HTTP, S3, SFTP, filesystem) | `PRODUCER` / `CLIENT` |
 | `phoss.ap.outbound.send` | AS4 outbound send (top-level outbound span) | `PRODUCER` |
 | `phoss.ap.outbound.sbdh_read` | Reading / parsing the SBDH before sending | `INTERNAL` |

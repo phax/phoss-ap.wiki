@@ -71,7 +71,43 @@ It is deliberately **independent of the [Inbound Transaction Status](#inbound-tr
 | Rejected | `rejected` | The document was inspected and rejected — either by an explicit verifier rejection, or because a verifier was unavailable and `verification.verifier-fail-mode=closed` was configured |
 | Unverified | `unverified` | The document was never inspected, because a verifier was unavailable and `verification.verifier-fail-mode=open` was configured — it was forwarded unverified |
 
+A verdict of `rejected` does not necessarily mean that the document was not forwarded — see [Verification Rejection Forwarding](Code-Lists#verification-rejection-forwarding-since-v0120).
+
 The accompanying column `verification_details` carries the findings as a JSON array of `VerificationIssue` objects — the transport-neutral form, not their MLS projection, so it is identical to what the outbound submit API returns. It is `NULL` if the verifier provided no individual findings, and on a passed verification the findings are warnings. See [Verification Issue Level and Type](Code-Lists#verification-issue-level-and-type-since-v0120) for the value ranges and [[Message Level Status]] for the MLS mapping.
+
+---
+
+<a name="verification-rejection-forwarding-since-v0120"></a>
+## Verification Rejection Forwarding (since v0.12.0)
+
+Decides if an inbound document that did **not** pass the verification is nevertheless forwarded to C4 — and with which delivery strength. Configured via `verification.inbound.rejection-forwarding`.
+
+The rejection itself is unaffected by this mode: the verdict `rejected` is always recorded in `verification_result` and the negative MLS (`RE`) is always sent to C2.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| None | `none` | The rejected document is never forwarded; the transaction ends in status `rejected`. **Default** and the behaviour of all versions before v0.12.0 |
+| Best Effort | `best-effort` | A fire-and-forget copy is dispatched to the primary and to all secondary forwarders; the transaction still ends in status `rejected`, no `inbound_forwarding_attempt` row is written and a failing forwarder is only logged |
+| Retry | `retry` | The document runs through the regular forwarding state machine including retries, so the transaction ends in status `forwarded` or `permanently_failed` while `verification_result` stays `rejected` |
+
+In the modes `best-effort` and `retry` C2 receives **exactly one** MLS, namely the `RE` of the rejection — any later positive or "forwarding failed" MLS is suppressed, derived from the persisted `verification_result`. See [[Receiving Process]] for the resulting flow.
+
+---
+
+<a name="forwardable-kind-since-v0120"></a>
+## Forwardable Kind (since v0.12.0)
+
+What kind of document is handed to an [[document forwarder|Runtime Extensions]]. It is carried in the `kind` component of a `ForwardableDocument`, the neutral description of a document to forward — the abstraction that decouples forwarding from *received* documents, so that a self-generated document can be forwarded too.
+
+This is the one piece of information the document itself cannot provide: C4 can tell an MLS it *received* from the Peppol network apart from an MLS this AP *sent*, which matters as soon as both land on the same endpoint.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Inbound Document | `inbound-document` | A business document received from the Peppol network |
+| Inbound MLS | `inbound-mls` | A Message Level Status received from the Peppol network |
+| Outbound MLS Copy | `outbound-mls-copy` | A copy of a Message Level Status that this AP generated and sent itself |
+
+This is not persisted in any database column — it exists only for the duration of a forwarding call.
 
 ---
 
