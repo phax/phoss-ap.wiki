@@ -147,6 +147,7 @@ Manual instrumentation is emitted across `phoss-ap-core` and `phoss-ap-forwardin
 | `phoss.ap.smp.lookup` | SMP lookup for the receiver endpoint | `CLIENT` |
 | `phoss.ap.mls.correlate` | MLS correlation with an outbound transaction | `INTERNAL` |
 | `phoss.ap.mls.send` | Outbound MLS send (as C3) | `PRODUCER` |
+| `phoss.ap.mls.forward.copy` | Fire-and-forget dispatch of a copy of a self-generated MLS to the MLS copy sink (since v0.12.0, attributes: `phoss.ap.transaction.id`, `phoss.ap.sbdh.instance_id`, `phoss.ap.mls.response_code`) | `PRODUCER` |
 | `phoss.ap.verification` | Optional document verification | `INTERNAL` |
 | `phoss.ap.reporting.tsr` | TSR report generation / validation / sending (top-level) | `INTERNAL` |
 | `phoss.ap.reporting.tsr.validate_store` | TSR validation + persistence inner span | `INTERNAL` |

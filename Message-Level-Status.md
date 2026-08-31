@@ -94,6 +94,7 @@ sequenceDiagram
     participant DB as DB
     participant P4 as phase4
     participant RA as Remote AP (C2)
+    participant C4 as MLS copy sink
 
     AP->>AP: Determine MLS response code (RE, AP, or AB)
     AP->>AP: Check MLS_TYPE (ALWAYS_SEND or FAILURE_ONLY)
@@ -101,6 +102,10 @@ sequenceDiagram
 
     AP->>DB: Create outbound_transaction (transaction_type = mls_response)
     AP->>DB: Update inbound_transaction (mls_response_code, mls_outbound_transaction_id)
+
+    opt forwarding.mls-copy.enabled
+        AP-->>C4: Fire-and-forget copy of the MLS (kind = outbound-mls-copy)
+    end
 
     AP->>P4: Send MLS via AS4
     P4->>RA: AS4 UserMessage (MLS)
@@ -114,6 +119,16 @@ sequenceDiagram
 The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked to the original inbound transaction via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it back.
 
 MLS response transactions follow the same retry logic as business document transactions -- see [[Retry and Resilience Patterns]].
+
+### Forwarding a copy of the outgoing MLS (since v0.12.0)
+
+An MLS **received** from another AP is forwarded to C4 like any other inbound document. The MLS that this AP **generates itself** used to stay inside the AP -- so a downstream consumer that needs the validation detail, e.g. to build a Tax Data Summary, never saw it.
+
+Setting `forwarding.mls-copy.enabled=true` hands a copy of every `AP`, `AB` and `RE` to a separately configurable sink; see [MLS Copy Forwarding](Configuration-Properties#forwarding-mls-copy). Three properties of the dispatch are worth knowing:
+
+* It happens **once the outbound transaction has been created**, before the AS4 transmission. The copy is therefore the MLS the AP *generated*, not proof that C2 received it -- it goes out even if the transmission to C2 subsequently fails.
+* It is **fire-and-forget**: a failing sink never affects the MLS sending to C2, never touches the inbound transaction status and is never retried.
+* The payload is the bare `ApplicationResponse` as it is stored, **not** an SBD. A received MLS arrives as a full SBD, so a consumer that handles both distinguishes them by the `kind` of the forwardable document (`inbound-mls` versus `outbound-mls-copy`).
 
 ### Verifier-driven issue mapping (since v0.10.0)
 

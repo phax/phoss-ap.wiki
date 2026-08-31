@@ -42,6 +42,8 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
     * [SFTP Forwarding](#forwarding-sftp)
     * [Filesystem Forwarding](#forwarding-filesystem)
     * [SPI Forwarding](#forwarding-spi)
+    * [Secondary Forwarders](#forwarding-secondary)
+    * [MLS Copy Forwarding](#forwarding-mls-copy)
 * [Retry Configuration](#retry)
 * [Verification Configuration](#verification)
 * [MLS Configuration](#mls)
@@ -429,6 +431,48 @@ forwarding.secondary.1.filesystem.layout=per-transaction
 ```
 
 **Observability:** Each secondary dispatch is wrapped in a `phoss.ap.inbound.forward.secondary` OpenTelemetry span carrying the `phoss.ap.transaction.id`, `phoss.ap.sbdh.instance_id`, and `phoss.ap.forwarder.index` attributes; the inner forwarder-specific span (`phoss.ap.forwarder.dispatch`) is set as today.
+
+## <a name="forwarding-mls-copy"></a>MLS Copy Forwarding (since v0.12.0)
+
+MLS documents **received** from other APs are forwarded to C4 like any other inbound document. The MLS that this AP **generates itself** — the `AP`, `AB` or `RE` it sends back to C2 — never left the AP before v0.12.0. It can now be copied to a separate sink, e.g. a reporting integration that builds a Tax Data Summary from the validation detail it carries.
+
+**Semantics:**
+
+* **Disabled by default.** Without `forwarding.mls-copy.enabled=true` nothing is dispatched and nothing is logged.
+* The copy is dispatched **fire-and-forget** once the outbound MLS transaction has been created — for `AP`, `AB` and `RE` alike. Note that this is the MLS the AP *generated*, not proof that C2 received it: the copy goes out even if the subsequent AS4 transmission to C2 fails.
+* A failure is logged at `WARN` (or `ERROR` for exceptions) and affects **neither** the MLS sending to C2 **nor** the inbound transaction status. No `inbound_forwarding_attempt` rows are written and there are no retries.
+* The payload is the bare `ApplicationResponse` XML as it is stored. It is deliberately **not** wrapped in an SBDH: the AP never materializes an SBD itself — phase4 adds the envelope during the AS4 transmission — so wrapping would mean generating and storing a second document per MLS. A consumer distinguishes the shapes via the `kind` of the forwardable document, which is `outbound-mls-copy` here; see [Forwardable Kind](Code-Lists#forwardable-kind-since-v0120).
+* No metadata JSON sidecar is written for an MLS copy, so the `s3`, `sftp` and `filesystem` sinks store only the document. The `ApplicationResponse` already references the document it responds to.
+
+**Configuration:**
+
+* **`forwarding.mls-copy.enabled`**: `true` to enable the dispatch. Default is `false`.
+* **`forwarding.mls-copy.mode`**: The forwarding mode of the sink. Same values as `forwarding.mode`: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`, `spi`. **If this key is absent, the complete primary forwarder configuration is reused** — mode and all forwarder-specific keys under `forwarding.` — so `forwarding.mls-copy.enabled=true` alone sends the copies to the primary sink.
+
+All forwarder-specific keys are read with the `forwarding.mls-copy.` prefix in place of `forwarding.`, exactly like for the secondary forwarders, e.g. `forwarding.mls-copy.http.endpoint` or `forwarding.mls-copy.spi.id`.
+
+**Example — MLS copies to a dedicated reporting endpoint:**
+
+```properties
+forwarding.mode=http_post_sync
+forwarding.http.endpoint=https://prod-backend.example/inbound
+
+forwarding.mls-copy.enabled=true
+forwarding.mls-copy.mode=http_post_async
+forwarding.mls-copy.http.endpoint=https://reporting.example/mls
+```
+
+**Example — MLS copies to the primary sink:**
+
+```properties
+forwarding.mode=http_post_async
+forwarding.http.endpoint=https://prod-backend.example/inbound
+
+# No .mode key - the primary configuration above is reused
+forwarding.mls-copy.enabled=true
+```
+
+**Observability:** Each dispatch is wrapped in a `phoss.ap.mls.forward.copy` OpenTelemetry span carrying the `phoss.ap.transaction.id`, `phoss.ap.sbdh.instance_id` and `phoss.ap.mls.response_code` attributes.
 
 # <a name="retry"></a>Retry Configuration
 

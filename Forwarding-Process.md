@@ -305,6 +305,16 @@ The `spi` mode is also valid for secondary forwarders. See [Secondary Forwarders
 
 ---
 
+## <a name="mls-copy-since-v0120"></a>MLS Copy (since v0.12.0)
+
+Besides the primary and the secondary forwarders there is a third, separately configured sink: it receives a copy of every MLS this AP **generates itself** (`AP`, `AB` and `RE`). MLS documents *received* from other APs already travel the normal inbound forwarding path; only the self-generated ones never left the AP before v0.12.0.
+
+The sink is built with the same `EForwardingMode` values as the primary forwarder, including `spi`, under the `forwarding.mls-copy.` prefix — or reusing the primary configuration entirely when only `forwarding.mls-copy.enabled=true` is set. The dispatch is fire-and-forget from the MLS creation, with the same contract as the secondary forwarders: no retries, no `inbound_forwarding_attempt` rows, and no effect on the inbound transaction status — nor on the MLS sending to C2.
+
+The forwarded payload is the bare `ApplicationResponse` XML and the `kind` is `outbound-mls-copy`. Full details in [MLS Copy Forwarding](Configuration-Properties#forwarding-mls-copy).
+
+---
+
 ## C4 Country Code Determination (since v0.1.3)
 
 The C4 country code is required for Peppol Reporting (TSR/EUSR). In `http_post_sync` mode, the Receiver Backend provides it in the response. For all other modes (and as a fallback for `http_post_sync`), additional automatic determination modes can be configured via `forwarding.c4countrycode.modes`.
