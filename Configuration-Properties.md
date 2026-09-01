@@ -37,6 +37,7 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
 * [Sending Configuration](#sending)
 * [Receiving Configuration](#receiving)
 * [Forwarding Configuration](#forwarding)
+    * [Filename Pattern](#forwarding-filename-pattern)
     * [HTTP POST Forwarding](#forwarding-http)
     * [S3 Forwarding](#forwarding-s3)
     * [SFTP Forwarding](#forwarding-sftp)
@@ -248,6 +249,36 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 * **`forwarding.mode`**: (Required) Selects the active forwarding implementation. One of: `http_post_sync`, `http_post_async`, `s3_link`, `sftp`, `filesystem`, `spi`. Must be explicitly configured — there is no default.
 * **`forwarding.c4countrycode.modes`** (since v0.1.3): Comma-separated list of modes to try (in order) for automatically determining the C4 country code after successful inbound forwarding. Available modes: `receiver_pid` (derive from receiver participant ID scheme), `business_card` (look up from Peppol Directory Business Card via SMP). The asynchronous reporting API (`POST /api/inbound/report`) always remains available as an additional fallback. Default is empty (no automatic determination). Example: `receiver_pid,business_card`.
 
+## <a name="forwarding-filename-pattern"></a>Filename Pattern (since v0.12.0)
+
+The three forwarding modes that *store* a document - `sftp`, `filesystem` and `s3_link` - name it according to a configurable pattern, so that a downstream routing service can route by e.g. the receiver participant ID without opening the payload or reading the metadata sidecar. The resolved value is the **base name**: the `.xml` of the document and the `.json` of the optional metadata sidecar are appended to it.
+
+| Property | Default | Result |
+|---|---|---|
+| `forwarding.sftp.filename-pattern` | `{datetime}_{incoming-id}` | The filename in `forwarding.sftp.uploaddir` |
+| `forwarding.filesystem.filename-pattern` | `{sbdh-instance-id}` | The filename, resp. the subdirectory name in the `per-transaction` layout, in `forwarding.filesystem.directory` |
+| `forwarding.s3.filename-pattern` | `{sbdh-instance-id}` | The object key, appended to `forwarding.s3.key-prefix` |
+
+Each default is exactly the layout of all versions before v0.12.0, so nothing changes unless the property is set. The same keys exist for a [secondary forwarder](#forwarding-secondary) (`forwarding.secondary.{n}.…`) and for the [MLS copy sink](#forwarding-mls-copy) (`forwarding.mls-copy.…`).
+
+The supported placeholders are written as `{name}`. The `${name}` syntax is **not** supported and is rejected at startup: `${...}` is the variable syntax of ph-config itself (`${otherKey}`, or `${otherKey:default}`), so such a value is replaced - by default with `unresolved-var(name)` - long before the forwarder sees it.
+
+| Placeholder | Value |
+|---|---|
+| `{datetime}` | Reception timestamp, formatted as `yyyyMMddHHmmss` |
+| `{incoming-id}` | The phase4 Incoming ID; the transaction ID for a self-generated MLS copy |
+| `{sbdh-instance-id}` | The SBDH Instance Identifier |
+| `{receiver-id}` | The receiver participant ID including the identifier scheme, e.g. `iso6523-actorid-upis__0151_35747532810` |
+| `{receiver-value}` | The receiver participant ID without the identifier scheme, so everything after the `::`, e.g. `0151_35747532810`. The ICD stays part of the value, because the same number in a different ICD is a different participant |
+| `{sender-id}` | The sender participant ID including the identifier scheme |
+| `{sender-value}` | The sender participant ID without the identifier scheme |
+| `{doctype-id}` | The Document Type ID - note that this one alone is longer than 150 characters |
+| `{process-id}` | The Process ID |
+
+**Sanitization.** Every character of the resolved name that is not a letter, a digit, `.`, `-` or `_` is replaced with `_`, and leading dots are removed. That is deliberately stricter than the general filename sanitization: it is independent of the operating system the AP runs on - `:` is illegal on Windows only - and it makes sure that a value taken from the received document, like the sender provided SBDH Instance Identifier, can never point outside of the target directory. A resolved name longer than 200 characters (900 for an S3 object key) is truncated. Only for `s3_link` the *literal* part of the pattern may contain `/`, so that an object key can span "folders" - e.g. `{receiver-value}/{datetime}_{incoming-id}`; a value never contributes a `/`.
+
+**Validation.** The pattern is checked at startup: an empty pattern, an unknown placeholder, unbalanced braces, a `${name}` and - except for `s3_link` - a path separator abort the startup with a configuration error. A pattern that contains neither `{incoming-id}` nor `{sbdh-instance-id}` is accepted, but logs a warning: such a pattern cannot guarantee unique names, and the SFTP upload and the S3 upload silently overwrite an existing file resp. object of the same name. The filesystem forwarder is the only one that resolves a collision by itself, by appending a numeric suffix.
+
 ## <a name="forwarding-spi"></a>SPI Forwarding (since v0.10.0)
 
 * **`forwarding.spi.id`**: (Required when `forwarding.mode=spi`) Stable ID of a deployment-provided `IDocumentForwarderProviderSPI`. The provider must be on the runtime classpath and registered through `META-INF/services/com.helger.phoss.ap.api.spi.IDocumentForwarderProviderSPI`. After the provider creates the forwarder, the AP calls `initFromConfiguration(config, "forwarding.")`, so the SPI-provided forwarder may read any additional `forwarding.*` keys it needs.
@@ -341,7 +372,8 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.s3.endpoint`** (since 0.2.2): Custom S3 endpoint URL for S3-compatible providers (e.g. MinIO, Garage). Optional — if not set, standard AWS S3 is used.
 * **`forwarding.s3.path-style-access`** (since 0.2.2): Enable S3 path-style access instead of virtual-hosted style. Required by most S3-compatible providers. Default is `false`.
 * **`forwarding.s3.key-prefix`**: Optional prefix (folder path) for S3 object keys.
-* **`forwarding.s3.write-metadata`** (since v0.10.2): Whether to additionally upload a JSON metadata sidecar object next to each SBD. Either `true` or `false` (default). When enabled, the sidecar object uses the same key as the uploaded SBD but with a `.json` extension instead of `.xml` (e.g. `<key-prefix><sbdhInstanceID>.json` alongside `<key-prefix><sbdhInstanceID>.xml`), is stored with content type `application/json`, and contains the same JSON metadata as the SFTP and filesystem sidecars (the full inbound transaction as returned by the inbound transaction REST API). A failure to write the sidecar is logged but does not fail the forwarding.
+* **`forwarding.s3.filename-pattern`** (since v0.12.0): The object key appended to the key prefix. Default is `{sbdh-instance-id}`, which is the layout of all previous versions. See [Filename Pattern](#forwarding-filename-pattern) for the supported placeholders.
+* **`forwarding.s3.write-metadata`** (since v0.10.2): Whether to additionally upload a JSON metadata sidecar object next to each SBD. Either `true` or `false` (default). When enabled, the sidecar object uses the same key as the uploaded SBD but with a `.json` extension instead of `.xml` (e.g. `<key-prefix><resolved name>.json` alongside `<key-prefix><resolved name>.xml`), is stored with content type `application/json`, and contains the same JSON metadata as the SFTP and filesystem sidecars (the full inbound transaction as returned by the inbound transaction REST API). A failure to write the sidecar is logged but does not fail the forwarding.
 
 ## <a name="forwarding-sftp"></a>SFTP Forwarding
 
@@ -356,6 +388,7 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 * **`forwarding.sftp.knownhostspath`**: Path to the SSH known_hosts file for host key verification. Optional — if not set, host key checking may be skipped.
 * **`forwarding.sftp.maxconnections`**: Maximum number of parallel SFTP connections. Default is defined by `ISftpSettingsHost.DEFAULT_MAX_CONNECTIONS`.
 * **`forwarding.sftp.uploaddir`**: The remote directory on the SFTP server where SBDs are uploaded.
+* **`forwarding.sftp.filename-pattern`** (since v0.12.0): The base name of the uploaded files. Default is `{datetime}_{incoming-id}`, which is the layout of all previous versions. See [Filename Pattern](#forwarding-filename-pattern) for the supported placeholders.
 * **`forwarding.sftp.write-metadata`**: (since v0.10.2) Whether to additionally upload a JSON metadata sidecar next to each SBD. Either `true` or `false` (default). When enabled, the sidecar uses the same base name as the uploaded SBD but with a `.json` extension (e.g. `20260702120000_abc.json` alongside `20260702120000_abc.xml`) and contains the same JSON metadata as the filesystem forwarder (the full inbound transaction as returned by the inbound transaction REST API, including `id`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `sbdhInstanceID`, `status`, `attemptCount`, `receivedDT` and the remaining transaction fields). Like the SBD itself, the sidecar is written atomically (`.tmp` then rename). A failure to write the sidecar is logged but does not fail the forwarding.
 
 ## <a name="forwarding-filesystem"></a>Filesystem Forwarding (since v0.2.0)
@@ -363,11 +396,12 @@ The HTTP client used for forwarding is configured via `HttpClientSettingsConfig`
 Writes the received SBD to a local directory. Useful for integrations where the Receiver Backend picks up files from a shared filesystem or NFS mount.
 
 * **`forwarding.filesystem.directory`**: (Required when `forwarding.mode=filesystem`) The absolute path of the target directory. Created automatically if it does not exist.
+* **`forwarding.filesystem.filename-pattern`** (since v0.12.0): The base name of the written files, resp. the name of the subdirectory in the `per-transaction` layout. Default is `{sbdh-instance-id}`, which is the layout of all previous versions. See [Filename Pattern](#forwarding-filename-pattern) for the supported placeholders.
 * **`forwarding.filesystem.layout`**: File layout mode. Either `flat` (default) or `per-transaction`.
-  * `flat` — All files are written directly into the configured directory. Each transaction produces two files: `{sbdhInstanceID}.xml` (the SBD) and `{sbdhInstanceID}.json` (metadata).
-  * `per-transaction` — Each transaction gets its own subdirectory named by SBDH Instance ID, containing `sbd.xml` and `metadata.json`.
+  * `flat` — All files are written directly into the configured directory. Each transaction produces two files: `{sbdhInstanceID}.xml` (the SBD) and `{sbdhInstanceID}.json` (metadata) — with the default filename pattern.
+  * `per-transaction` — Each transaction gets its own subdirectory, named by the filename pattern and therefore by the SBDH Instance ID by default, containing `sbd.xml` and `metadata.json`.
 
-Files are written atomically using a `.tmp` extension and renamed after the transfer completes, so the Receiver Backend never sees partial files. If a file with the same SBDH Instance ID already exists (e.g., due to duplicate detection in `store_and_flag` mode), a numeric suffix is appended to ensure uniqueness.
+Files are written atomically using a `.tmp` extension and renamed after the transfer completes, so the Receiver Backend never sees partial files. If a file with the same name already exists (e.g., due to duplicate detection in `store_and_flag` mode), a numeric suffix is appended to ensure uniqueness.
 
 The metadata JSON file contains: `sbdhInstanceID`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `c1CountryCode`, and `receivedDT`.
 
