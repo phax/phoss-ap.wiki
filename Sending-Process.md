@@ -127,7 +127,7 @@ sequenceDiagram
 | attempt_count | Total number of sending attempts (default 0) |
 | created_dt | When the transaction was initially created |
 | completed_dt | When the transaction reached its final successful state |
-| reporting_status | Whether outbound reporting has been triggered (pending, reported) |
+| reporting_status | Whether outbound reporting has been triggered (pending, reported, excluded) |
 | next_retry_dt | Planned date/time of the next sending retry (null unless status is failed) |
 | error_details | Summary error from the permanently failed attempt |
 | mls_to | MLS_TO override (only for business_document) |

@@ -1,5 +1,15 @@
 # Releases
 
+v0.13.0 - work in progress
+* **Configured participant IDs can now be excluded from Peppol Reporting**, via the new `peppol.reporting.exclude.participant-ids` property (issue #73).
+  Synthetic monitoring transactions - a daily automated end-to-end health check that is sent through the real Peppol network, with real document types and real participant IDs, so that SMP lookup, AS4 transport, validation and forwarding are all covered - ended up in the `reporting` database like any other transaction, and therefore in the monthly TSR and EUSR.
+  The property takes a comma separated list of participant identifiers, each of them either URI encoded (`iso6523-actorid-upis::9915:test`) or in the default scheme notation (`9915:test`). A transaction is excluded if the configured identifier matches the **sender or the receiver**, in the inbound as well as in the outbound direction, so a monitoring participant is treated the same no matter which side it is on. The comparison is done on parsed identifiers and therefore respects the scheme specific case sensitivity - it is not a string comparison.
+  A matching transaction is **not** stored in the Peppol Reporting backend and gets the new reporting status `excluded` instead of `reported`, so that the skip stays visible in the transaction table and via the status API. Archival treats `excluded` exactly like `reported`, so such a transaction is archived normally.
+  An excluded inbound transaction is closed with `excluded` even if **no C4 country code could be determined** - the country code is only needed for the EUSR entry that is not written anyway. Such a transaction therefore no longer shows up in `GET /api/inbound/missing-c4-country-code` and no longer waits for an asynchronous C4 country code report before it can be archived.
+  This is **opt-in** - nothing is excluded unless the property is set. The effective list is logged once at startup, and a value that cannot be parsed as a participant identifier is logged as an error once and ignored - meaning matching transactions are counted, which is the safe direction.
+  **Note:** Peppol Network Reporting is meant to cover every transaction exchanged over the Peppol network, and a synthetic monitoring transaction is real network traffic. Excluding it is a deliberate deviation that the operator of the AP owns.
+  New: `APConfigurationProperties.PEPPOL_REPORTING_EXCLUDE_PARTICIPANT_IDS`, `APCoreConfig.getPeppolReportingExcludedParticipantIDs ()`, `APPeppolReportingHelper.getAllExcludedParticipantIDs ()` and the code list value `EReportingStatus.EXCLUDED`.
+
 v0.12.0 - work in progress
 * **Every verifier and every document forwarder now has its own ID** (issue #80).
   `IDocumentVerifier` and `IDocumentForwarder` extend `IHasID <String>` now, so `getID ()` must be implemented by every verifier and every forwarder. Contrary to the existing `IDocumentVerifier.getVerifierName ()` - which is a human readable name that defaults to the local class name - the ID is a short, stable, machine readable identifier that is meant to end up in dashboards and alerting rules, so it should not change between releases.

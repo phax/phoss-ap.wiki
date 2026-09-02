@@ -155,6 +155,7 @@ Whether a Peppol Reporting record has been created for a transaction.
 |------|-------|-------------|
 | Pending | `pending` | Reporting record has not yet been created |
 | Reported | `reported` | Reporting record has been created |
+| Excluded | `excluded` | No reporting record is created, because the transaction is excluded from Peppol Reporting by configuration (since v0.13.0) |
 
 ---
 

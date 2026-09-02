@@ -213,7 +213,7 @@ Returns the current status of a specific outbound transaction. By default only t
 - `attemptCount` — Total number of sending attempts so far
 - `createdDT` — When the transaction was created (ISO-8601, UTC)
 - `completedDT` — When successfully completed (null if not yet)
-- `reportingStatus` — Whether reporting has been triggered (pending, reported)
+- `reportingStatus` — Whether reporting has been triggered (pending, reported, excluded)
 - `nextRetryDT` — Planned date/time of the next sending retry (null unless status is failed)
 - `errorDetails` — Summary error from the last failed attempt (null on success)
 - `mlsStatus` — MLS response reception status: pending, received_ap, received_ab, received_re, not_applicable (only for business_document)
@@ -264,7 +264,7 @@ The response is `200` even if storing the Peppol Reporting item itself failed �
 1. Looks up the `inbound_transaction` by SBDH Instance ID.
 2. Stores the C4 country code on the transaction.
 3. Creates the reporting record using the stored SBDH data + C4 country code.
-4. Updates `reporting_status` to `reported`.
+4. Updates `reporting_status` to `reported` - or to `excluded` if the sender or the receiver is excluded from Peppol Reporting via `peppol.reporting.exclude.participant-ids`, in which case no reporting record is created at all (since 0.13.0).
 
 ### GET — Query Inbound Transaction Status
 
@@ -292,7 +292,7 @@ Returns the current status of a specific inbound transaction. By default only th
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received (ISO-8601, UTC)
 - `completedDT` — When successfully completed (null if not yet)
-- `reportingStatus` — Whether reporting has been triggered (pending, reported)
+- `reportingStatus` — Whether reporting has been triggered (pending, reported, excluded)
 - `nextRetryDT` — Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`)
 - `errorDetails` — Summary error from the last failed forwarding attempt, or the reason of a deferred verification (`VERIFIER_UNAVAILABLE [...]`) or of a verification rejection (`VERIFICATION_REJECTED [...]`); null on success
 - `c4CountryCode` — C4 country code (null if not yet reported). Since 0.1.3.

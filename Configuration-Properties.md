@@ -572,6 +572,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 * **`peppol.reporting.schedule.day-of-month`**: Day of the month on which reporting is submitted (1-31). Default is `2`.
 * **`peppol.reporting.schedule.hour`**: Hour of the day at which reporting is submitted (0-23). Default is `6`.
 * **`peppol.reporting.schedule.minute`**: Minute of the hour at which reporting is submitted (0-59). Default is `7`.
+* **`peppol.reporting.exclude.participant-ids`** (since 0.13.0): Comma separated list of participant identifiers that are excluded from Peppol Reporting - e.g. the participants used for synthetic monitoring transactions. Each entry is either URI encoded (`iso6523-actorid-upis::9915:test`) or uses the default participant identifier scheme only (`9915:test`). A transaction is excluded if the configured identifier matches the sender **or** the receiver, in the inbound as well as in the outbound direction. Matching transactions are not stored in the Peppol Reporting backend and get the reporting status `excluded` instead of `reported`; they are archived like any other completed transaction. Unparsable values are logged as an error once and ignored. Default is empty, so nothing is excluded. **Note:** Peppol Network Reporting is meant to cover every transaction exchanged over the Peppol network, so excluding real network traffic is a deliberate deviation that the operator of the AP owns.
 
 # <a name="duplicatedetection"></a>Duplicate Detection Configuration
 

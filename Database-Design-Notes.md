@@ -56,7 +56,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | attempt_count | int | no | Total number of sending attempts so far (default 0) |
 | created_dt | timestamptz | no | When the transaction was initially created |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
-| reporting_status | text | no | Whether outbound reporting has been triggered (pending, reported) |
+| reporting_status | text | no | Whether outbound reporting has been triggered (pending, reported, excluded) |
 | next_retry_dt | timestamptz | yes | Planned date/time of the next sending retry (set when status is `failed`, cleared on success or permanent failure) |
 | error_details | text | yes | Summary error from the permanently failed attempt |
 | mls_to | text | yes | MLS_TO override — alternative Peppol participant ID to receive MLS response (only for business_document) |
@@ -110,7 +110,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | attempt_count | int | no | Total number of **forwarding** attempts so far (default 0). Deliberately not touched by a deferred verification |
 | received_dt | timestamptz | no | When the message was received via AS4 |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |
-| reporting_status | text | no | Whether reporting record has been created (pending, reported) |
+| reporting_status | text | no | Whether reporting record has been created (pending, reported, excluded) |
 | next_retry_dt | timestamptz | yes | Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`), cleared on success or permanent failure |
 | error_details | text | yes | Summary error from the last failed forwarding attempt, or the reason of a deferred verification (`VERIFIER_UNAVAILABLE [...]`) or of a verification rejection (`VERIFICATION_REJECTED [...]`) |
 | mls_to | text | yes | MLS_TO target participant ID extracted from SBDH extension |
@@ -147,7 +147,7 @@ Archive tables intentionally have no foreign keys (unlike the primary tables, wh
 A transaction passes through three storage stages:
 
 1. **Active** in the primary tables (`outbound_transaction` / `inbound_transaction`) while it progresses through the state machine: pending → sending/forwarding → sent/forwarded/failed/permanently_failed.
-2. **Archived** when fully completed (terminal status AND `reporting_status='reported'`). The archival scheduler moves the row plus its attempt children to the `*_archive` tables. Document files remain on disk untouched. See `archival.scheduler.*` properties.
+2. **Archived** when fully completed (terminal status AND `reporting_status` being `reported` or `excluded`). The archival scheduler moves the row plus its attempt children to the `*_archive` tables. Document files remain on disk untouched. See `archival.scheduler.*` properties.
 3. **Cleaned** (optional) once `completed_dt` is older than `cleanup.scheduler.retention`. The cleanup scheduler deletes the archive row, the archived attempt rows, **and** the document file from storage. See `cleanup.scheduler.*` properties.
 
 Cleanup operates only on archived rows — primary tables are never touched. To prevent orphan files, the document file is deleted before the database row; if file deletion fails (e.g. transient S3 outage) the row is left for the next cycle. To prevent races between archival and cleanup, the configured retention must be longer than `2 × archival.scheduler.interval.ms`.
