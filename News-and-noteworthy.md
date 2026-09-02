@@ -1,6 +1,6 @@
 # Releases
 
-v0.12.0 - work in progress
+v0.12.0 - 2026-09-02
 * **Every verifier and every document forwarder now has its own ID** (issue #80).
   `IDocumentVerifier` and `IDocumentForwarder` extend `IHasID <String>` now, so `getID ()` must be implemented by every verifier and every forwarder. Contrary to the existing `IDocumentVerifier.getVerifierName ()` - which is a human readable name that defaults to the local class name - the ID is a short, stable, machine readable identifier that is meant to end up in dashboards and alerting rules, so it should not change between releases.
   The IDs are checked for uniqueness at startup: verifier IDs must be unique over all inbound and all outbound verifiers, and forwarder provider IDs must be unique over all providers. A duplicate or an empty ID aborts the startup with an `InitializationException`. A verifier class that implements both the inbound and the outbound SPI - like the bundled phorm verifier - is loaded once per SPI and therefore contributes the same ID twice; that is explicitly not treated as a duplicate.
