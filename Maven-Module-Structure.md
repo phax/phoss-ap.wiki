@@ -162,7 +162,7 @@ The tracing constants (`CPhossAPOtel`) and trace abstraction (`APTrace`, `IAPSpa
 Optional module providing document verification via the phorm Validation Service. Implements both `IInboundDocumentVerifierSPI` and `IOutboundDocumentVerifierSPI` in a single shared class (`PhormDocumentVerifier`).
 
 **Contains:**
-- `PhormDocumentVerifier` — calls the phorm Validation Service's `/api/dd_and_validate/` endpoint, parses the phive JSON response, and rejects documents that contain at least one phive `ERROR`
+- `PhormDocumentVerifier` — calls the phorm Validation Service's `/api/dd_and_validate/` endpoint — or `/api/hybrid_validate` for a Factur-X / ZUGFeRD PDF payload (since v0.12.0) — parses the phive JSON response, and rejects documents that contain at least one phive `ERROR`
 - `PhiveToVerificationMapper` — converts a phive `ValidationResultList` to transport-neutral `VerificationIssue`s, used for both directions (since v0.12.0; was `PhiveToMlsMapper`, which mapped straight to `MlsOutcome`). See [verifier-driven issue mapping](Message-Level-Status#verifier-driven-issue-mapping-since-v0100)
 - ServiceLoader registration files for both inbound and outbound verifier SPIs
 

@@ -77,6 +77,19 @@ The verification step is optional — if no plugin is configured, processing con
 
 The `phoss-ap-validation` module provides a built-in verification implementation that calls the "phorm Validation Service". It uses the `/api/dd_and_validate/` endpoint which auto-detects the document type and validates it against the appropriate Peppol BIS rules. The validation response is parsed via `PhiveJsonHelper.getAsValidationResultList` from the phive library. `PhiveToVerificationMapper` maps the phive `ValidationResultList` to transport-neutral `VerificationIssue`s, in both directions. The MLS projection happens only when an MLS response is actually built (`MlsOutcomeIssue.fromVerificationIssue`), so a validation service never needs to know what an MLS is.
 
+**Since v0.12.0** a document with a non-XML payload — a French Factur-X PDF is the typical case — is sent to the `/api/hybrid_validate` endpoint instead. `/api/dd_and_validate/` cannot handle such a document at all: its document type detection needs XML and answers with an HTTP 400 for a `BinaryContent` business message, which the AP could only report as "verifier unavailable". The hybrid endpoint validates the PDF carrier (PDF/A-3 conformance and the `BR-HYBRID-*` rules) and the invoice XML embedded in it, and returns both layers in the very same phive `ValidationResultList`, so nothing downstream changes.
+
+The endpoint is chosen per document, without any configuration:
+
+| Stored document | Document type ID | Endpoint |
+|---|---|---|
+| Anything | XML syntax specific ID | `/api/dd_and_validate/` |
+| Bare PDF (outbound payload-only submission) | non-XML syntax specific ID | `/api/hybrid_validate` |
+| SBD with a `BinaryContent` business message of MIME type `application/pdf` (inbound, and outbound prebuilt SBD) | non-XML syntax specific ID | `/api/hybrid_validate` |
+| Anything else | non-XML syntax specific ID | `/api/dd_and_validate/` (with a warning) |
+
+The PDF is taken from `PeppolSBDHData.getBusinessMessageAsBinaryContent ()` and sent as the raw request body. If the SBDH carries a syntactically valid C1 country code, it is passed on as the `country` query parameter, which is what activates the country specific `BR-HYBRID-DE-*` / `BR-HYBRID-FR-*` rules in phorm. An outbound payload-only PDF has no SBDH yet — the envelope is only created by phase4 during the AS4 transmission — so no country is sent in that case and phorm falls back to its default.
+
 This implementation is shared for both inbound and outbound verification — both SPI interfaces are implemented by the same class (`PhormDocumentVerifier`).
 
 ## Duplicate Detection
