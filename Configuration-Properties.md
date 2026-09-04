@@ -565,6 +565,17 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
 * **`mls.sending.enabled`** (since 0.1.2): Global switch to enable or disable all outbound MLS sending. When set to `false`, the AP will not send any MLS responses (neither success nor failure) for inbound transactions. Default is `true`.
 * **`mls.type`**: The MLS sending strategy for this AP instance (as C3). Either `FAILURE_ONLY` or `ALWAYS_SEND`. Default is `ALWAYS_SEND`. This value is captured per inbound transaction at reception time. Only effective when `mls.sending.enabled` is `true`.
+* **`mls.sending.trigger`** (since 0.13.0): What triggers the **positive** MLS of a successfully forwarded document. Either `auto` or `api`. Default is `auto`.
+  * `auto` — the MLS is sent immediately after the forwarding to C4 succeeded. This is the behaviour of all versions before 0.13.0.
+  * `api` — the MLS is only sent when the Receiver Backend reports the outcome via [`POST /api/mls/send`](API-Specification#post--trigger-the-mls-of-an-inbound-transaction-since-v0130). If it stays silent, the watchdog sends the fallback MLS after `mls.sending.api.timeout`.
+
+  Only the success path is deferred. The negative MLS (`RE`) of a failed inbound verification and the acknowledging MLS (`AB`) of exhausted forwarding retries are always sent automatically, because in both cases the document never reached the backend and it can therefore not report anything.
+
+  This is meant for a C3 that forwards to a middleware in front of C4: a `2xx` from the middleware is not proof that the document reached C4, so the `AP` sent at that moment states a fact that has not happened yet. See [[Message Level Status]] for the full picture.
+* **`mls.sending.api.timeout`** (since 0.13.0): Only used with `mls.sending.trigger=api`. If the Receiver Backend has not reported a status within this duration after the successful forwarding, the AP sends the fallback MLS on its own. Duration grammar (`ns`, `us`, `ms`, `s`, `m`, `h`, `d`). Default is `5m`. A non-positive value is rejected with a warning and replaced by the default. The check runs as part of the retry scheduler cycle, so the effective delay is up to one `retry.scheduler.interval` longer.
+
+  **Do not raise this carelessly.** MLS-1 of the Peppol Network Policy requires 99.5 % of all MLS responses within 20 minutes, measured from the reception of the business document — and the fallback MLS still has to be built, sent via AS4 and possibly retried within what is left. The default of 5 minutes keeps that margin; whoever widens it takes on the SLA risk.
+* **`mls.sending.api.timeout.code`** (since 0.13.0): The MLS response code used for the fallback. Either `AB` (acknowledging) or `AP` (acceptance). Default is `AB`, which is the semantically correct one: the document was accepted, but the delivery to C4 was never confirmed. `RE` is deliberately not allowed — a rejection is a statement only the Receiver Backend can make — and is rejected with a warning.
 
 # <a name="reporting"></a>Reporting Configuration
 

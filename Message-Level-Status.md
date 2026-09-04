@@ -45,6 +45,47 @@ When the AP receives an inbound business document and determines the forwarding 
 
 **Since v0.12.0 a transaction with `verification_result = rejected` gets exactly one MLS, the `RE` of the rejection.** Such a transaction only exists if a rejected document is nevertheless forwarded to C4 via `verification.inbound.rejection-forwarding` — see [Forwarding a rejected document](Receiving-Process#forwarding-a-rejected-document-since-v0120). Any later MLS for it is suppressed, because it would contradict the `RE` that was already sent: neither the positive `AP` / `AB` after a successful forwarding, nor the "forwarding failed" MLS when the retries are exhausted, is sent. The suppression is derived from the persisted verdict, so it applies identically to the initial receive path, the retry scheduler and the operations endpoints, and `mls_response_code` stays `RE`.
 
+### Who triggers the positive MLS (since v0.13.0)
+
+The table above equates "the forwarding HTTP call returned 2xx" with "the document was delivered". For a C3 that forwards directly to C4 that is true. For a C3 that forwards to a **middleware in front of C4** it is not: the middleware accepted the document, but the delivery to C4 is still pending. The `AP` sent at that moment states a fact that has not happened yet, and a later failure between middleware and C4 can no longer be reported, because the MLS for that message is already closed.
+
+The `mls.sending.trigger` property decides who makes that statement:
+
+| Value | Behaviour |
+|-------|-----------|
+| `auto` (default) | The positive MLS is sent immediately after the successful forwarding. Byte for byte the behaviour of all versions before v0.13.0. |
+| `api` | The positive MLS is deferred. The Receiver Backend reports the real outcome via `POST /api/mls/send`, and only then is the MLS built and sent. |
+
+**Only the success path is deferred.** Everything that happens before the document reaches the backend stays automatic, because the backend cannot report on a document it never received:
+
+* the `RE` of a failed inbound verification, and
+* the `AB` after exhausted forwarding retries.
+
+Blocking the forwarding call until C4 confirms is *not* an alternative to this mode: the forwarding runs synchronously inside the AS4 request, so while the HTTP response is pending no AS4 Receipt is returned to C2 and C2's response timeout expires, which makes it retransmit the message.
+
+#### The watchdog
+
+A backend that stays silent must not push the AP out of MLS-1 compliance — 99.5 % of all MLS responses within 20 minutes, measured from the reception of the business document. In the trigger mode `api` the retry scheduler therefore runs a fourth cycle: every transaction in status `forwarded` without an `mls_response_code`, whose `completed_dt` is older than `mls.sending.api.timeout` (default `5m`), is answered with the fallback MLS `mls.sending.api.timeout.code` (default `AB`).
+
+Excluded from the watchdog, exactly as from the endpoint, are inbound MLS and MLR documents — they are never answered with an MLS — and documents with `verification_result = rejected`, which already got the `RE` of their rejection. No database migration is needed for this; the existing columns carry all the information.
+
+The check is part of the existing retry scheduler cycle, so it needs no interval of its own and the effective delay is up to one `retry.scheduler.interval` longer than the configured timeout. It emits the scheduler span `phoss.ap.scheduler.cycle` with `phoss.ap.scheduler.name = mls-fallback`.
+
+#### Interaction with `mls.type`
+
+| `mls.sending.trigger` | `mls.type` | Successful forwarding | API call | Result |
+|---|---|---|---|---|
+| `auto` | `ALWAYS_SEND` | yes | -- | `AP` / `AB` immediately |
+| `auto` | `FAILURE_ONLY` | yes | -- | no MLS |
+| `api` | `ALWAYS_SEND` | yes | `AP` | `AP` when the backend reports |
+| `api` | `ALWAYS_SEND` | yes | none within the timeout | fallback `AB` |
+| `api` | `ALWAYS_SEND` | yes | `RE` + issues | `RE` with issues |
+| `api` | `FAILURE_ONLY` | yes | `AP` / `AB` | recorded only, not sent |
+| `api` | `FAILURE_ONLY` | yes | `RE` + issues | `RE` sent |
+| `api` | any | permanently failed | -- | automatic `AB`, as always |
+
+`POST /api/mls/send` is not limited to the trigger mode `api`. In `auto` mode it works too, as long as no MLS was determined for the transaction yet — which is what lets a backend report an `RE` for a document it received but cannot process.
+
 ### MLS sending strategy (MLS_TYPE)
 
 The `mls.type` configuration property controls when MLS responses are sent:
@@ -280,6 +321,7 @@ All MLS-related API endpoints. Full details in [[API Specification]].
 
 | Method | Path | Description |
 |--------|------|-------------|
+| POST | `/api/mls/send` | Trigger the MLS of an inbound transaction from the Receiver Backend (since v0.13.0) |
 | GET | `/api/mls/missing` | List inbound transactions that have not yet received an MLS response |
 | GET | `/api/mls/sla/mls1` | MLS-1 SLR compliance report (C3 side: M2 - M1) |
 | GET | `/api/mls/sla/mls2` | MLS-2 SLR compliance report (C2 side: M3 - M1) |
@@ -328,6 +370,9 @@ All MLS configuration properties. See [Configuration Properties](Configuration-P
 |----------|---------|-------------|
 | `mls.sending.enabled` | `true` | Global switch to enable or disable all outbound MLS sending. When `false`, no MLS responses are sent for any inbound transaction. |
 | `mls.type` | `ALWAYS_SEND` | MLS sending strategy: `FAILURE_ONLY` (only on rejection) or `ALWAYS_SEND` (for all outcomes). Captured per inbound transaction at reception time. |
+| `mls.sending.trigger` | `auto` | What triggers the positive MLS of a successfully forwarded document: `auto` (immediately after the forwarding) or `api` (only when the Receiver Backend calls `POST /api/mls/send`). Since v0.13.0. |
+| `mls.sending.api.timeout` | `5m` | Only with `trigger=api`: after this duration without a reported status, the watchdog sends the fallback MLS. Since v0.13.0. |
+| `mls.sending.api.timeout.code` | `AB` | The response code of that fallback MLS — `AB` or `AP`. Since v0.13.0. |
 
 ## Notifications and lifecycle events
 

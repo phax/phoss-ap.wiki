@@ -35,6 +35,8 @@ The receiving process handles inbound Peppol documents arriving at the AP (C3) v
 
     The MLS sending is recorded as an `outbound_transaction` with `transaction_type = mls_response`, linked via `mls_inbound_transaction_id`. The inbound transaction's `mls_outbound_transaction_id` is set to reference it.
 
+    Since v0.13.0 the **positive** MLS of this step can be deferred to the Receiver Backend, via `mls.sending.trigger=api`. The AP then sends nothing here and waits for `POST /api/mls/send` — which is what a C3 forwarding to a middleware in front of C4 needs, because a `2xx` from the middleware is not proof that the document reached C4. The `RE` of a verification failure and the `AB` of a permanent forwarding failure are unaffected and always sent automatically. See [Who triggers the positive MLS](Message-Level-Status#who-triggers-the-positive-mls-since-v0130).
+
 ## Sequence Diagram: Receiving and Forwarding
 
 ```mermaid

@@ -184,6 +184,22 @@ Controls when the AP (as C3) sends an MLS response back to C2. Configured per AP
 
 ---
 
+<a name="mls-sending-trigger-since-v0130"></a>
+## MLS Sending Trigger (since v0.13.0)
+
+What triggers the **positive** MLS of a successfully forwarded inbound document. Configured via `mls.sending.trigger`. Mapped from `EMlsSendingTrigger` (`com.helger.phoss.ap.api.codelist.EMlsSendingTrigger`).
+
+This is an implementation concern of this AP and deliberately not a new value of `mls.type`, which maps 1:1 onto the Peppol enum `EPeppolMLSType`.
+
+| Name | Value | Description |
+|------|-------|-------------|
+| Auto | `auto` | The positive MLS is sent immediately after the document was successfully forwarded to C4. **Default** and the behaviour of all versions before v0.13.0 |
+| API | `api` | The positive MLS is only sent when the Receiver Backend calls `POST /api/mls/send`. If it stays silent, the watchdog sends the fallback MLS after `mls.sending.api.timeout` |
+
+Only the success path is affected. The negative MLS (`RE`) of a failed inbound verification and the acknowledging MLS (`AB`) of exhausted forwarding retries are always sent automatically, because the document never reached the backend. See [[Message Level Status]] for the full behaviour.
+
+---
+
 ## MLS Response Code (since v0.1.0)
 
 The response code included in an MLS message sent by C3 back to C2. Mapped from `EPeppolMLSResponseCode` in peppol-commons (`com.helger.peppol.mls.EPeppolMLSResponseCode`).

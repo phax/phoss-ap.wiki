@@ -66,6 +66,19 @@ Once the verifiers accept the document, the processing continues where it was in
 
 Same `SKIP LOCKED` approach as outbound retry — safe for concurrent instances without coordination.
 
+---
+
+## MLS Watchdog (since v0.13.0)
+
+With `mls.sending.trigger=api` the positive MLS of a successfully forwarded document is not sent by the AP but by the Receiver Backend, via `POST /api/mls/send`. A backend that stays silent would leave the document without any MLS at all, so the same scheduler cycle carries a watchdog that answers C2 on its behalf.
+
+- Selection: `status = forwarded AND mls_response_code IS NULL AND completed_dt < NOW() - mls.sending.api.timeout`, excluding inbound MLS and MLR documents and everything with `verification_result = rejected`. Batched with `FOR UPDATE SKIP LOCKED`, like the other cycles, and it needs no schema change — the existing columns carry all the information.
+- Schedule: no backoff and no attempt counter. Each transaction is answered once; the created `mls_response_code` takes it out of the selection.
+- Bound: the response code of the fallback is `mls.sending.api.timeout.code` (default `AB` — the document was accepted, the delivery to C4 was never confirmed).
+- The fallback exists for compliance: MLS-1 of the Peppol Network Policy requires 99.5 % of all MLS responses within 20 minutes of the reception of the business document, so the default timeout of `5m` deliberately leaves room for the AS4 sending and its retries.
+
+Because the check runs inside the existing cycle, the effective delay is up to one `retry.scheduler.interval` longer than the configured timeout.
+
 ### Manual Replay (since 0.11.0)
 
 Once the automatic retries are exhausted (status `permanently_failed`), forwarding can be re-triggered manually via `POST /api/ops/inbound/{sbdhInstanceID}/replay`. The replay runs through the same forwarding pipeline as a scheduled retry — including circuit breaker, attempt recording and notification handlers — and is not restricted to failed transactions, so it can also re-deliver an already forwarded document. See [[API Specification]].

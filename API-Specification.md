@@ -345,6 +345,73 @@ Checks whether a specific inbound transaction is still missing a C4 country code
 
 ## MLS APIs
 
+### POST — Trigger the MLS of an Inbound Transaction (since v0.13.0)
+
+**Path**: `/api/mls/send`
+
+Creates, persists and sends the MLS of a previously received inbound business document. Called by the Receiver Backend once it knows the outcome of the delivery to C4.
+
+This is the counterpart of `mls.sending.trigger=api`, in which the AP does not send the positive MLS on its own after a successful forwarding. The endpoint also works in the trigger mode `auto`, as long as no MLS was determined for the transaction yet — a backend that wants to report a rejection for a document it received but cannot process can use it there as well.
+
+**Request body** (`application/json`):
+
+```json
+{
+  "sbdhInstanceID": "550e8400-e29b-41d4-a716-446655440000",
+  "responseCode": "AP",
+  "responseText": "Delivered to C4 backend, order 4711",
+  "issues": []
+}
+```
+
+Rejection example:
+
+```json
+{
+  "sbdhInstanceID": "550e8400-e29b-41d4-a716-446655440000",
+  "responseCode": "RE",
+  "responseText": "C4 rejected the invoice",
+  "issues": [
+    {
+      "statusReasonCode": "BV",
+      "errorField": "cac:AccountingCustomerParty",
+      "description": "Unknown customer number 12345"
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `sbdhInstanceID` | yes | SBDH Instance Identifier of the received business document |
+| `responseCode` | yes | `AP` (acceptance), `AB` (acknowledging) or `RE` (rejection) |
+| `responseText` | no | Human-readable response text of the MLS |
+| `issues[].statusReasonCode` | yes, per issue | `BV`, `BW`, `FD` or `SV` |
+| `issues[].errorField` | yes, per issue | XPath expression of the error location, or `NA` |
+| `issues[].description` | yes, per issue | Human-readable description |
+
+`issues` is mandatory for `RE` — a rejection must name at least one reason — and optional for `AP` and `AB`, because MLS allows line responses on a positive response code as well.
+
+**Response** (`ReportResponse`):
+- `transactionID` — Internal ID of the **inbound** transaction
+- `status` — Machine-readable outcome keyword, see below
+- `message` — Human-readable description; for `sent` it names the created **outbound** MLS transaction ID
+
+**Status codes**:
+- **200 OK**, `status` = `sent` — The MLS was created, `mls_response_code` and `mls_outbound_transaction_id` were stored on the inbound transaction, and the outbound transaction was handed to the sender.
+- **200 OK**, `status` = `recorded` — The transaction's `mls_type` is `FAILURE_ONLY` and the submitted code is `AP` or `AB`, so the response code was recorded but nothing is sent. That is the existing `FAILURE_ONLY` semantics, unchanged.
+- **400 Bad Request**, `status` = `invalid` — Missing `sbdhInstanceID`, unknown `responseCode`, unknown `statusReasonCode`, an issue without `errorField` or `description`, or `RE` without any issue.
+- **404 Not Found**, `status` = `not-found` — No active inbound transaction with this SBDH Instance Identifier.
+- **409 Conflict**, `status` = `conflict` — An MLS was already determined for this transaction (`mls_response_code` is set), or the document was rejected by the verification and C2 already received the negative MLS of that rejection. Peppol expects exactly one MLS per business document.
+- **422 Unprocessable Entity**, `status` = `not-eligible` — The transaction is itself an MLS or an MLR document, which is never answered with an MLS.
+- **500 Internal Server Error**, `status` = `failed` — The MLS could not be built, serialized or persisted; details are in the server log.
+- **503 Service Unavailable**, `status` = `disabled` — `mls.sending.enabled=false`.
+
+**Notes**:
+- The endpoint returns as soon as the outbound MLS transaction is persisted. The AS4 transmission and its retries happen in the background through the normal outbound path, so a `200` means "the MLS was created and queued", not "C2 received it". Track the outbound transaction ID from the message to follow the actual sending.
+- The lookup deliberately does **not** include the archive table — an archived transaction is done.
+- Idempotency is enforced by the `mls_response_code` of the transaction: a second call is answered with `409` and sends nothing.
+
 ### GET — List Inbound Transactions Missing MLS Response
 
 **Path**: `/api/mls/missing`
