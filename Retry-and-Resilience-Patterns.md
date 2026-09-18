@@ -2,7 +2,7 @@
 
 ## Overview
 
-This page describes the retry strategies and resilience patterns used by phoss-ap for outbound AS4 sending and inbound forwarding, including the per-C3 circuit breaker for outbound communication.
+This page describes the retry strategies and resilience patterns used by phoss-ap for outbound AS4 sending and inbound forwarding, including the circuit breakers that guard the SMP lookup, the outbound AS4 sending and the inbound forwarding.
 
 ---
 
@@ -30,7 +30,7 @@ The retry scheduler uses `SELECT ... FOR UPDATE SKIP LOCKED` when picking up eli
 
 phase4 offers its own internal HTTP retry mechanism (`HttpRetrySettings`). In phoss-ap this is **set to 0** (disabled), because all retry logic is handled at the application level by the phoss-ap retry scheduler. This ensures a clean separation: each phoss-ap retry attempt creates exactly one `outbound_sending_attempt` row with its own AS4 Message ID.
 
-The circuit breaker (see below) also operates at the application level, gating whether a new sending attempt should be initiated at all.
+The circuit breakers (see below) also operate at the application level, gating whether a new sending attempt should be initiated at all.
 
 ---
 
@@ -85,143 +85,110 @@ Once the automatic retries are exhausted (status `permanently_failed`), forwardi
 
 ---
 
-## Circuit Breaker for Outbound AS4 Sending
+## Circuit Breakers
 
 ### Motivation
 
-When a remote AP (C3) is down or unreachable, repeatedly attempting to send AS4 messages wastes resources and delays processing of messages to other destinations. A per-C3 circuit breaker prevents this by temporarily blocking send attempts to an unhealthy endpoint, allowing it time to recover.
+When a remote system is down or unreachable, repeatedly calling it wastes resources and delays the processing of everything else. A circuit breaker prevents that by temporarily blocking calls to an unhealthy remote system, giving it time to recover.
+
+### The three circuit breakers
+
+All of them are managed by `CircuitBreakerManager` in phoss-ap-core, implemented in-memory with [Failsafe](https://failsafe.dev/) and identified by a key:
+
+| Key | Guards | Opened by |
+|---|---|---|
+| `smp$<SMP host URI>` | The SMP lookup of an outbound transaction | Failures of the SMP infrastructure only — see below |
+| `ap$<C3 endpoint URL>` | The outbound AS4 transmission | A failed AS4 transmission |
+| `phoss-ap-forwarder` | The inbound forwarding to the Receiver Backend | A failed forwarding |
+
+The SMP and the AP circuit breaker are keyed by the resolved host respectively endpoint URL, not by the receiver participant ID, because many participants share the same SMP and the same AP. The forwarding circuit breaker is a single one, because the forwarding target is configured per AP instance.
 
 ### Design
-
-The circuit breaker is implemented in-memory using a library such as [Failsafe](https://failsafe.dev/) and is keyed by the **C3 AP endpoint URL** (resolved from SMP lookup), not by receiver participant ID, since multiple participants may share the same AP endpoint.
 
 State transitions follow the standard circuit breaker pattern:
 
 ```
-CLOSED  ──(failure threshold reached)──>  OPEN
-OPEN    ──(timeout expires)──>            HALF_OPEN
-HALF_OPEN ──(probe succeeds)──>           CLOSED
-HALF_OPEN ──(probe fails)──>              OPEN
+CLOSED    ──(failure threshold reached)──>  OPEN
+OPEN      ──(open duration expires)──>      HALF_OPEN
+HALF_OPEN ──(probe succeeds)──>             CLOSED
+HALF_OPEN ──(probe fails)──>                OPEN
 ```
 
 - **Closed**: Normal operation. Failures are counted.
-- **Open**: All send attempts to this C3 are blocked immediately. The transaction stays in `failed` status with `next_retry_dt` set — it will be retried later when the breaker transitions to half-open.
-- **Half-open**: A limited number of probe attempts are allowed through. If they succeed, the breaker closes. If they fail, it reopens.
+- **Open**: Every call is rejected immediately. The transaction stays in `failed` respectively `forward_failed` status with `next_retry_dt` set.
+- **Half-open**: `circuit-breaker.half-open-max-attempts` probe calls are allowed through. If they succeed, the circuit breaker closes. If they fail, it reopens.
+
+The orchestrators use the circuit breaker directly rather than through a phase4 extension point: `CircuitBreakerManager.tryAcquirePermit (key)` is called before the remote system is contacted, and exactly one of `recordSuccess (key)` / `recordFailure (key, cause)` is called afterwards, on every code path.
+
+> **Every acquired permit must be recorded** (since v0.13.0). A permit that is acquired in the half-open state and never recorded is never released again — Failsafe releases it only in `recordSuccess` / `recordFailure`, there is no timeout. With the default `circuit-breaker.half-open-max-attempts=1` a single leaked permit therefore leaves the circuit breaker stuck in `HALF_OPEN` forever: every call is rejected, no state change event is logged anymore, and only a restart clears it. All three usages are wrapped in a `try`/`finally` that records a failure if nothing else did.
+
+### What counts as a failure (since v0.13.0)
+
+For the SMP circuit breaker, the outcome of a lookup is classified by `SmpLookupFailureClassifier` before it is recorded:
+
+| Outcome | Circuit breaker | Transaction |
+|---|---|---|
+| The receiver or the service is **not registered** (HTTP 404, or no endpoint matches the process and transport profile) | `recordSuccess` — the SMP answered, this is a valid answer | Permanent failure (or the MLS_TO fallback for an MLS) |
+| The SMP is **unavailable**: connection failure, connect or read timeout, unknown host, HTTP 5xx, unparsable or badly signed response | `recordFailure` | Retried |
+| Anything else, e.g. HTTP 400 or 403, or a certificate that cannot be extracted | `recordFailure` | Per `Phase4Exception.isRetryFeasible ()` |
+
+Before v0.13.0 every exception counted as a failure, so a handful of lookups for unregistered receivers suspended a large SMP for all of its participants. The retry decision is deliberately taken away from `isRetryFeasible ()` for the first two rows: phase4 reports a "not registered" answer as retry feasible and an SMP timeout as *not* retry feasible, which is the wrong way round for both.
+
+### Rejections do not consume a retry attempt (since v0.13.0)
+
+A call that is rejected by a circuit breaker never reaches the remote system, so it must not count as an attempt:
+
+1. No `outbound_sending_attempt` / `inbound_forwarding_attempt` row is created.
+2. The `attempt_count` of the transaction is left unchanged.
+3. The status is set to `failed` respectively `forward_failed` and `next_retry_dt` is set to `now + max (remaining open duration, retry scheduler interval)`, so the retry happens as soon as the circuit breaker may grant a permit again.
+4. The rejection message is stored in `error_details` and in the sending report, so the deferral stays visible.
+
+To keep a permanently unreachable remote system from deferring a transaction forever, the deferral only applies while the transaction is younger than `circuit-breaker.defer-max-duration` (default `12h`). An older transaction falls back to the regular attempt counting.
+
+### Rejection messages (since v0.13.0)
+
+`CircuitBreakerManager` remembers per key when the circuit breaker was opened and what the last failure was, and builds a message an operator can act on:
+
+```
+SMP access to 'https://smp.example.org' suspended by circuit breaker
+(state OPEN since 2026-09-14T10:12:03Z, 42s remaining) after 5 failures;
+last failure: SocketTimeoutException: Read timed out after 10000 ms
+```
+
+The same message goes into the log, the transaction `error_details` and the sending report. `onOpen` is logged at WARN including the last failure cause; `onHalfOpen` and `onClose` stay at INFO.
 
 ### Configuration
+
+See [Configuration Properties](Configuration-Properties#circuit-breaker) for the full list, including the optional time based and rate based thresholding added in v0.13.0.
 
 | Property | Description | Default |
 |----------|-------------|---------|
 | `circuit-breaker.failure-threshold` | Number of consecutive failures before opening | `5` |
-| `circuit-breaker.open-duration.ms` | How long the breaker stays open before transitioning to half-open | `60000` (1 minute) |
+| `circuit-breaker.open-duration` | How long it stays open before transitioning to half-open | `1m` |
 | `circuit-breaker.half-open-max-attempts` | Number of probe attempts allowed in half-open state | `1` |
+| `circuit-breaker.defer-max-duration` | Maximum transaction age for which a rejection does not consume an attempt | `12h` |
+| `circuit-breaker.failure-executions` | Executions the failure threshold is measured over | unset |
+| `circuit-breaker.failure-period` | Rolling time window the failure threshold is measured over | unset |
+| `circuit-breaker.failure-rate` | Failure rate in percent at which it opens | unset |
 
-### Integration with phase4
-
-The circuit breaker integrates with phase4's existing extension points — no phase4 source code modifications are required. The `sendMessageAndCheckForReceipt()` method provides two key feedback channels:
-
-1. A `Consumer<Phase4Exception>` parameter for exception handling
-2. An `IAS4SignalMessageConsumer` callback for inspecting the AS4 Signal Message (receipt or error)
-
-Combined with `IAS4SenderInterrupt` for pre-send gating, the full integration uses three phase4 interfaces:
-
-#### 1. `IAS4SenderInterrupt` — Pre-send gate
-
-Called after all message preparation is done but **before** the actual AS4 HTTP transmission. If the circuit breaker for the target C3 is open, it returns `EContinue.BREAK` to prevent sending.
-
-```java
-// In phoss-ap-core outbound orchestration:
-Phase4PeppolSender.builder ()
-    // ... standard configuration ...
-    .senderInterrupt (() -> {
-        if (circuitBreakerManager.isOpen (c3EndpointURL))
-          return EContinue.BREAK;
-        return EContinue.CONTINUE;
-    })
-```
-
-When the interrupt blocks sending, the transaction remains in `failed` status. The retry scheduler will attempt it again after `next_retry_dt`.
-
-#### 2. `IAS4SignalMessageConsumer` — Success/error detection via AS4 Signal Message
-
-Set via `.signalMsgConsumer()` on the builder. Called when the synchronous AS4 response (Receipt or Error) is received. The `Ebms3SignalMessage` can be inspected to determine whether the response is a valid receipt or an AS4 error signal. On success, the circuit breaker records a successful call.
-
-```java
-    .signalMsgConsumer ((aSignalMsg, aMessageMetadata, aState) -> {
-        // A receipt was received — record success
-        if (aSignalMsg.getReceipt () != null)
-          circuitBreakerManager.recordSuccess (c3EndpointURL);
-        else {
-          // Sending failed — record failure in circuit breaker
-          circuitBreakerManager.recordFailure (c3EndpointURL);
-          // Also log or store the exception for error_details
-          LOGGER.error ("AS4 error received from " + c3EndpointURL, ex);
-        }          
-    })
-```
-
-#### 3. `Consumer<Phase4Exception>` — Failure detection via exception
-
-The `sendMessageAndCheckForReceipt(Consumer)` method accepts a `Consumer<Phase4Exception>` that is invoked when an exception occurs during sending (e.g., connection refused, timeout, TLS errors). This is the failure signal for the circuit breaker.
-
-```java
-final EAS4UserMessageSendResult eResult =
-    aBuilder.sendMessageAndCheckForReceipt (ex -> {
-        // Sending failed — record failure in circuit breaker
-        circuitBreakerManager.recordFailure (c3EndpointURL);
-        // Also log or store the exception for error_details
-        LOGGER.error ("AS4 sending failed to " + c3EndpointURL, ex);
-    });
-```
-
-The returned `EAS4UserMessageSendResult` is then used by phoss-ap to determine the overall outcome and update the `outbound_sending_attempt` and `outbound_transaction` accordingly.
-
-### Phase4 Extension Points Summary
-
-```
-Phase4PeppolSender.builder()
-    │
-    ├─ .senderInterrupt()            ← Circuit breaker gate (pre-send)
-    ├─ .signalMsgConsumer()          ← Success tracking (receipt received)
-    │
-    └─ sendMessageAndCheckForReceipt(exceptionConsumer)
-           │
-           ├─ HTTP transmission
-           │      │
-           │      ├─ On success or failure → IAS4SignalMessageConsumer called
-           │      │                  → recordSuccess()
-           │      │
-           │      └─ On failure → Consumer<Phase4Exception> called
-           │                        → recordFailure()
-           │
-           └─ Returns EAS4UserMessageSendResult
-```
+The configuration is read when a circuit breaker is **created**. Changing a property therefore only affects keys that are used for the first time afterwards — existing circuit breakers keep their settings until the AP is restarted or the key is reset.
 
 ### In-Memory Design
 
-The circuit breaker state is held purely in-memory (`ConcurrentHashMap<String, CircuitBreaker>` keyed by C3 endpoint URL). This means:
+The state is held purely in-memory (`ConcurrentHashMap` keyed by the circuit key). This means:
 
 - State is lost on AP restart — this is intentional, as a restart is itself a recovery event.
-- No database persistence overhead for circuit breaker state.
-- Thread-safe for concurrent sending to different C3 endpoints.
-- In a multi-instance deployment, each instance maintains its own independent circuit breaker state. This is acceptable — each instance protects itself, and different instances may have different views of a C3 endpoint's health.
+- No database persistence overhead.
+- Thread-safe for concurrent calls to different remote systems.
+- In a multi-instance deployment, each instance maintains its own independent state. This is acceptable — each instance protects itself, and different instances may have different views of a remote system's health.
 
-### Interaction with Application-Level Retry
+### Runtime visibility (since v0.13.0)
 
-When the circuit breaker blocks a send attempt via `IAS4SenderInterrupt`:
+- `GET /api/ops/circuit-breakers` lists every known circuit breaker with its key, state, open-since timestamp, remaining delay, failure count and last failure cause.
+- `POST /api/ops/circuit-breakers/{circuitKey}/reset` forgets a single circuit breaker, so the next call creates a new, closed one from the current configuration. This is also the way to apply a changed `circuit-breaker.*` property without a restart.
+- The counters `phoss.ap.circuit_breaker.rejections` and `phoss.ap.circuit_breaker.state_changes` are tagged with the circuit breaker key and the state — see [[OpenTelemetry Integration]].
 
-1. The sending attempt is **not** made (no `outbound_sending_attempt` row is created).
-2. The `outbound_transaction` remains in `failed` status.
-3. The `next_retry_dt` is recalculated using the backoff strategy and updated.
-4. The retry scheduler will try again after the backoff period — by which time the breaker may have transitioned to half-open.
-
-This ensures that the circuit breaker and the retry scheduler work together without conflicting.
-
----
-
-## Forwarding Circuit Breaker (Future Consideration)
-
-A similar circuit breaker pattern could be applied to inbound forwarding (per Receiver Backend endpoint). Since the forwarding mode is configured per AP instance (single endpoint), this would be a single circuit breaker rather than a per-endpoint map. This is noted as a future consideration and not part of the initial implementation.
+Both endpoints are part of the Operations API and require the `X-Token` header. See [[API Specification]].
 
 ---
 

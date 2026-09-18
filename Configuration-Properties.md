@@ -90,6 +90,8 @@ Outbound SMP lookups (Service Group and Service Metadata queries) are cached in 
 * **`peppol.smp.cache.enabled`** (since 0.11.0): Enable or disable the in-memory caching of SMP responses. Default is `true`. Set to `false` to query the SMP for every single message (e.g. while testing SMP registration changes).
 * **`peppol.smp.cache.ttl`** (since 0.11.0): Duration after which a cached SMP response is considered expired and is queried again. Default is `15m`. A shorter value picks up SMP changes faster, a longer value reduces the load on the SMP.
 * **`peppol.smp.cache.max-size`** (since 0.11.0): Maximum number of entries per cache (one cache for Service Groups and one for Service Metadata), evicting the least recently used entries first. Values &le; 0 mean no limit. Default is `1000`.
+* **`peppol.smp.timeout.connect`** (since 0.13.0): Connect timeout for all SMP queries. Default is `5s`, which is the value that was hardcoded before 0.13.0.
+* **`peppol.smp.timeout.response`** (since 0.13.0): Response (read) timeout for all SMP queries. Default is `10s`, which is the value that was hardcoded before 0.13.0. Raising it makes the SMP circuit breaker less likely to open because of a slow SMP, at the price of a slower outbound pipeline.
 
 Note: inbound receiver checks with `peppol.receiver-check.mode=sml` are performed inside phase4 and are not covered by this cache.
 
@@ -530,12 +532,25 @@ Retry behavior is defined via customizable Java interfaces. The following proper
 
 ## Circuit Breaker
 
-Per-C3 circuit breaker for outbound AS4 sending. Implemented in-memory using Failsafe. See [Retry and Resilience Patterns](Retry-and-Resilience-Patterns) for details.
+Circuit breakers for the SMP lookup (`smp$<host>`), the outbound AS4 sending (`ap$<endpoint URL>`) and the inbound forwarding (`phoss-ap-forwarder`). Implemented in-memory using Failsafe. See [Retry and Resilience Patterns](Retry-and-Resilience-Patterns) for details.
 
-* **`circuit-breaker.failure-threshold`**: Number of consecutive failures to a C3 endpoint before the circuit breaker opens. Default is `5`.
+The settings apply to every circuit breaker; they are read when a circuit breaker is created, so a change only takes effect for keys that are used for the first time afterwards, or after a restart, or after a reset via `POST /api/ops/circuit-breakers/{circuitKey}/reset`.
+
+* **`circuit-breaker.failure-threshold`**: Number of consecutive failures before the circuit breaker opens. Default is `5`.
 * **`circuit-breaker.open-duration`** (since 0.9.0): Duration the circuit breaker stays open before transitioning to half-open. Default is `1m`.
 * **`circuit-breaker.open-duration.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `60000`.
-* **`circuit-breaker.half-open-max-attempts`**: Number of probe attempts allowed through in half-open state to test if the C3 endpoint has recovered. Default is `1`.
+* **`circuit-breaker.half-open-max-attempts`**: Number of probe attempts allowed through in half-open state to test if the remote system has recovered. Default is `1`.
+* **`circuit-breaker.defer-max-duration`** (since 0.13.0): Maximum age of a transaction for which a rejection by a circuit breaker is deferred without consuming a retry attempt. Older transactions fall back to the regular attempt counting, so that a permanently unreachable SMP or AP cannot defer a transaction forever. Default is `12h`.
+
+### Optional failure thresholding (since 0.13.0)
+
+By default the circuit breaker opens after `circuit-breaker.failure-threshold` **consecutive** failures, which can already be reached during a short load peak on an otherwise healthy SMP or AP. Two optional alternatives are available; both are unset by default, so the behaviour is unchanged unless they are configured.
+
+* **`circuit-breaker.failure-executions`**: Number of executions the failure threshold is measured over, so that the failures no longer have to be consecutive. Must be greater than or equal to `circuit-breaker.failure-threshold`; an invalid value is logged as an error and ignored. Unset by default.
+* **`circuit-breaker.failure-period`**: Rolling time window the failure threshold is measured over. Must be at least `10ms`. Unset by default.
+* **`circuit-breaker.failure-rate`**: Failure rate in percent (1-100) at which the circuit breaker opens. Only used together with `circuit-breaker.failure-period`; it replaces the absolute failure threshold. Unset by default.
+
+> **Note:** `circuit-breaker.failure-executions` and `circuit-breaker.failure-period` alone make the circuit breaker **more** sensitive, not less, because the failures inside the window no longer have to be consecutive. Only `circuit-breaker.failure-rate` tolerates isolated failures. A typical tolerant configuration is `circuit-breaker.failure-rate=50`, `circuit-breaker.failure-executions=20` and `circuit-breaker.failure-period=5m`: the circuit breaker opens if at least half of the last 20 or more executions within 5 minutes failed.
 
 # <a name="verification"></a>Verification Configuration
 

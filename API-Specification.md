@@ -616,6 +616,49 @@ Returns the stored raw document bytes of an outbound transaction as `application
 
 There is no outbound replay endpoint — outbound retries are driven by the retry scheduler (see [[Retry and Resilience Patterns]]).
 
+### GET — List Circuit Breakers (since 0.13.0)
+
+**Path**: `/api/ops/circuit-breakers`
+
+Returns the current state of every circuit breaker that was used at least once since the last restart. A circuit breaker that was never used is not listed, because it does not exist yet.
+
+**Response**: **200 OK** with a JSON array of objects:
+
+| Field | Type | Description |
+|---|---|---|
+| `circuitKey` | string | The key that identifies the circuit breaker: `smp$<SMP host URI>`, `ap$<C3 endpoint URL>` or `phoss-ap-forwarder` |
+| `state` | string | `closed`, `open` or `half_open` (code list `ECircuitBreakerState`) |
+| `openSinceDT` | string \| null | When the circuit breaker was opened, ISO-8601 in UTC; `null` if it is closed |
+| `remainingDelaySeconds` | number | Seconds until an open circuit breaker transitions to half-open; `0` if it is not open |
+| `failureCount` | number | Number of failures currently counted |
+| `lastFailureCause` | string \| null | Exception class and message of the last recorded failure, truncated to 200 characters; `null` if unknown |
+
+```json
+[
+  {
+    "circuitKey": "smp$https://smp.example.org",
+    "state": "open",
+    "openSinceDT": "2026-09-14T10:12:03Z",
+    "remainingDelaySeconds": 42,
+    "failureCount": 5,
+    "lastFailureCause": "SocketTimeoutException: Read timed out after 10000 ms"
+  }
+]
+```
+
+### POST — Reset a Circuit Breaker (since 0.13.0)
+
+**Path**: `/api/ops/circuit-breakers/{circuitKey}/reset`
+
+Forgets the circuit breaker with the provided key, so that the next call creates a new, closed one from the current configuration. Use this if a suspended SMP or AP is known to be healthy again and the remaining open duration should not be waited out — or after changing a `circuit-breaker.*` property, which is only read when a circuit breaker is created.
+
+**Path parameters** (required):
+- `circuitKey` — The circuit breaker key as returned by `GET /api/ops/circuit-breakers`. It contains characters that must be URL encoded, e.g. `smp%24https%3A%2F%2Fsmp.example.org`.
+
+**Response**:
+- **200 OK** — The circuit breaker was reset.
+- **404 Not Found** — No circuit breaker with this key is known.
+
 ---
 
 ## Management APIs
