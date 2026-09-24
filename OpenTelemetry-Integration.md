@@ -45,13 +45,24 @@ Add a single property to `application.properties`:
 otel.enabled=true
 ```
 
-When the property is set to `true` **and** the `phoss-ap-otel` module is on the classpath (it is included by `phoss-ap-webapp` by default), Spring auto-configuration (`OtelConfig`) will, after the application has started:
+When the property is set to `true` **and** the `phoss-ap-otel` module is on the classpath (it is included by `phoss-ap-webapp` by default), `OtelBootstrapInitializer` will:
 
-1. Build an `OpenTelemetrySdk` via `AutoConfiguredOpenTelemetrySdk.builder().setResultAsGlobal().build()`.
-2. Register an `APNotificationHandlerOtel` that translates `IAPNotificationHandlerSPI` (**failure**) callbacks into OTel counter increments and span events.
-3. Register an `APLifecycleEventHandlerOtel` that translates `IAPLifecycleEventSPI` (**lifecycle / success**) callbacks into OTel counter and histogram observations.
+1. Build an `OpenTelemetrySdk` via `AutoConfiguredOpenTelemetrySdk.builder().build()` and register it with `GlobalOpenTelemetry.set(...)`.
+2. Log the installed SDK, or - if a global instance is already present, e.g. from the OpenTelemetry Java Agent - keep that one and shut down the SDK it just built.
 
-In addition, the in-tree trace abstraction `com.helger.phoss.ap.api.trace.APTrace` resolves the `OtelAPTracerSPI` (registered via `META-INF/services`) on first use, so all manual spans created from `phoss-ap-core` and `phoss-ap-forwarding` flow into the same `OpenTelemetry` instance.
+The metric and lifecycle handlers themselves live in `phoss-ap-core` and are registered via `META-INF/services` independently of this: `APMetricsNotificationHandler` translates `IAPNotificationHandlerSPI` (**failure**) callbacks into counter increments, and `APMetricsLifecycleEventHandler` translates `IAPLifecycleEventSPI` (**lifecycle / success**) callbacks into counter and histogram observations. All manual spans go through `com.helger.telemetry.Telemetry`, which resolves `OtelAPTracerSPI` via `META-INF/services`, so everything ends up in the same `OpenTelemetry` instance.
+
+## Why an `ApplicationContextInitializer` and not a bean (since v0.13.0)
+
+`OtelBootstrapInitializer` is registered in `META-INF/spring.factories` as an `ApplicationContextInitializer`. Those run after the environment is prepared but **before the context is refreshed** — that is, before the first bean exists. The ordering is not cosmetic:
+
+The **first** `GlobalOpenTelemetry.get()` in a JVM permanently installs the official **no-op** instance as the global one, and every later `GlobalOpenTelemetry.set(...)` fails with `IllegalStateException: GlobalOpenTelemetry.set has already been called`. Up to v0.12.0 the SDK was installed on the `ApplicationStartedEvent`, which fires *after* the refresh — and the Flyway migration, which runs while the AS4 servlet bean is being created and is wrapped in a telemetry span by `ph-db-flyway`, always got there first. The result was a startup failure with `otel.enabled=true` ([issue #102](https://github.com/phax/phoss-ap/issues/102)).
+
+Note that resetting the global (`GlobalOpenTelemetry.resetForTest()`) is **not** a fix for this. It makes the startup succeed, but the ph-telemetry OTel bindings used to cache the tracer and meter they resolved on first use, so every span would silently stay a no-op for the lifetime of the JVM — and on an agent-instrumented deployment it would throw away the agent's own SDK.
+
+The library side was fixed in **ph-telemetry 1.1.1**: the OTel bindings resolve via `GlobalOpenTelemetry.getOrNoop()`, which is the API OpenTelemetry documents for instrumentation and does not claim the global slot, and they only cache the result once an instance is really registered. So an early span can no longer break the bootstrap, and no longer pins the no-op. The two fixes are complementary — the library one makes an early span harmless, this initializer makes it actually recorded.
+
+If a global instance is already present when the initializer runs — realistically only when the **OpenTelemetry Java Agent** is attached — the AP keeps it, shuts down the SDK it just built and logs a warning. In that setup set `otel.enabled=false` and let the agent do the instrumentation.
 
 # <a name="envvars"></a>Configuration via OTel Environment Variables
 

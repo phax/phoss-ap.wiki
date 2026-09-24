@@ -65,9 +65,11 @@ Blocking the forwarding call until C4 confirms is *not* an alternative to this m
 
 #### The watchdog
 
-A backend that stays silent must not push the AP out of MLS-1 compliance — 99.5 % of all MLS responses within 20 minutes, measured from the reception of the business document. In the trigger mode `api` the retry scheduler therefore runs a fourth cycle: every transaction in status `forwarded` without an `mls_response_code`, whose `completed_dt` is older than `mls.sending.api.timeout` (default `5m`), is answered with the fallback MLS `mls.sending.api.timeout.code` (default `AB`).
+A backend that stays silent must not push the AP out of MLS-1 compliance — 99.5 % of all MLS responses within 20 minutes, measured from the reception of the business document. In the trigger mode `api` the retry scheduler therefore runs a fourth cycle: every transaction in status `forwarded` without an `mls_response_code`, whose `as4_timestamp` is older than `mls.sending.api.timeout` (default `5m`), is answered with the fallback MLS `mls.sending.api.timeout.code` (default `AB`).
 
-Excluded from the watchdog, exactly as from the endpoint, are inbound MLS and MLR documents — they are never answered with an MLS — and documents with `verification_result = rejected`, which already got the `RE` of their rejection. No database migration is needed for this; the existing columns carry all the information.
+The window is measured from the **reception** of the document and not from its forwarding, because that is where the MLS-1 clock starts. Anchoring on the forwarding would add the forwarding duration on top of the SLA budget instead of consuming it from it — a document that only reached C4 after 15 minutes of forwarding retries would then be answered at minute 20 at the earliest. A slow forwarding therefore shortens the window of the backend, and in the extreme case the fallback goes out with the first cycle after the forwarding, which is the correct answer when there is no budget left.
+
+Excluded from the watchdog, exactly as from the endpoint, are inbound MLS and MLR documents — they are never answered with an MLS — and documents with `verification_result = rejected`, which already got the `RE` of their rejection. Excluded as well is everything with the MLS type `FAILURE_ONLY`: such a transaction never gets a positive MLS at all, so recording a fallback response code for it would put nothing on the wire and only block the rejection the backend may still report. No database migration is needed for this; the existing columns carry all the information.
 
 The check is part of the existing retry scheduler cycle, so it needs no interval of its own and the effective delay is up to one `retry.scheduler.interval` longer than the configured timeout. It emits the scheduler span `phoss.ap.scheduler.cycle` with `phoss.ap.scheduler.name = mls-fallback`.
 
@@ -81,10 +83,19 @@ The check is part of the existing retry scheduler cycle, so it needs no interval
 | `api` | `ALWAYS_SEND` | yes | none within the timeout | fallback `AB` |
 | `api` | `ALWAYS_SEND` | yes | `RE` + issues | `RE` with issues |
 | `api` | `FAILURE_ONLY` | yes | `AP` / `AB` | recorded only, not sent |
-| `api` | `FAILURE_ONLY` | yes | `RE` + issues | `RE` sent |
+| `api` | `FAILURE_ONLY` | yes | `RE` + issues | `RE` sent, whenever the backend reports it |
+| `api` | `FAILURE_ONLY` | yes | none within the timeout | nothing — the watchdog skips `FAILURE_ONLY`, so a later `RE` is still possible |
 | `api` | any | permanently failed | -- | automatic `AB`, as always |
 
 `POST /api/mls/send` is not limited to the trigger mode `api`. In `auto` mode it works too, as long as no MLS was determined for the transaction yet — which is what lets a backend report an `RE` for a document it received but cannot process.
+
+#### Exactly one MLS per business document (since v0.13.0)
+
+Five parties can want to answer the same inbound transaction: the receive path after a successful forwarding, the permanent failure of the forwarding retries, the verification rejection, the MLS watchdog and the Receiver Backend through `POST /api/mls/send`. Since v0.13.0 they all create their MLS through the same method, and that method **claims the MLS slot of the transaction atomically** before it builds anything: `UPDATE ... SET mls_response_code=? WHERE id=? AND mls_response_code IS NULL`. The first writer wins, every later one is told that the MLS is already decided, and nothing is built or sent for it.
+
+The claim is what a check of the current response code could never be. The transaction the receive path works with is a snapshot that was read **before** the forwarding call, so a backend that reported an outcome in the meantime is simply not visible in it. The concrete case: the middleware receives and processes the document but the HTTP response is lost, the AP goes to `forward_failed` and schedules a retry, the backend — which does have the document — reports the outcome through the endpoint, and the retries then exhaust. Without the claim the exhausted retries would send a second, contradicting MLS.
+
+If the creation fails after the claim was won, the claim is given back, so a later attempt can still answer C2. A response code that already belongs to a real MLS outbound transaction can never be erased by that.
 
 ### MLS sending strategy (MLS_TYPE)
 

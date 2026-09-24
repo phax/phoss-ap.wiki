@@ -402,15 +402,16 @@ Rejection example:
 - **200 OK**, `status` = `recorded` — The transaction's `mls_type` is `FAILURE_ONLY` and the submitted code is `AP` or `AB`, so the response code was recorded but nothing is sent. That is the existing `FAILURE_ONLY` semantics, unchanged.
 - **400 Bad Request**, `status` = `invalid` — Missing `sbdhInstanceID`, unknown `responseCode`, unknown `statusReasonCode`, an issue without `errorField` or `description`, or `RE` without any issue.
 - **404 Not Found**, `status` = `not-found` — No active inbound transaction with this SBDH Instance Identifier.
-- **409 Conflict**, `status` = `conflict` — An MLS was already determined for this transaction (`mls_response_code` is set), or the document was rejected by the verification and C2 already received the negative MLS of that rejection. Peppol expects exactly one MLS per business document.
-- **422 Unprocessable Entity**, `status` = `not-eligible` — The transaction is itself an MLS or an MLR document, which is never answered with an MLS.
+- **409 Conflict**, `status` = `conflict` — An MLS was already determined for this transaction (`mls_response_code` is set), an MLS was determined while this call was being processed, or the document was rejected by the verification and C2 already received the negative MLS of that rejection. Peppol expects exactly one MLS per business document.
+- **422 Unprocessable Entity**, `status` = `not-eligible` — The transaction is itself an MLS or an MLR document, which is never answered with an MLS, or it is not in the status `forwarded` and was therefore not (yet) delivered to the Receiver Backend.
 - **500 Internal Server Error**, `status` = `failed` — The MLS could not be built, serialized or persisted; details are in the server log.
 - **503 Service Unavailable**, `status` = `disabled` — `mls.sending.enabled=false`.
 
 **Notes**:
 - The endpoint returns as soon as the outbound MLS transaction is persisted. The AS4 transmission and its retries happen in the background through the normal outbound path, so a `200` means "the MLS was created and queued", not "C2 received it". Track the outbound transaction ID from the message to follow the actual sending.
 - The lookup deliberately does **not** include the archive table — an archived transaction is done.
-- Idempotency is enforced by the `mls_response_code` of the transaction: a second call is answered with `409` and sends nothing.
+- Idempotency is enforced by an **atomic claim** of the `mls_response_code`: the first writer wins and every later one is answered with `409` and sends nothing. That also covers two concurrent calls for the same document, and the race against the MLS watchdog — a check of the current response code alone could not.
+- Only a transaction in the status `forwarded` is accepted. The Receiver Backend can only have an outcome for a document that actually reached it, and a report for a transaction whose forwarding is still being retried would contradict the automatic `AB` that the exhausted retries send.
 
 ### GET — List Inbound Transactions Missing MLS Response
 
