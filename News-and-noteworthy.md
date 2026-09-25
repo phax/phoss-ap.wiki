@@ -1,6 +1,6 @@
 # Releases
 
-v0.13.0 - work in progress
+v0.13.0 - 2026-09-24
 * **Fixed: starting with `otel.enabled=true` failed with `IllegalStateException: GlobalOpenTelemetry.set has already been called`** (issue #102).
   The first `GlobalOpenTelemetry.get ()` of a JVM permanently installs the official **no-op** instance as the global one, and every later `GlobalOpenTelemetry.set (...)` then throws. Up to 0.12.0 the SDK was installed by `OtelConfig` on the `ApplicationStartedEvent` - which fires *after* the context refresh - while the Flyway migration runs *during* the refresh, when the AS4 servlet bean is created, and is wrapped in a telemetry span by `ph-db-flyway`. So the no-op was always registered first and the AP could not start at all with OpenTelemetry enabled.
   `OtelConfig` is replaced by **`OtelBootstrapInitializer`**, an `ApplicationContextInitializer` registered in `META-INF/spring.factories`. Those run after the environment is prepared but **before the first bean is created**, so the SDK is now in place before anything can take a span. The same `otel.enabled` property and the same autoconfigure-based configuration apply - nothing changes for an existing deployment except that it starts.
