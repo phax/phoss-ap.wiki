@@ -75,7 +75,7 @@ The verification step is optional — if no plugin is configured, processing con
 
 ### Built-in Validation Service Integration
 
-The `phoss-ap-validation` module provides a built-in verification implementation that calls the "phorm Validation Service". It uses the `/api/dd_and_validate/` endpoint which auto-detects the document type and validates it against the appropriate Peppol BIS rules. The validation response is parsed via `PhiveJsonHelper.getAsValidationResultList` from the phive library. `PhiveToVerificationMapper` maps the phive `ValidationResultList` to transport-neutral `VerificationIssue`s, in both directions. The MLS projection happens only when an MLS response is actually built (`MlsOutcomeIssue.fromVerificationIssue`), so a validation service never needs to know what an MLS is.
+The `phoss-ap-validation` module provides a built-in verification implementation that calls the "phorm Validation Service". It uses the `/api/dd_and_validate/` endpoint which auto-detects the document type and validates it against the appropriate Peppol BIS rules. **Since v0.13.1** the call itself is made with the `phorm-client` library, which also converts the response into a phive `ValidationResultList`; before that the module did the HTTP and JSON handling itself. `PhiveToVerificationMapper` maps that `ValidationResultList` to transport-neutral `VerificationIssue`s, in both directions. The MLS projection happens only when an MLS response is actually built (`MlsOutcomeIssue.fromVerificationIssue`), so a validation service never needs to know what an MLS is.
 
 **Since v0.12.0** a document with a non-XML payload — a French Factur-X PDF is the typical case — is sent to the `/api/hybrid_validate` endpoint instead. `/api/dd_and_validate/` cannot handle such a document at all: its document type detection needs XML and answers with an HTTP 400 for a `BinaryContent` business message, which the AP could only report as "verifier unavailable". The hybrid endpoint validates the PDF carrier (PDF/A-3 conformance and the `BR-HYBRID-*` rules) and the invoice XML embedded in it, and returns both layers in the very same phive `ValidationResultList`, so nothing downstream changes.
 
@@ -91,6 +91,8 @@ The endpoint is chosen per document, without any configuration:
 The PDF is taken from `PeppolSBDHData.getBusinessMessageAsBinaryContent ()` and sent as the raw request body. If the SBDH carries a syntactically valid C1 country code, it is passed on as the `country` query parameter, which is what activates the country specific `BR-HYBRID-DE-*` / `BR-HYBRID-FR-*` rules in phorm. An outbound payload-only PDF has no SBDH yet — the envelope is only created by phase4 during the AS4 transmission — so no country is sent in that case and phorm falls back to its default.
 
 This implementation is shared for both inbound and outbound verification — both SPI interfaces are implemented by the same class (`PhormDocumentVerifier`).
+
+**Since v0.13.1** all verifications share one `PhormClient`, held by `PhormClientHolder`, so the HTTP connection pool towards phorm is reused instead of being created and closed per document. It is rebuilt when `verification.phorm.url` or `verification.phorm.token` changes. Because the verifier SPIs carry no lifecycle of their own, a verifier may implement `AutoCloseable` to release such a resource — `APCoreMetaManager.shutdown ()` closes every loaded verifier that does.
 
 ## Duplicate Detection
 
