@@ -1,6 +1,6 @@
 # Releases
 
-v0.13.1 - work in progress
+v0.13.1 - 2026-10-01
 * **Fixed: outbound transactions failing in the SMP lookup were retried forever, ignoring `retry.sending.max-attempts`.**
   The maximum number of attempts was only checked for failures of the AS4 transmission. A transaction that never got past the SMP lookup - e.g. because the SMP is unreachable or signs its responses with an untrusted certificate - stayed in status `failed` with an ever growing `attempt_count`. The same applied to transactions that hit an open circuit breaker for longer than `circuit-breaker.defer-max-duration`: from then on the attempts were counted, but never limited. All of them now end as `permanently_failed` once `retry.sending.max-attempts` is reached, and `onOutboundPermanentSendingFailure` is invoked.
   Unchanged: an MLS response whose (default SPID) receiver is not registered in the SMP is still retried without limit, as required by PNP rule MLS-4.
