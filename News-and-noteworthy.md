@@ -1,6 +1,10 @@
 # Releases
 
 v0.13.1 - work in progress
+* **Fixed: outbound transactions failing in the SMP lookup were retried forever, ignoring `retry.sending.max-attempts`.**
+  The maximum number of attempts was only checked for failures of the AS4 transmission. A transaction that never got past the SMP lookup - e.g. because the SMP is unreachable or signs its responses with an untrusted certificate - stayed in status `failed` with an ever growing `attempt_count`. The same applied to transactions that hit an open circuit breaker for longer than `circuit-breaker.defer-max-duration`: from then on the attempts were counted, but never limited. All of them now end as `permanently_failed` once `retry.sending.max-attempts` is reached, and `onOutboundPermanentSendingFailure` is invoked.
+  Unchanged: an MLS response whose (default SPID) receiver is not registered in the SMP is still retried without limit, as required by PNP rule MLS-4.
+* **The outbound transaction `error_details` now contain the real reason of a failed SMP lookup or AS4 transmission.** Previously only the outermost exception message was stored, e.g. `Failed to resolve SMP endpoint (...)`. Now the messages of all causes are appended as `. Technical details: <SimpleClassName>: <message> - <SimpleClassName>: <message>`, so that for example the untrusted SMP signing certificate is visible without looking into the sending report.
 * **The phorm document verification now uses the `phorm-client` library instead of its own HTTP and JSON code.**
   `PhormDocumentVerifier` talked to the verification service with a hand written `HttpPost`, parsed the answer with `JsonReader` and converted it with `PhiveJsonHelper`. All of that moved into **`com.helger:phorm-client` 1.0.0**, and the verifier keeps only what is specific to the AP: deciding whether a document goes to the regular `dd_and_validate` API or - for a Factur-X style non-XML payload - to the hybrid PDF API, extracting that PDF from the SBDH `BinaryContent` element, and mapping the phive findings to `VerificationIssue`s.
   Three defects of the hand written code are fixed by the move. A **rejected `X-Token`** (HTTP 403) was reported as *"Failed to parse Phorm response as JSON"*, because the check only ever tried to read the body as a phive result; it is now named as what it is. A **400 with a `text/plain` body** - what phorm answers for a payload that is not XML or an unresolvable VESID - lost that body entirely; it is now carried in the logged message. And the **response charset** was assumed instead of being taken from the `Content-Type` header.
@@ -9,6 +13,20 @@ v0.13.1 - work in progress
   The document is streamed to phorm as before - `phorm-client` takes the payload as an `IHasInputStream`, so a large document is not read into memory to be sent.
   A document verifier may now implement `AutoCloseable` to release such a resource; `APCoreMetaManager.shutdown ()` closes every loaded verifier that does. Nothing changes for a verifier that does not.
 * Requires **ddd 0.9.0** (was 0.8.10): `phorm-client` depends on the new `ddd-model` artifact, which carries `DocumentDetails` since the ddd 0.9.0 split, so keeping 0.8.10 would put that class on the classpath twice. `com.helger:ddd` itself is unchanged for its users.
+* **Updated to phase4 4.8.0, which contains security relevant fixes:**
+  * Updated to WSS4J 4.0.2 - fixes [CVE-2026-89238](https://github.com/advisories/GHSA-wm7f-562f-9g52)
+  * The Peppol inbound message handling now compares the AS4 `CollaborationInfo/Service`, `CollaborationInfo/Service/@type` and `CollaborationInfo/Action` against the Process Identifier and the Document Type Identifier of the SBDH, as mandated by section 4.6 of the Peppol AS4 profile. A mismatch currently only emits a warning - in one of the next phase4 versions it will be elevated to an error that rejects the message
+  * The new phase4 configuration property `phase4.incoming.security.enforcepmode` (default `false`) can be set in the AP configuration. If enabled, an incoming UserMessage must be signed and encrypted if the effective PMode leg defines a signature respectively an encryption algorithm - which the Peppol PMode does. Otherwise it is rejected with `EBMS:0103` (Policy Noncompliance) before it reaches the AP
+  * Fixed the size of the encryption session key, which did not follow the configured encryption algorithm, so messages labelled as AES-256 were effectively encrypted with a 128-bit key. Peppol mandates AES-128-GCM, so the Peppol traffic of the AP was not affected
+  * The PMode setting `ReceptionAwareness.DuplicateDetection` is now honoured for incoming messages. The default behaviour is unchanged
+  * The sending report now contains the details of the TLS connection to C3 as `connection` (JSON) respectively `Connection` (XML), also in case of success
+* Updated dependencies:
+  * peppol-commons 13.1.0 → 13.1.1
+  * AWS SDK 2.55.3 → 2.55.8
+  * Apache Commons Lang 3.20.0 → 3.21.0
+  * Flyway 13.7.0 → 13.8.1
+  * H2 2.5.250 → 2.5.252
+  * Apache MINA sshd-sftp 2.19.0 → 2.20.0
 
 v0.13.0 - 2026-09-24
 * **Fixed: starting with `otel.enabled=true` failed with `IllegalStateException: GlobalOpenTelemetry.set has already been called`** (issue #102).
