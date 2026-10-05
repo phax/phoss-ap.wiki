@@ -4,6 +4,34 @@
 
 The AP exposes REST APIs for outbound document submission, status queries, inbound reporting, and operational tasks (history, payload retrieval, replay). All APIs are provided via Spring Boot.
 
+Additionally, the AP exposes the AS4 endpoint `/as4`, which receives Peppol messages from remote sending APs (C2) — see [AS4 Receiving Endpoint](#as4-receiving-endpoint) below.
+
+| Path | Purpose | Authentication |
+| ---- | ------- | -------------- |
+| `/as4` | AS4 message reception from remote APs (C2) | AS4 message level security |
+| `/api/**` | REST APIs for backends and operators | `X-Token` header |
+| `/management/**` | Status and health | none |
+| `/openapi/v3/api-docs` | OpenAPI description of the REST APIs | none |
+
+## AS4 Receiving Endpoint
+
+**Path**: `/as4`
+**Method**: `POST` only
+
+This is the endpoint where other Peppol Access Points (C2) deliver documents to this AP (C3).
+Its public URL is what must be configured in `phase4.endpoint.address` (e.g. `https://ap.example.com/as4`) and what is registered as the endpoint URL in the SMP for all participants serviced by this AP.
+
+- The endpoint is the phase4 `Phase4PeppolAS4Servlet`, registered as a plain servlet — it is not a Spring REST controller and is therefore **not** part of the OpenAPI specification.
+- The path `/as4` is fixed and cannot be configured.
+  If `server.servlet.context-path` is set, the context path is prepended (e.g. `/ap/as4`), and `phase4.endpoint.address` as well as the SMP registration must reflect that.
+- The endpoint is **not** protected by the `X-Token` header — the token filter only applies to `/api/**`.
+  Authentication and integrity are ensured by the Peppol AS4 profile (signed and encrypted messages, Peppol AP certificate validation).
+- Peppol requires HTTPS for AS4.
+  The application itself listens on plain HTTP (port 8080 by default), so TLS must be terminated in front of it — see [Reverse Proxy](Running-phoss-AP#reverse-proxy).
+- The request is an AS4 (ebMS 3) UserMessage containing the Peppol SBD.
+  The response is returned synchronously and is either an AS4 Receipt or an AS4 Error signal.
+- What happens with a received message (duplicate detection, receiver check, storage, verification, forwarding, MLS) is described in [[Receiving Process]].
+
 ## OpenAPI Specification (since v0.9.2)
 
 A machine-readable OpenAPI 3 description of all REST endpoints is served by the running application:
@@ -728,4 +756,4 @@ When the status endpoint is disabled via `management.status.enabled=false`, the 
   A missing or wrong token results in `401` with the body `{"error":"Invalid or missing API token"}`.
 - The `/management/*` endpoints do not require API token authentication.
 - All responses are JSON, except the Peppol Reporting APIs (XML) and the Operations payload endpoints (raw bytes).
-- The AS4 receiving endpoint is registered at `/as4` by the phase4 servlet — see [[Receiving Process]]. It is not part of these REST APIs and is not protected by the `X-Token` header, because it uses AS4 message level security instead.
+- The AS4 receiving endpoint is registered at `/as4` by the phase4 servlet — see [AS4 Receiving Endpoint](#as4-receiving-endpoint). It is not part of these REST APIs and is not protected by the `X-Token` header, because it uses AS4 message level security instead.
