@@ -33,7 +33,7 @@ The SBD is POSTed to the Receiver Backend. The AP only checks for a successful H
 - **URL**: Configured via `forwarding.http.endpoint`
 - **Content-Type**: `application/xml`
 - **Body**: The raw SBD XML (SBDH envelope + business document)
-- **Headers**: `X-SBDH-Instance-ID`, plus `X-Verification-Result` as soon as an inbound verification produced a verdict, and optionally `X-Verification-Details` / `X-Verification-Details-Truncated` *(since v0.12.0)* — see [Automatic HTTP Headers](Configuration-Properties#automatic-http-headers). Custom headers are added on top.
+- **Headers**: `X-SBDH-Instance-ID`, `X-phoss-AP-Transaction-ID` *(since v0.13.2)*, plus `X-Verification-Result` as soon as an inbound verification produced a verdict, and optionally `X-Verification-Details` / `X-Verification-Details-Truncated` *(since v0.12.0)* — see [Automatic HTTP Headers](Configuration-Properties#automatic-http-headers). Custom headers are added on top.
 
 ### Expected Response
 
@@ -69,7 +69,7 @@ The SBD is POSTed to the Receiver Backend. The response must contain a JSON obje
 - **URL**: Configured via `forwarding.http.endpoint`
 - **Content-Type**: `application/xml`
 - **Body**: The raw SBD XML (SBDH envelope + business document)
-- **Headers**: `X-SBDH-Instance-ID`, plus `X-Verification-Result` as soon as an inbound verification produced a verdict, and optionally `X-Verification-Details` / `X-Verification-Details-Truncated` *(since v0.12.0)* — see [Automatic HTTP Headers](Configuration-Properties#automatic-http-headers). Custom headers are added on top.
+- **Headers**: `X-SBDH-Instance-ID`, `X-phoss-AP-Transaction-ID` *(since v0.13.2)*, plus `X-Verification-Result` as soon as an inbound verification produced a verdict, and optionally `X-Verification-Details` / `X-Verification-Details-Truncated` *(since v0.12.0)* — see [Automatic HTTP Headers](Configuration-Properties#automatic-http-headers). Custom headers are added on top.
 
 ### Expected Response
 

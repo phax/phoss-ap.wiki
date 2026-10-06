@@ -1,5 +1,11 @@
 # Releases
 
+v0.13.2 - work in progress
+* The HTTP forwarding modes `http_post_sync` and `http_post_async` now send the phoss-ap transaction ID in the new header `X-phoss-AP-Transaction-ID`, next to `X-SBDH-Instance-ID`.
+  Unlike the SBDH Instance ID it is unique per transaction, so the Receiver Backend no longer needs a REST lookup to correlate a forwarded document.
+  The value stays the same for all retries and replays of a transaction.
+  See [#105](https://github.com/phax/phoss-ap/issues/105)
+
 v0.13.1 - 2026-10-02
 * **Fixed: outbound transactions failing in the SMP lookup were retried forever, ignoring `retry.sending.max-attempts`.**
   The maximum number of attempts was only checked for failures of the AS4 transmission. A transaction that never got past the SMP lookup - e.g. because the SMP is unreachable or signs its responses with an untrusted certificate - stayed in status `failed` with an ever growing `attempt_count`. The same applied to transactions that hit an open circuit breaker for longer than `circuit-breaker.defer-max-duration`: from then on the attempts were counted, but never limited. All of them now end as `permanently_failed` once `retry.sending.max-attempts` is reached, and `onOutboundPermanentSendingFailure` is invoked.

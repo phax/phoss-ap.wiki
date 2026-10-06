@@ -304,6 +304,7 @@ forwarding.endpoint=https://backend.example.com/inbound
 Every forwarding request carries these headers, independent of the custom ones below:
 
 * **`X-SBDH-Instance-ID`**: The SBDH Instance Identifier, so the Receiver Backend can obtain it without deserializing the SBD stream.
+* **`X-phoss-AP-Transaction-ID`** *(since v0.13.2)*: The ID of the phoss-ap transaction the document belongs to - the same value as the `id` field returned by the [REST API](API-Specification) and written into the metadata sidecar of the file-based forwarders. Unlike the SBDH Instance Identifier it is unique per transaction, and it stays the same for all retries and replays of that transaction. For the copy of a self-generated outbound MLS it is the ID of the outbound transaction.
 * **`X-Verification-Result`** *(since v0.12.0)*: The verdict of the inbound verification — `passed`, `rejected` or `unverified` (see [Inbound Verification Result](Code-Lists#inbound-verification-result-since-v0120)). The header is sent as soon as a verdict exists; it is **absent** when `verification.inbound.enabled=false` or while the verification is still deferred. A value of `rejected` means the document was forwarded despite its rejection, i.e. `verification.inbound.rejection-forwarding` is not `none`.
 
 * **`forwarding.http.verification-details`** *(since v0.12.0)*: If `true`, the verification findings are additionally sent as the base64 encoded JSON array of the `verification_details` column in the header `X-Verification-Details`. Default is `false`.
