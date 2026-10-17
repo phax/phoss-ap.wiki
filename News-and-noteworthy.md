@@ -5,6 +5,9 @@ v0.13.2 - work in progress
   Unlike the SBDH Instance ID it is unique per transaction, so the Receiver Backend no longer needs a REST lookup to correlate a forwarded document.
   The value stays the same for all retries and replays of a transaction.
   See [#105](https://github.com/phax/phoss-ap/issues/105)
+* **Fixed: the `MLS_TYPE` of an inbound SBDH was ignored.** Every received document got the MLS type configured in `mls.type`, so a C2 asking for `ALWAYS_SEND` did not get a positive MLS if the AP was configured with `FAILURE_ONLY`, and vice versa.
+  Now the `MLS_TYPE` of the received SBDH applies; if it is missing or invalid, `FAILURE_ONLY` is used. The property `mls.type` is only used for outbound documents.
+  See [#110](https://github.com/phax/phoss-ap/issues/110)
 
 v0.13.1 - 2026-10-02
 * **Fixed: outbound transactions failing in the SMP lookup were retried forever, ignoring `retry.sending.max-attempts`.**

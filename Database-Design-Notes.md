@@ -114,7 +114,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | next_retry_dt | timestamptz | yes | Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`), cleared on success or permanent failure |
 | error_details | text | yes | Summary error from the last failed forwarding attempt, or the reason of a deferred verification (`VERIFIER_UNAVAILABLE [...]`) or of a verification rejection (`VERIFICATION_REJECTED [...]`) |
 | mls_to | text | yes | MLS_TO target participant ID extracted from SBDH extension |
-| mls_type | text | no | MLS sending strategy active at time of reception: FAILURE_ONLY or ALWAYS_SEND |
+| mls_type | text | no | MLS type of the received SBDH (FAILURE_ONLY if missing or invalid): FAILURE_ONLY or ALWAYS_SEND |
 | mls_response_code | text | yes | MLS response code to be sent or already sent: RE, AP, AB |
 | mls_outbound_transaction_id | FK | yes | References the `outbound_transaction.id` that represents the MLS response sending |
 | verification_result | text | yes | Verdict of the inbound document verification: `passed`, `rejected` or `unverified`; `NULL` if not verified (yet). Independent of `status`, so it survives the forwarding state machine and is **not** cleared on completion (since v0.12.0) |

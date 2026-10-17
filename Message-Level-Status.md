@@ -73,9 +73,9 @@ Excluded from the watchdog, exactly as from the endpoint, are inbound MLS and ML
 
 The check is part of the existing retry scheduler cycle, so it needs no interval of its own and the effective delay is up to one `retry.scheduler.interval` longer than the configured timeout. It emits the scheduler span `phoss.ap.scheduler.cycle` with `phoss.ap.scheduler.name = mls-fallback`.
 
-#### Interaction with `mls.type`
+#### Interaction with the MLS type
 
-| `mls.sending.trigger` | `mls.type` | Successful forwarding | API call | Result |
+| `mls.sending.trigger` | MLS type (SBDH) | Successful forwarding | API call | Result |
 |---|---|---|---|---|
 | `auto` | `ALWAYS_SEND` | yes | -- | `AP` / `AB` immediately |
 | `auto` | `FAILURE_ONLY` | yes | -- | no MLS |
@@ -99,14 +99,14 @@ If the creation fails after the claim was won, the claim is given back, so a lat
 
 ### MLS sending strategy (MLS_TYPE)
 
-The `mls.type` configuration property controls when MLS responses are sent:
+For inbound documents, the `MLS_TYPE` of the received SBDH controls when MLS responses are sent. If it is missing or invalid, `FAILURE_ONLY` applies. The `mls.type` configuration property is **not** used for this - it only sets the `MLS_TYPE` of outbound documents.
 
 | Value | Behavior |
 |-------|----------|
 | `ALWAYS_SEND` | MLS response is sent for all outcomes (RE, AP, or AB) |
 | `FAILURE_ONLY` (default) | MLS response is sent only on rejection (RE) |
 
-The active strategy is captured per inbound transaction at reception time, so changing the configuration only affects newly received documents.
+The active strategy is captured per inbound transaction at reception time.
 
 MLS sending (as C3) can be globally disabled via `mls.sending.enabled=false` -- see [Configuration](#configuration).
 
@@ -351,7 +351,7 @@ MLS-related fields are also returned on existing transaction status endpoints:
 | Field | Description |
 |-------|-------------|
 | `mls_to` | MLS_TO target participant ID (from SBDH extension) |
-| `mls_type` | MLS sending strategy at time of reception (`FAILURE_ONLY` or `ALWAYS_SEND`) |
+| `mls_type` | MLS type of the received SBDH, `FAILURE_ONLY` if missing or invalid (`FAILURE_ONLY` or `ALWAYS_SEND`) |
 | `mls_response_code` | MLS response code sent or to be sent (RE, AP, AB) |
 | `mls_outbound_transaction_id` | FK to the `outbound_transaction` representing the MLS sending |
 

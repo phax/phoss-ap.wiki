@@ -580,7 +580,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 # <a name="mls"></a>MLS Configuration
 
 * **`mls.sending.enabled`** (since 0.1.2): Global switch to enable or disable all outbound MLS sending. When set to `false`, the AP will not send any MLS responses (neither success nor failure) for inbound transactions. Default is `true`.
-* **`mls.type`**: The MLS sending strategy for this AP instance (as C3). Either `FAILURE_ONLY` or `ALWAYS_SEND`. Default is `ALWAYS_SEND`. This value is captured per inbound transaction at reception time. Only effective when `mls.sending.enabled` is `true`.
+* **`mls.type`**: The MLS type this AP requests for its **outbound** documents (as C2) - it is placed in the SBDH. Either `FAILURE_ONLY` or `ALWAYS_SEND`. Default is `ALWAYS_SEND`. It has **no effect on inbound documents** (as C3): there the `MLS_TYPE` of the received SBDH applies, or `FAILURE_ONLY` if it is missing or invalid.
 * **`mls.sending.trigger`** (since 0.13.0): What triggers the **positive** MLS of a successfully forwarded document. Either `auto` or `api`. Default is `auto`.
   * `auto` — the MLS is sent immediately after the forwarding to C4 succeeded. This is the behaviour of all versions before 0.13.0.
   * `api` — the MLS is only sent when the Receiver Backend reports the outcome via [`POST /api/mls/send`](API-Specification#post--trigger-the-mls-of-an-inbound-transaction-since-v0130). If it stays silent, the watchdog sends the fallback MLS after `mls.sending.api.timeout`.

@@ -131,7 +131,7 @@ MLS messages are themselves regular Peppol documents sent via AS4, so they reuse
 ### MLS Configuration
 
 - **MLS_TO**: An alternative Peppol participant ID where C3 should send the MLS response. Configurable **per outbound transaction** (set by the Sender Backend via the API). Useful when C2 operates multiple access points.
-- **MLS_TYPE**: Controls when MLS is sent — `FAILURE_ONLY` (only on rejection) or `ALWAYS_SEND` (for all outcomes). Configurable **per AP instance**. The active value is captured per inbound transaction at reception time.
+- **MLS_TYPE**: Controls when MLS is sent — `FAILURE_ONLY` (only on rejection) or `ALWAYS_SEND` (for all outcomes). For inbound documents the value of the received SBDH applies (`FAILURE_ONLY` if missing or invalid) and is captured per inbound transaction at reception time. The configured `mls.type` is only used for outbound documents.
 
 ### MLS and the AP
 
