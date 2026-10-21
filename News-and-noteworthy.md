@@ -8,6 +8,14 @@ v0.13.2 - work in progress
 * **Fixed: the `MLS_TYPE` of an inbound SBDH was ignored.** Every received document got the MLS type configured in `mls.type`, so a C2 asking for `ALWAYS_SEND` did not get a positive MLS if the AP was configured with `FAILURE_ONLY`, and vice versa.
   Now the `MLS_TYPE` of the received SBDH applies; if it is missing or invalid, `FAILURE_ONLY` is used. The property `mls.type` is only used for outbound documents.
   See [#110](https://github.com/phax/phoss-ap/issues/110)
+* **Fixed: with `mls.sending.trigger=api` an inbound transaction could be archived before its MLS was sent.**
+  A forwarded business document waits with an empty MLS response code until the Receiver Backend calls `POST /api/mls/send` or the MLS watchdog sends the fallback MLS after `mls.sending.api.timeout`.
+  If the archival scheduler ran during that wait, the transaction moved to the archive table, where neither `/api/mls/send` (404) nor the watchdog could find it - so no MLS was ever sent.
+  Now the archival skips such documents while the MLS watchdog is active (`mls.sending.trigger=api` and `mls.sending.enabled=true`), using the same criteria as the watchdog.
+  They are archived on the next run after their MLS was recorded.
+  Documents that never wait for an MLS (MLS type `failure_only`, inbound MLS and MLR, rejected by the verification) are archived as before, and so is everything in the other modes.
+  **API change:** `IInboundTransactionManager.getAllForArchival` got a second parameter `boolean bExcludeMlsPending`.
+  See [#111](https://github.com/phax/phoss-ap/issues/111) and [#112](https://github.com/phax/phoss-ap/pull/112) - thx @DominikBrandys
 
 v0.13.1 - 2026-10-02
 * **Fixed: outbound transactions failing in the SMP lookup were retried forever, ignoring `retry.sending.max-attempts`.**
