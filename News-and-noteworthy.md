@@ -1,6 +1,6 @@
 # Releases
 
-v0.13.2 - work in progress
+v0.13.2 - 2026-10-22
 * The HTTP forwarding modes `http_post_sync` and `http_post_async` now send the phoss-ap transaction ID in the new header `X-phoss-AP-Transaction-ID`, next to `X-SBDH-Instance-ID`.
   Unlike the SBDH Instance ID it is unique per transaction, so the Receiver Backend no longer needs a REST lookup to correlate a forwarded document.
   The value stays the same for all retries and replays of a transaction.
