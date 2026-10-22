@@ -16,6 +16,14 @@ v0.13.2 - work in progress
   Documents that never wait for an MLS (MLS type `failure_only`, inbound MLS and MLR, rejected by the verification) are archived as before, and so is everything in the other modes.
   **API change:** `IInboundTransactionManager.getAllForArchival` got a second parameter `boolean bExcludeMlsPending`.
   See [#111](https://github.com/phax/phoss-ap/issues/111) and [#112](https://github.com/phax/phoss-ap/pull/112) - thx @DominikBrandys
+* **Security: the Docker image now blocks the 16 compromised eMudhra intermediate CA certificates.**
+  The private keys of 8 eMudhra intermediate CAs were compromised, and each of them is also cross-signed by Sectigo's AAA Certificate Services, which is still trusted by the JDK.
+  The Java runtime does not check revocation by default, so outbound HTTPS connections relying on the JDK trust store could accept forged certificates.
+  The `Dockerfile` now appends the SHA-256 hashes of all 16 certificates to the JDK `blocked.certs` file; the list is kept in `docker/emudhra-blocked-certs.txt`.
+  The step is skipped if the base image already contains the entries.
+  The Peppol AS4 and SMP trust stores do not contain these certificates and are not affected.
+  Existing deployments must pull the new image, or add the hashes to the `blocked.certs` file of their own JDK.
+  See [#115](https://github.com/phax/phoss-ap/issues/115) - thx @PontusPaulsson
 
 v0.13.1 - 2026-10-02
 * **Fixed: outbound transactions failing in the SMP lookup were retried forever, ignoring `retry.sending.max-attempts`.**
