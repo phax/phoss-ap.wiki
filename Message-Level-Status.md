@@ -274,6 +274,10 @@ The AP correlates the incoming MLS response with the original outbound business 
 
 If no matching outbound transaction is found, the AP logs a warning and triggers the `onInboundMLSCorrelationError()` notification.
 
+The inbound MLS transaction remembers the correlated outbound transaction in `mls_correlated_outbound_transaction_id` *(since v0.14.0)*, which a document forwarder receives as `correlatedOutboundTransactionID ()` - see [What a forwarder receives](Forwarding-Process#what-a-forwarder-receives-since-v0120).
+
+**Only the first MLS counts** *(since v0.14.0)*. The Peppol specifications only require the first MLS for a business document to be considered, so the outbound transaction is only updated while its `mls_status` is still `pending`. Every later MLS for the same business document - also one with a different response code - is ignored: the outbound transaction keeps the values of the first MLS, the later MLS is not linked to it, and neither `onInboundMLSCorrelated()` nor `onInboundMLSCorrelationError()` is fired. The later MLS is still received, stored and forwarded to C4 as an uncorrelated MLS (`correlatedOutboundTransactionID ()` is `null`). The check and the update are a single database statement, so two MLS received at the same time cannot both win.
+
 ### MLS reception status
 
 Tracked on outbound business document transactions as `mls_status`:

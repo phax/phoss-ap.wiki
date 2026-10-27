@@ -15,7 +15,7 @@ The sending process handles outbound Peppol document transmission from the Sende
 7. **On success: trigger outbound reporting** - After a successful send, a Peppol Reporting item is created (via phase4's `createPeppolReportingItemAfterSending`) and stored, and the `onOutboundDocumentSent` lifecycle event is fired. The API response only signals overall success when the reporting item was stored as well.
 8. **On failure: schedule retry** - The transaction is marked for retry. The retry strategy (max attempts, exponential backoff) is defined via the `retry.sending.*` configuration properties.
 9. **On permanent failure: notify** - When max retries are exhausted, the generic notification interface is invoked.
-10. **Receive MLS response (asynchronous)** - At a later point, the remote C3 may send an MLS response back via AS4. The AP receives it, correlates it with the original outbound transaction via the SBDH Instance Identifier, and updates the MLS status (received_ap, received_ab, or received_re).
+10. **Receive MLS response (asynchronous)** - At a later point, the remote C3 may send an MLS response back via AS4. The AP receives it, correlates it with the original outbound transaction via the SBDH Instance Identifier, and updates the MLS status (received_ap, received_ab, or received_re). Only the first MLS is considered; a later one is ignored (since v0.14.0) - see [Correlation](Message-Level-Status#correlation).
 
 ## Sequence Diagram: Sending
 
@@ -98,7 +98,7 @@ sequenceDiagram
     PS->>DB: Lookup outbound_transaction by SBDH Instance ID
     DB-->>PS: original transaction
 
-    PS->>DB: Update outbound_transaction MLS fields (mls_status, mls_received_dt, mls_id)
+    PS->>DB: Update outbound_transaction MLS fields (mls_status, mls_received_dt, mls_id) - only while mls_status is pending
     PS-->>RA: AS4 Receipt
 ```
 
