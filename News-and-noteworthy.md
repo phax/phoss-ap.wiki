@@ -1,5 +1,48 @@
 # Releases
 
+v0.13.3 - work in progress
+* **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
+  The checks now run in two phases: one before the database is touched (configuration only) and one after the AS4 setup (key store and AP certificate).
+  Every phase reports all of its findings in a single `InitializationException` and stops the start if there is at least one error.
+  Migrated checks: outbound TLS trust store, `peppol.stage`, `peppol.owner.seatid`, `peppol.owner.countrycode`, the properties required by `peppol.receiver-check.mode`, the AS4 key store and private key, the Peppol AP certificate, and the retry, archival, cleanup and directory sender scheduler settings.
+  The scheduler settings are now checked before the database is touched, and not only when the scheduler starts.
+  The retry and archival scheduler intervals must now be at least 1 ms; before, a zero interval failed later inside the JDK `Timer`.
+  `peppol.receiver-check.mode=none` is reported as a startup warning.
+  Also checked before the database is touched: the database type, the storage settings (incl. the SPI provider for `storage.mode=spi`), and the forwarding modes of the primary, secondary and MLS copy forwarders including the SPI provider for mode `spi`.
+  The document verifier SPIs are now loaded before the AS4 Peppol setup, so that duplicate or empty verifier IDs stop the start early.
+  See [Startup Checks](Running-phoss-AP#startup-checks)
+* **New startup checks - an existing configuration may no longer start:**
+  * `peppol.owner.seatid` must be the subject CN of the AP certificate.
+    The Seat ID is sent as the AS4 PartyId, and the Peppol AS4 profile (section 4.5) requires the PartyId to be the subject CN of the AP certificate.
+    A mismatch made every message be rejected by the other APs.
+  * `phase4.api.requiredtoken` must be set.
+    Without it, `/api/**` was open to everybody who can reach the port.
+    A token shorter than 16 characters is a warning.
+    The development token from the default `application.properties` is logged as an error in the production network and as a warning in the test network - it does not prevent the start.
+  * An invalid `storage.mode` is now an error.
+    Before, it silently fell back to `filesystem`.
+  * `phase4.endpoint.address`, if set, must be an absolute URL using `https` on port 443 (Peppol AS4 profile section 4.2).
+    In the production network a violation is an error, in the test network a warning.
+  * The Peppol AP certificate must not be used as the TLS server certificate.
+    This can only be checked if phoss AP terminates TLS itself (`server.ssl.*`); behind a reverse proxy a warning reminds you to ensure it there.
+* New SPI `IAPStartupCheckSPI` so that extensions can add their own startup checks, e.g. to validate their own configuration.
+  Findings are created with `APStartupCheckError`; errors stop the start, warnings are only logged.
+  `phoss-ap-dirsender` uses it for its own configuration, and `phoss-ap-extension-demo` contains an example.
+  See [Runtime Extensions](Runtime-Extensions#startup-checks)
+* **Fixed: an inbound document whose SBDH Instance Identifier contains a `/` could not be stored with `storage.mode=filesystem`.**
+  The Instance Identifier was used unchanged as the file name, so e.g. `IM 2026/10/4807678` was treated as nested directories and storing failed with a `NoSuchFileException`.
+  Now every character that is not an ASCII letter, an ASCII digit, `.`, `-` or `_` is replaced with `_`, leading dots are removed, and Windows reserved names are prefixed with `_` - the same rules as for the forwarding filename pattern.
+  This also prevents a sender provided Instance Identifier like `../../x` from pointing outside of the storage directory.
+  The rules are now available as `APFilenameHelper` in `phoss-ap-api`.
+  See [#117](https://github.com/phax/phoss-ap/issues/117)
+* Updated to ph-commons 12.5.3, which fixes the certificate revocation check.
+  It affects the checks of the Peppol AP certificates (when receiving, when sending and at startup) and of the SMP response signatures.
+  The configured revocation check options were never applied, so the JDK default revocation checker was used instead: in the default mode `CRL_BEFORE_OCSP` every check contacted the OCSP responder twice, although the CRL was already cached.
+  **`peppol.revocation.soft-fail=true` is only effective since this version** - before, an undeterminable revocation status always failed the check.
+  If no CRL can be obtained via the CRL cache, the JDK now downloads the CRL from the distribution point itself. That download does not use the Peppol CRL HTTP client settings, but it does use the configured outbound proxy, which is installed as the JVM wide default `ProxySelector`.
+  The `ocsp.enable` Java Security property no longer has any effect on the revocation check.
+  See [phax/ph-commons#62](https://github.com/phax/ph-commons/pull/62)
+
 v0.13.2 - 2026-10-22
 * The HTTP forwarding modes `http_post_sync` and `http_post_async` now send the phoss-ap transaction ID in the new header `X-phoss-AP-Transaction-ID`, next to `X-SBDH-Instance-ID`.
   Unlike the SBDH Instance ID it is unique per transaction, so the Receiver Backend no longer needs a REST lookup to correlate a forwarded document.

@@ -393,6 +393,48 @@ server {
 
 ## Troubleshooting
 
+### <a name="startup-checks"></a>Startup Checks
+
+*Since 0.13.3*
+
+At startup the AP checks its configuration in two phases and reports **all** findings of a phase at
+once, instead of stopping at the first problem. If at least one finding is an error, the start stops
+with an `InitializationException` that lists every error, e.g.:
+
+```
+phoss AP does not start: 2 error(s) in the pre-init startup checks - fix the configuration
+  * peppol-seat-id: The configured Peppol Seat ID 'XYZ' does not match the syntactical requirements.
+  * peppol-receiver-check: Receiver check mode 'smp' requires configuration property 'peppol.smp.url' to be set
+```
+
+Warnings are logged with the prefix `Startup check '<name>'` and do not stop the start.
+
+| Check | Phase | Verifies |
+|---|---|---|
+| `outbound-tls-truststore` | pre-init | The JVM trust store for outbound HTTPS (`javax.net.ssl.trustStore` or the JRE default) can be loaded and contains trust anchors |
+| `peppol-stage` | pre-init | `peppol.stage` is set and valid |
+| `peppol-seat-id` | pre-init | `peppol.owner.seatid` is a syntactically valid Seat ID |
+| `peppol-owner-country` | pre-init | `peppol.owner.countrycode` is a syntactically valid country code |
+| `peppol-receiver-check` | pre-init | Mode `smp` requires `peppol.smp.url` and `phase4.endpoint.address`, mode `sml` requires `phase4.endpoint.address`. Mode `none` is a **warning** |
+| `phase4-endpoint-address` | pre-init | If set: `phase4.endpoint.address` is an absolute URL using `https` on port 443. An **error** in the production network, a **warning** in the test network |
+| `api-token` | pre-init | `phase4.api.requiredtoken` is set. Shorter than 16 characters is a **warning**. The development token from the default `application.properties` is logged as an error in the production network (the start is not prevented) and is a **warning** in the test network |
+| `database-type` | pre-init | `phossap.jdbc.database-type` is set and supported |
+| `storage` | pre-init | `storage.mode` is valid. `filesystem`: the paths are set, and an existing path is a writable directory. `s3`: region and bucket are set. `spi`: `storage.spi.id` is set and a provider with that ID exists |
+| `forwarding` | pre-init | The modes of the primary, the secondary and the MLS copy forwarders are valid, at most 10 secondary forwarders, the forwarder provider SPI IDs are set and unique, and every forwarder with mode `spi` references an existing provider |
+| `retry-scheduler` | pre-init | `retry.scheduler.batch-size` >= 1 and `retry.scheduler.interval` >= 1 ms |
+| `archival-scheduler` | pre-init | If enabled: `archival.scheduler.batch-size` >= 1 and `archival.scheduler.interval` >= 1 ms |
+| `cleanup-scheduler` | pre-init | If enabled: the archival scheduler is enabled, `cleanup.scheduler.retention` is at least 2 days and greater than 2x the archival interval, batch size >= 1, interval >= 1 ms |
+| `dirsender-configuration` | pre-init | If enabled: `dirsender.directory` is set and is an existing directory (only if `phoss-ap-dirsender` is on the classpath) |
+| `as4-keystore` | post-init | The AS4 key store and the private key with the configured alias can be loaded |
+| `peppol-ap-certificate` | post-init | The certificate of the AS4 private key is a Peppol AP certificate of the configured stage |
+| `peppol-seat-id-certificate` | post-init | `peppol.owner.seatid` equals the subject CN of the AP certificate, because it is sent as the AS4 PartyId |
+| `document-verifiers` | post-init | The IDs of the inbound and outbound document verifier SPIs are set and unique |
+| `tls-certificate-separation` | post-init | The TLS server certificate of the embedded web server (`server.ssl.*`) does not use the key of the Peppol AP certificate. If TLS is terminated in front of phoss AP, a **warning** says that it could not be checked |
+
+The pre-init checks run before the database is touched. If one of them fails, the post-init checks
+are not run. Extensions can add their own checks, see
+[Runtime Extensions](Runtime-Extensions#startup-checks).
+
 ### Database Connection Failures
 
 If the AP fails to start with a database connection error:

@@ -81,7 +81,7 @@ The previous millisecond-typed keys (with `.ms` / `.millis` suffix) continue to 
 * **`peppol.smp.url`**: The URL of this AP's own SMP (e.g. `http://localhost:8080`). Required when `peppol.receiver-check.mode=smp`.
 * **`peppol.dns.servers`** (since v0.1.3): Comma-separated list of DNS server hostnames or IP addresses to use for Peppol NAPTR lookups (e.g. `8.8.8.8,8.8.4.4`). Optional. When not set, the system default DNS resolver is used.
 * **`peppol.identifier.mode`**: The Peppol identifier validation mode. Either `strict` or `lax`. In `strict` mode (default), all Peppol identifier rules are enforced. In `lax` mode, identifier validation is more lenient. Default is `strict`.
-* **`peppol.revocation.soft-fail`** (since 0.9.0): Global soft-fail mode for certificate revocation checks. When `true`, certificate validation succeeds even if the revocation status cannot be determined (e.g. CRL/OCSP responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`. Default is `false` (hard fail on indeterminate revocation status).
+* **`peppol.revocation.soft-fail`** (since 0.9.0): Global soft-fail mode for certificate revocation checks. When `true`, certificate validation succeeds even if the revocation status cannot be determined (e.g. CRL/OCSP responder unreachable due to a network error). Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`. Default is `false` (hard fail on indeterminate revocation status). Note: before v0.13.3 (ph-commons 12.5.3) this setting had no effect, because the configured revocation check options were never applied.
 
 ## SMP Client Cache (since 0.11.0)
 
@@ -196,14 +196,14 @@ When sharing the same database as phoss-ap, set a custom Flyway history table to
 
 # <a name="api"></a>API Configuration
 
-* **`phase4.endpoint.address`**: The public AS4 endpoint URL of this AP (e.g. `https://ap.example.com/as4`). Used by phase4 for endpoint comparison and in reporting.
-* **`phase4.api.requiredtoken`**: The API token required for authenticating REST API calls (sent via `X-Token` header). If empty or not set, API authentication is disabled.
+* **`phase4.endpoint.address`**: The public AS4 endpoint URL of this AP (e.g. `https://ap.example.com/as4`). Used by phase4 for endpoint comparison and in reporting. Since 0.13.3 it is checked at startup: it must be an absolute URL using `https` on port 443 - an error in the production network, a warning in the test network.
+* **`phase4.api.requiredtoken`**: The API token required for authenticating REST API calls (sent via `X-Token` header). Mandatory since 0.13.3: if it is empty or not set, phoss AP does not start (see [Startup Checks](Running-phoss-AP#startup-checks)). Use a strong, random value of at least 16 characters.
 
 # <a name="storage"></a>Document Storage
 
 Document payloads (SBD files) are stored outside the database. The storage backend is selected via `storage.mode` — the local filesystem (default), Amazon S3, or a custom backend provided via SPI.
 
-* **`storage.mode`**: The document storage backend. One of `filesystem` (default), `s3`, or `spi`. When set to `s3`, documents are stored in an S3 bucket and their paths are recorded as `s3://bucket/key` URIs in the database. When set to `filesystem`, documents are stored as flat files on disk. When set to `spi` (since 0.10.4), documents are stored via a deployment-provided `IDocumentPayloadManagerProviderSPI` implementation (see [[Runtime Extensions]]).
+* **`storage.mode`**: The document storage backend. One of `filesystem` (default), `s3`, or `spi`. When set to `s3`, documents are stored in an S3 bucket and their paths are recorded as `s3://bucket/key` URIs in the database. When set to `filesystem`, documents are stored as flat files on disk. When set to `spi` (since 0.10.4), documents are stored via a deployment-provided `IDocumentPayloadManagerProviderSPI` implementation (see [[Runtime Extensions]]). Since 0.13.3 an invalid value stops the start; before, it silently fell back to `filesystem`.
 * **`storage.spi.id`**: (Required when `storage.mode=spi`, since 0.10.4) The ID of the `IDocumentPayloadManagerProviderSPI` provider to use, matched against the provider's `getID()`. Startup fails if unset or if no provider with that ID is on the classpath.
 * **`storage.inbound.path`**: Base path for inbound document storage. Used by the `filesystem` and `s3` modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/inbound`.
 * **`storage.outbound.path`**: Base path for outbound document storage. Used by the `filesystem` and `s3` modes — as a filesystem directory when `storage.mode=filesystem`, or as a key path component when `storage.mode=s3`. Default is `${user.home}/phoss-ap/outbound`.
@@ -672,6 +672,8 @@ If `http.proxy.username` is set, the credentials are also registered as the JVM 
 * **`startup.recovery.enabled`**: Enable or disable stale transaction recovery at startup. When `true`, transactions left in transient states (`sending`, `forwarding`) from a previous unclean shutdown are reset to their retry-eligible states (`failed`, `forward_failed`) with `next_retry_dt = NOW()`. Default is `true`.
 
 See also the Spring Boot properties `server.shutdown` and `spring.lifecycle.timeout-per-shutdown-phase` in the [Spring Boot / Server Configuration](#server) section.
+
+Since 0.13.3 the configuration is checked at startup and all problems are reported together, see [Startup Checks](Running-phoss-AP#startup-checks) for the list of checks.
 
 # <a name="management"></a>Management Status Endpoint
 

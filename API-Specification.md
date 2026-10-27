@@ -752,7 +752,7 @@ When the status endpoint is disabled via `management.status.enabled=false`, the 
 
 ## Notes
 
-- All `/api/*` endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. If the token is not configured, API authentication is disabled.
+- All `/api/*` endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. Since 0.13.3 the token is mandatory - phoss AP does not start without it.
   A missing or wrong token results in `401` with the body `{"error":"Invalid or missing API token"}`.
 - The `/management/*` endpoints do not require API token authentication.
 - All responses are JSON, except the Peppol Reporting APIs (XML) and the Operations payload endpoints (raw bytes).

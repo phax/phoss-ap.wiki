@@ -17,6 +17,7 @@ directory* that the AP adds to its classpath on startup.
 
 * [How it works](#how)
 * [Available extension points](#spis)
+* [Startup checks](#startup-checks)
 * [Breaking SPI changes in 0.12.0](#breaking-0120)
 * [Writing an extension](#writing)
 * [Registering the SPI implementation](#registering)
@@ -73,12 +74,63 @@ All of the following are `java.util.ServiceLoader` SPIs defined in the `phoss-ap
 | `IOutboundDocumentVerifierSPI` | Optional verification of an outbound document before sending. All registered verifiers must pass. | Many (all must pass) |
 | `IPeppolReceiverCheckSPI` | Decide whether this AP services a given receiver participant. If not, the inbound AS4 message is rejected before database storage. | Many |
 | `IDocumentForwarderProviderSPI` | Provide a deployment-specific document forwarder (e.g. a message queue). The AP selects one provider by matching its `getID()` against the configured `forwarding.spi.id` value. | One selected by ID |
+| `IAPStartupCheckSPI` | Check the configuration or the environment when the AP starts. A finding at error level stops the start, a warning is only logged. See [Startup checks](#startup-checks). *Since 0.13.3.* | Many |
 | `IDocumentPayloadManagerProviderSPI` | Provide a custom document **payload storage** backend (`IDocumentPayloadManager`) — database, object store, queue, anything. Selected when `storage.mode=spi` by matching `getID()` against `storage.spi.id`. Any technology-specific setup (schema, migrations, bucket provisioning) is the provider's own responsibility. *Since 0.10.4.* | One selected by ID |
 
 The built-in modules `phoss-ap-otel` (`IAPLifecycleEventSPI` + `IAPNotificationHandlerSPI`),
 `phoss-ap-sentry` (`IAPNotificationHandlerSPI`) and `phoss-ap-validation`
 (`I*DocumentVerifierSPI`) are themselves implementations of these SPIs and can be used as
 references.
+
+# <a name="startup-checks"></a>Startup checks
+
+*Since 0.13.3*
+
+An `IAPStartupCheckSPI` runs once when the AP starts. It has three methods:
+
+* `getCheckName ()` - a short name for the log, e.g. `my-extension-config`.
+* `getPhase ()` - when the check runs, see the table below.
+* `performCheck (ErrorList)` - add the findings to the list. Create them with
+  `APStartupCheckError.create (sCheckName, sText)` (error - stops the start) or
+  `APStartupCheckError.createWarning (sCheckName, sText)` (warning - only logged).
+  An empty list means the check passed.
+
+| Phase (`EAPStartupCheckPhase`) | Runs | What a check may use |
+|---|---|---|
+| `PRE_INIT` | After the global settings, before the database, the managers or the AS4 stack are initialised | The configuration and the environment only |
+| `POST_INIT` | After the database, the managers and the AS4 setup (incl. the crypto factory), before the Peppol receiver setup, the startup recovery and the schedulers | Also the AS4 configuration and the crypto factory |
+
+All checks of a phase run, even after the first error, and all findings are reported together. If
+at least one finding is an error, the start stops after that phase with one
+`InitializationException` that lists every error; `POST_INIT` is not run on top of a broken
+configuration. A check that throws an exception counts as a failed check, never as a passed one.
+
+The built-in checks run first (see [Startup Checks](Running-phoss-AP#startup-checks)), followed by
+the SPI checks, ordered by `getCheckName ()`. Register the implementation in
+`META-INF/services/com.helger.phoss.ap.api.spi.IAPStartupCheckSPI`. A single check cannot be switched
+off by configuration.
+
+```java
+@IsSPIImplementation
+public final class MyStartupCheckSPI implements IAPStartupCheckSPI
+{
+  public String getCheckName ()
+  {
+    return "my-extension-config";
+  }
+
+  public EAPStartupCheckPhase getPhase ()
+  {
+    return EAPStartupCheckPhase.PRE_INIT;
+  }
+
+  public void performCheck (final ErrorList aErrors)
+  {
+    if (StringHelper.isEmpty (APConfigProvider.getConfig ().getAsString ("myext.endpoint")))
+      aErrors.add (APStartupCheckError.create (getCheckName (), "'myext.endpoint' must be configured"));
+  }
+}
+```
 
 # <a name="breaking-0120"></a>Breaking SPI changes in 0.12.0
 
@@ -336,7 +388,8 @@ See [[Configuration Properties]] for the full list of database settings.
 
 The repository ships a complete, runnable example in the **`phoss-ap-extension-demo`** module. It
 contains two logging-only SPI implementations (`DemoLifecycleEventSPI` and
-`DemoNotificationHandlerSPI`), their `META-INF/services` registrations, an example `Dockerfile`, and
+`DemoNotificationHandlerSPI`), a startup check (`DemoStartupCheckSPI`, warns if the JVM default
+charset is not UTF-8), their `META-INF/services` registrations, an example `Dockerfile`, and
 two helper scripts:
 
 * `assemble.sh` — builds the thin jar and, optionally, a Docker image with the extension baked in
