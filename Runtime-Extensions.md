@@ -18,6 +18,7 @@ directory* that the AP adds to its classpath on startup.
 * [How it works](#how)
 * [Available extension points](#spis)
 * [Startup checks](#startup-checks)
+* [Breaking SPI changes in 0.14.0](#breaking-0140)
 * [Breaking SPI changes in 0.12.0](#breaking-0120)
 * [Writing an extension](#writing)
 * [Registering the SPI implementation](#registering)
@@ -68,8 +69,8 @@ All of the following are `java.util.ServiceLoader` SPIs defined in the `phoss-ap
 
 | SPI interface | Purpose | Cardinality |
 |---------------|---------|-------------|
-| `IAPLifecycleEventSPI` | Receive **success/lifecycle** callbacks — document received / forwarded / sent, reporting success, MLS correlation, scheduler cycle completions. `onInboundDocumentForwarded ()` also carries the `EVerificationResult` of the document *(since 0.12.0)*. | Many |
-| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, deferred verifications (`onInboundVerificationDeferred()`, since 0.12.0), duplicate rejection, MLS correlation error, MLS_TO fallback, permanent send/forward failures, unexpected exceptions. `onInboundVerificationRejection ()` also carries the `MlsOutcome` of the rejection *(since 0.12.0)*. | Many |
+| `IAPLifecycleEventSPI` | Receive **success/lifecycle** callbacks — document received / forwarded / sent, reporting success, MLS correlation, scheduler cycle completions. `onInboundDocumentForwarded ()` also carries the `EVerificationResult` of the document *(since 0.12.0)*. `onOutboundDocumentSent ()` and `onInboundMLSCorrelated ()` carry the `IOutboundTransaction` incl. its custom fields *(since 0.14.0)*. | Many |
+| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, deferred verifications (`onInboundVerificationDeferred()`, since 0.12.0), duplicate rejection, MLS correlation error, MLS_TO fallback, permanent send/forward failures, unexpected exceptions. `onInboundVerificationRejection ()` also carries the `MlsOutcome` of the rejection *(since 0.12.0)*. `onOutboundPermanentSendingFailure ()` carries the `IOutboundTransaction` incl. its custom fields *(since 0.14.0)*. | Many |
 | `IInboundDocumentVerifierSPI` | Optional verification of an inbound document. All registered verifiers must pass for the document to be accepted. Returns a `VerificationOutcome` — `passed ()`, `rejected (...)` or `serviceUnavailable (...)`; the latter is never an implicit rejection, it is handled per `verification.verifier-fail-mode`. `getVerifierName ()` (default: the local class name) names the verifier in logs, error details and MLS responses. *Return type and name method since 0.12.0.* | Many (all must pass) |
 | `IOutboundDocumentVerifierSPI` | Optional verification of an outbound document before sending. All registered verifiers must pass. | Many (all must pass) |
 | `IPeppolReceiverCheckSPI` | Decide whether this AP services a given receiver participant. If not, the inbound AS4 message is rejected before database storage. | Many |
@@ -131,6 +132,29 @@ public final class MyStartupCheckSPI implements IAPStartupCheckSPI
   }
 }
 ```
+
+# <a name="breaking-0140"></a>Breaking SPI changes in 0.14.0
+
+Version 0.14.0 changes three callback signatures, so that an extension gets the full outbound
+transaction - including the custom fields `custom1` to `custom3` that the Sender Backend provided on
+submission - without a lookup against the internal `phoss-ap-db` module (issue
+[#120](https://github.com/phax/phoss-ap/issues/120)). **Every external implementation must be
+adapted**, or it will no longer compile against `phoss-ap-api` 0.14.0.
+
+| Interface | Before 0.14.0 | Since 0.14.0 |
+|-----------|---------------|--------------|
+| `IAPLifecycleEventSPI` | `onOutboundDocumentSent (String sTransactionID, String sSbdhInstanceID, Duration, int)` | `onOutboundDocumentSent (IOutboundTransaction, Duration, int)` |
+| `IAPLifecycleEventSPI` | `onInboundMLSCorrelated (String sMlsTransactionID, String sReferencedSbdhInstanceID, String sCorrelatedOutboundTransactionID, EPeppolMLSResponseCode, EMlsReceptionStatus, String, OffsetDateTime, Duration)` | `onInboundMLSCorrelated (String sMlsTransactionID, IOutboundTransaction, EPeppolMLSResponseCode, EMlsReceptionStatus, String, OffsetDateTime, Duration)` |
+| `IAPNotificationHandlerSPI` | `onOutboundPermanentSendingFailure (String sTransactionID, String sSbdhInstanceID, String sErrorDetails)` | `onOutboundPermanentSendingFailure (IOutboundTransaction, String sErrorDetails)` |
+
+The removed `String` parameters are available from the transaction: `getID ()` and
+`getSbdhInstanceID ()`. The transaction is the state the AP held **before** the event, so its status,
+attempt count, completion date time and MLS fields are not yet updated - the other callback
+parameters carry the new values.
+
+A document forwarder also gets the correlation of a received MLS on the `IForwardableDocument`:
+`correlatedOutboundTransactionID ()` and `correlatedOutboundTransaction ()` - see
+[What a forwarder receives](Forwarding-Process#what-a-forwarder-receives-since-v0120).
 
 # <a name="breaking-0120"></a>Breaking SPI changes in 0.12.0
 

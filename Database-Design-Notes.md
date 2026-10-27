@@ -119,6 +119,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | mls_outbound_transaction_id | FK | yes | References the `outbound_transaction.id` that represents the MLS response sending |
 | verification_result | text | yes | Verdict of the inbound document verification: `passed`, `rejected` or `unverified`; `NULL` if not verified (yet). Independent of `status`, so it survives the forwarding state machine and is **not** cleared on completion (since v0.12.0) |
 | verification_details | text | yes | The findings of the verification as a JSON array of `VerificationIssue` objects. `NULL` if the verifier provided none; on a passed verification the findings are warnings (since v0.12.0) |
+| mls_correlated_outbound_transaction_id | FK | yes | Only for a received MLS: references the `outbound_transaction.id` of the business document the MLS was correlated with. `NULL` if not an MLS or not correlated (since v0.14.0) |
 
 ## Inbound Forwarding Attempt Fields (one row per forwarding try)
 

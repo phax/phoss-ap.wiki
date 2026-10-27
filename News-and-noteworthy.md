@@ -1,5 +1,18 @@
 # Releases
 
+v0.14.0 - work in progress
+* **BREAKING - three SPI callbacks now receive the `IOutboundTransaction` instead of its ID and SBDH Instance Identifier**, so that an extension can access the custom fields `custom1` to `custom3` of the outbound transaction without a lookup against the internal `phoss-ap-db` module.
+  Affected are `IAPLifecycleEventSPI.onOutboundDocumentSent`, `IAPLifecycleEventSPI.onInboundMLSCorrelated` (for the correlated outbound transaction) and `IAPNotificationHandlerSPI.onOutboundPermanentSendingFailure`.
+  The transaction reflects the state before the event; the other parameters carry the new values.
+  See [Breaking SPI changes in 0.14.0](Runtime-Extensions#breaking-0140) and [#120](https://github.com/phax/phoss-ap/issues/120)
+* **A document forwarder can now tell a correlated inbound MLS from an uncorrelated one.**
+  `IForwardableDocument` has the new methods `correlatedOutboundTransactionID ()` and `correlatedOutboundTransaction ()`; both are `null` if the MLS was not correlated, and for all documents that are not an inbound MLS.
+  The correlation is persisted in the new column `inbound_transaction.mls_correlated_outbound_transaction_id` (Flyway migration `V6`, mirrored into the archive table), so it survives a forwarding retry and is not lost when a later MLS for the same outbound document arrives.
+  `ForwardableDocument` has two new record components and `ForwardableDocument.fromInbound` takes the correlated outbound transaction as a second parameter.
+  See [What a forwarder receives](Forwarding-Process#what-a-forwarder-receives-since-v0120), [#120](https://github.com/phax/phoss-ap/issues/120) and [#121](https://github.com/phax/phoss-ap/issues/121)
+* New method `IOutboundTransactionManager.getByIDIncludingArchive` that also searches the archive table
+* New methods `IInboundTransaction.getMlsCorrelatedOutboundTransactionID` and `IInboundTransactionManager.updateMlsCorrelatedOutboundTransactionID`
+
 v0.13.3 - work in progress
 * **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
   The checks now run in two phases: one before the database is touched (configuration only) and one after the AS4 setup (key store and AP certificate).

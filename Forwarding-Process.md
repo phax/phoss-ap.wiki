@@ -277,6 +277,8 @@ A forwarder implements `ForwardingResult forwardDocument (IForwardableDocument)`
 
 `documentPath ()` is absolute, so the same forwarder serves the inbound and the outbound storage root. `metadataJson ()` is a lazily evaluated supplier of the JSON sidecar that the `s3`, `sftp` and `filesystem` modes write; it may be `null`.
 
+An MLS received from the network is forwarded whether it could be correlated with an outbound transaction or not. Since v0.14.0 a forwarder can tell the two cases apart: for an `inbound-mls`, `correlatedOutboundTransactionID ()` is the ID of the outbound business document transaction the MLS was correlated with, and `null` if it was not correlated. `correlatedOutboundTransaction ()` is that transaction itself - e.g. for its custom fields `custom1` to `custom3` - looked up in the active and the archive table; it is `null` if there is no correlation or the transaction no longer exists. The correlation is persisted in `inbound_transaction.mls_correlated_outbound_transaction_id`, so it is also available on a forwarding retry. Both are always `null` for the other kinds.
+
 The former `forwardDocument (IInboundTransaction)` remains as an adapting `default` method, so **calling** code is unaffected — but implementing only that signature no longer compiles. See [Breaking SPI changes in 0.12.0](Runtime-Extensions#breaking-0120) for the porting table.
 
 ### Delivery confirmation
