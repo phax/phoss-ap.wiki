@@ -29,6 +29,14 @@ v0.14.0 - work in progress
   See [MLS Copy](Forwarding-Process#mls-copy-since-v0120) and [#121](https://github.com/phax/phoss-ap/issues/121)
 * New method `IOutboundTransactionManager.getByIDIncludingArchive` that also searches the archive table
 * New methods `IInboundTransaction.getMlsCorrelatedOutboundTransactionID` and `IInboundTransactionManager.updateMlsCorrelatedOutboundTransactionID`
+* **Fixed: with more than one instance on one database, the same transaction could be retried, re-verified or archived by two instances at once.**
+  The `FOR UPDATE SKIP LOCKED` of the candidate queries did not protect anything, because the row locks ended with the query itself. A failed outbound transaction could therefore be sent to C3 twice, and a failed or deferred inbound document forwarded to C4 twice. Single-instance deployments were not affected.
+  The retry scheduler now claims each transaction atomically right before processing it and skips it if another instance was faster: `failed` → `sending`, `forward_failed` → `forwarding`, and for a deferred verification a lease of `verification.deferred.retry-interval` on `next_retry_dt`. The archival locks the live row inside its own transaction and skips it if it is already archived or locked.
+  The lease must be longer than a re-verification takes. A re-verification that fails without leaving `verification_deferred` is now repeated after the lease, not in the next scheduler cycle.
+  The now ineffective `FOR UPDATE SKIP LOCKED` was removed from `getAllForRetry`, `getAllForVerificationRetry` and `getAllForArchival`.
+  New methods `IOutboundTransactionManager.claimForRetry`, `IInboundTransactionManager.claimForRetry` and `IInboundTransactionManager.claimForVerificationRetry` - custom manager implementations must add them. `IArchivalManager.archiveOutboundTransaction` and `archiveInboundTransaction` now return `FAILURE` if the call did not archive the transaction itself.
+  See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances), [#113](https://github.com/phax/phoss-ap/issues/113) and [#114](https://github.com/phax/phoss-ap/pull/114)
+* Known limitation: `StartupRecovery` still resets the in-flight transactions of other running instances - see [#123](https://github.com/phax/phoss-ap/issues/123)
 
 v0.13.3 - 2026-10-27
 * **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.

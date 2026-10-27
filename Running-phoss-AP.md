@@ -354,7 +354,7 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
 
 ## Multi-Instance Deployment
 
-phoss AP supports running multiple instances against the same database (PostgreSQL or MySQL). All schedulers (retry, archival) use `SELECT ... FOR UPDATE SKIP LOCKED` for safe concurrent work distribution. See [Architecture Overview](Architecture-Overview#multi-instance-deployment) for details.
+phoss AP supports running multiple instances against the same database (PostgreSQL or MySQL). All schedulers (retry, archival) run on every instance; each transaction is claimed atomically before it is processed, so no two instances process the same one. See [Architecture Overview](Architecture-Overview#multi-instance-deployment) for details.
 
 Key settings for multi-instance:
 - **`peppol.reporting.schedule.enabled`**: Set to `true` on exactly one instance to submit Peppol reports. Set to `false` on all other instances.

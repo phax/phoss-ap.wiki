@@ -129,10 +129,11 @@ sequenceDiagram
     participant FM as Forwarding Module
     participant RB as Receiver Backend
 
-    S->>DB: Query inbound_transaction where status = forward_failed and next_retry_dt <= now (batched, SKIP LOCKED)
+    S->>DB: Query inbound_transaction where status = forward_failed and next_retry_dt <= now (batched)
     DB-->>S: list of pending
 
     loop For each failed transaction
+        S->>DB: Claim: forward_failed -> forwarding (skip if lost)
         S->>FM: Forward
         FM->>RB: Deliver SBD
         RB-->>FM: result
@@ -187,7 +188,7 @@ flowchart TD
     MODE{"verification.<br/>verifier-fail-mode"}
     MAXQ{"received_dt + max-duration<br/>already passed?"}
     DEFER["status = verification_deferred<br/>next_retry_dt = now + retry-interval<br/>error_details = verifier name + reason<br/>NO MLS sent to C2<br/>attempt_count unchanged<br/>onInboundVerificationDeferred + OTel counter"]
-    SCHED["RetryScheduler cycle picks up<br/>status = verification_deferred with<br/>next_retry_dt reached<br/>batched, FOR UPDATE SKIP LOCKED"]
+    SCHED["RetryScheduler cycle picks up<br/>status = verification_deferred with<br/>next_retry_dt reached<br/>batched, claimed via a retry-interval lease"]
     MAN["Manual trigger:<br/>POST /api/ops/inbound/.../reverify-and-forward"]
     ACC["onInboundVerificationAccepted"]
     OPENM["Warning logged per document -<br/>deliberately no 'verification accepted' callback,<br/>because nothing was verified"]

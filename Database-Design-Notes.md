@@ -168,7 +168,7 @@ Retention is controlled by the existing phase4 setting `phase4.incoming.duplicat
 
 ## Multi-Instance Concurrency
 
-All DB-based schedulers (retry, archival, cleanup) use `SELECT ... FOR UPDATE SKIP LOCKED` when picking up work items. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). This allows multiple AP instances to run concurrently against the same database without leader election:
+Multiple AP instances can run concurrently against the same database without leader election. The `SELECT` that picks up the work items of a scheduler cycle holds no row lock while they are processed, so each work item is claimed atomically right before it is processed (since v0.14.0):
 
 ```sql
 -- Example: retry scheduler picking up eligible outbound transactions
@@ -177,8 +177,14 @@ SELECT * FROM outbound_transaction
    AND next_retry_dt <= NOW()
  ORDER BY next_retry_dt
  LIMIT :batchSize
-   FOR UPDATE SKIP LOCKED
+
+-- ... and claiming each one right before sending it - only one instance gets 1 row affected
+UPDATE outbound_transaction
+   SET status = 'sending'
+ WHERE id = ? AND status = 'failed' AND next_retry_dt <= NOW()
 ```
+
+The archival locks the live row with `SELECT ... FOR UPDATE SKIP LOCKED` inside its own transaction instead. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances) for all schedulers.
 
 Duplicate detection is protected by unique constraints on `as4_message_id` and `sbdh_instance_id` — concurrent inserts from different instances are safely handled by the database.
 

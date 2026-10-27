@@ -528,7 +528,7 @@ Retry behavior is defined via customizable Java interfaces. The following proper
 * **`retry.forwarding.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed forwarding attempt. Default is `2.0`.
 * **`retry.forwarding.max-backoff`** (since 0.9.0): Maximum backoff interval for forwarding retries. Default is `1h`.
 * **`retry.forwarding.max-backoff.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
-* **`retry.scheduler.interval`** (since 0.9.0): Interval at which the retry scheduler checks for transactions eligible for retry. Default is `1m`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
+* **`retry.scheduler.interval`** (since 0.9.0): Interval at which the retry scheduler checks for transactions eligible for retry. Default is `1m`. Safe to enable on all instances — each transaction is claimed atomically before it is processed (since v0.14.0).
 * **`retry.scheduler.interval.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `60000`.
 * **`retry.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to retry per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `50`.
 
@@ -571,7 +571,7 @@ By default the circuit breaker opens after `circuit-breaker.failure-threshold` *
   The mode applies to **every** rejection verdict, so also to a document rejected because a verifier was unavailable and `verification.verifier-fail-mode=closed` was configured, and to one whose `verification.deferred.max-duration` was exceeded.
   In the modes `best-effort` and `retry` C2 receives exactly one MLS, namely the `RE` of the rejection; the later positive MLS and the "forwarding failed" MLS are suppressed. In mode `retry` an inbound Peppol Reporting item **is** created on successful forwarding, exactly as for any other forwarded document.
   See [Verification Rejection Forwarding](Code-Lists#verification-rejection-forwarding-since-v0120) and [[Receiving Process]].
-* **`verification.deferred.retry-interval`** (since v0.12.0): Only used with `verification.verifier-fail-mode=deferred`. The interval between two re-verification attempts. Default is `5m`.
+* **`verification.deferred.retry-interval`** (since v0.12.0): Only used with `verification.verifier-fail-mode=deferred`. The interval between two re-verification attempts. Default is `5m`. It is also the lease of a re-verification in a multi-instance deployment (since v0.14.0): it must be longer than a re-verification takes, otherwise another instance may re-verify the same document.
 * **`verification.deferred.max-duration`** (since v0.12.0): Only used with `verification.verifier-fail-mode=deferred`. The maximum duration — relative to the reception of the document — for which the verification may be deferred. Afterwards the document is rejected and a negative MLS is sent to C2, so that C2 finally gets an answer. Default is `12h`.
 * **`verification.phorm.url`**: Base URL of the phorm Validation Service used for document verification (e.g. `http://localhost:8080`). Default is `http://localhost:8080`.
 * **`verification.phorm.token`**: The `X-Token` header value required by the phorm Validation Service for authentication. If empty, no token is sent.
@@ -613,7 +613,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
 # <a name="archival"></a>Archival Configuration
 
-* **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — uses `SKIP LOCKED` for work distribution.
+* **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — the archival locks each row with `SKIP LOCKED` and skips a row that another instance is archiving.
 * **`archival.scheduler.interval`** (since 0.9.0): Interval at which the archival scheduler runs. Default is `1h`.
 * **`archival.scheduler.interval.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
 * **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.

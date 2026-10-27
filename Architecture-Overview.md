@@ -159,12 +159,14 @@ The Peppol Network Policy defines three MLS milestones based on AS4 `MessageInfo
 
 phoss-ap supports running multiple instances against the same database (PostgreSQL or MySQL) for high availability and horizontal scaling.
 
-### Work Distribution via `SKIP LOCKED`
+### Work Distribution across Instances
 
-All DB-based schedulers and checks use `SELECT ... FOR UPDATE SKIP LOCKED` (supported by both PostgreSQL and MySQL 8.0+) to safely distribute work across instances without requiring leader election:
+All DB-based schedulers run on every instance, without leader election. The `SELECT` that picks up the candidates of a scheduler cycle runs as a statement of its own and holds no row lock while the candidates are processed, so several instances may get the same candidate. Therefore each transaction is claimed atomically right before it is processed, and only the instance whose claim succeeds processes it (since v0.14.0, see [#113](https://github.com/phax/phoss-ap/issues/113)):
 
-- **Retry scheduler** (outbound sending and inbound forwarding): Each instance picks up eligible transactions independently. `SKIP LOCKED` ensures no two instances process the same transaction concurrently.
-- **Archival scheduler**: Each instance picks up completed transactions to archive. Same `SKIP LOCKED` approach prevents double-moves.
+- **Retry scheduler** (outbound sending and inbound forwarding): `IOutboundTransactionManager.claimForRetry` runs `UPDATE ... SET status = 'sending' WHERE id = ? AND status = 'failed' AND next_retry_dt <= NOW()`; `IInboundTransactionManager.claimForRetry` does the same from `forward_failed` to `forwarding`. A transaction whose claim fails is skipped. The `next_retry_dt` condition keeps an instance that is still working through an older batch from retrying a transaction that another instance has retried - and that failed again - in the meantime.
+- **Deferred verification**: there is no in-flight status for a re-verification, so `claimForVerificationRetry` moves `next_retry_dt` to now + `verification.deferred.retry-interval` and leaves the status unchanged (a lease). If the claiming instance dies, another instance picks the document up once the lease has ended. The lease must therefore be longer than a re-verification takes.
+- **MLS watchdog**: `claimMlsResponseCode` lets only one instance record the fallback response code.
+- **Archival scheduler**: the archival transaction first locks the live row with `SELECT ... FOR UPDATE SKIP LOCKED` (supported by PostgreSQL and MySQL 8.0+) and only then copies it to the archive table and deletes it. A row that is already archived, or locked by the archival of another instance, is skipped without waiting - `archiveOutboundTransaction` / `archiveInboundTransaction` return `FAILURE` and the transaction is not counted as archived.
 - **Duplicate detection**: Protected by unique constraints on `as4_message_id` and `sbdh_instance_id`. Concurrent inserts are safe — the second insert fails and is handled gracefully.
 - **MLS correlation**: DB-based lookup by SBDH Instance Identifier. No instance-affinity required.
 
@@ -182,7 +184,7 @@ The per-C3 circuit breaker is held in-memory per instance. Each instance indepen
 
 ### Notifications
 
-Notifications are triggered by the instance that performs the action (e.g., the instance that exhausts retries triggers the permanent failure notification). Since work distribution via `SKIP LOCKED` ensures only one instance handles a given transaction, duplicate notifications do not occur.
+Notifications are triggered by the instance that performs the action (e.g., the instance that exhausts retries triggers the permanent failure notification). Since the atomic claim (see above) ensures that only one instance handles a given transaction, duplicate notifications do not occur.
 
 ## Archival
 
@@ -209,7 +211,9 @@ If a shutdown is not clean (e.g., process kill, timeout exceeded, crash), some t
 - `outbound_transaction` rows with `status = 'sending'` are reset to `failed` with `next_retry_dt = NOW()` so they become immediately eligible for retry.
 - `inbound_transaction` rows with `status = 'forwarding'` are reset to `forward_failed` with `next_retry_dt = NOW()`.
 
-This query runs once at boot time, before schedulers are started. In a multi-instance deployment, each instance runs this recovery — `SKIP LOCKED` is not needed here because only one instance will encounter the stale rows of its own previous incarnation (other instances' in-flight work is still in progress and locked by their transactions). However, the recovery uses `UPDATE ... WHERE status = 'sending'` which is idempotent, so concurrent execution by multiple instances at startup is safe.
+This query runs once at boot time, before schedulers are started. In a multi-instance deployment, each instance runs this recovery, and concurrent executions at startup are safe, because the reset is idempotent.
+
+**Known limitation:** no row lock is held while a transaction is being sent or forwarded, and the recovery cannot tell the stale rows of its own previous incarnation from rows that another, still running instance is processing right now. A starting instance therefore also resets the in-flight transactions of the other instances, which may then be sent or forwarded a second time. Until this is fixed (see [#123](https://github.com/phax/phoss-ap/issues/123)), restart instances only when no other instance is busy sending or forwarding, or enable `startup.recovery.enabled` on one instance only.
 
 ### Configuration
 

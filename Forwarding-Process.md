@@ -435,7 +435,7 @@ Failed forwarding attempts are retried with exponential backoff. A periodic sche
 | `retry.forwarding.max-backoff.ms` | `3600000` (1 hour) | Upper bound on retry delay |
 | `retry.scheduler.interval.ms` | `60000` (1 min) | How often the scheduler checks for retry-eligible transactions |
 
-The retry scheduler uses `SELECT ... FOR UPDATE SKIP LOCKED` to safely support multiple AP instances processing retries concurrently.
+The retry scheduler claims each transaction atomically right before forwarding it (`forward_failed` → `forwarding`), so multiple AP instances can process retries concurrently without forwarding a document twice. See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances).
 
 ## Circuit Breaker
 

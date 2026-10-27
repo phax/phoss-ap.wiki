@@ -24,7 +24,7 @@ Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retr
 
 ### Multi-Instance Safety
 
-The retry scheduler uses `SELECT ... FOR UPDATE SKIP LOCKED` when picking up eligible transactions. This ensures that when multiple AP instances run concurrently, each transaction is retried by exactly one instance. No leader election is needed — all instances run the scheduler, and the database coordinates work distribution.
+All instances run the retry scheduler, and no leader election is needed. Several instances may select the same eligible transaction, so the scheduler claims each one atomically right before sending it (`failed` → `sending`, only while `next_retry_dt` is reached); an instance whose claim fails skips the transaction. This ensures that each transaction is retried by exactly one instance (since v0.14.0). See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances).
 
 ### phase4 Internal HTTP Retry Disabled
 
@@ -55,7 +55,7 @@ Each failed attempt creates a new `inbound_forwarding_attempt` row. The `next_re
 
 With `verification.verifier-fail-mode=deferred`, an inbound document whose verifier backend service was unavailable is parked in status `verification_deferred` instead of being rejected. The same scheduler cycle that drives the forwarding retries also re-verifies these documents.
 
-- Selection: `status = verification_deferred AND next_retry_dt <= NOW()`, batched with `FOR UPDATE SKIP LOCKED` — like the forwarding retry.
+- Selection: `status = verification_deferred AND next_retry_dt <= NOW()`, batched like the forwarding retry.
 - Schedule: a **fixed** interval (`verification.deferred.retry-interval`, default `5m`) instead of exponential backoff — the AP is waiting for a service to come back, not backing off from a rejecting peer.
 - Bound: a wall-clock deadline (`verification.deferred.max-duration`, default `12h`, relative to `received_dt`) instead of an attempt counter. When it is exceeded, the document is rejected and the negative MLS is sent, so C2 always gets a final answer.
 - The forwarding `attempt_count` is deliberately **not** touched by a deferral, so a long verifier outage does not consume the forwarding retry budget.
@@ -64,7 +64,7 @@ Once the verifiers accept the document, the processing continues where it was in
 
 ### Multi-Instance Safety
 
-Same `SKIP LOCKED` approach as outbound retry — safe for concurrent instances without coordination.
+Before a document is re-verified, it is claimed by moving its `next_retry_dt` to now + `verification.deferred.retry-interval` (a lease), so no other instance picks it up meanwhile (since v0.14.0). If the claiming instance dies, another instance takes over once the lease has ended. See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances).
 
 ---
 
@@ -72,7 +72,7 @@ Same `SKIP LOCKED` approach as outbound retry — safe for concurrent instances 
 
 With `mls.sending.trigger=api` the positive MLS of a successfully forwarded document is not sent by the AP but by the Receiver Backend, via `POST /api/mls/send`. A backend that stays silent would leave the document without any MLS at all, so the same scheduler cycle carries a watchdog that answers C2 on its behalf.
 
-- Selection: `status = forwarded AND mls_response_code IS NULL AND as4_timestamp < NOW() - mls.sending.api.timeout`, excluding inbound MLS and MLR documents, everything with `verification_result = rejected` and everything with `mls_type = FAILURE_ONLY`. Batched with `FOR UPDATE SKIP LOCKED`, like the other cycles, and it needs no schema change — the existing columns carry all the information.
+- Selection: `status = forwarded AND mls_response_code IS NULL AND as4_timestamp < NOW() - mls.sending.api.timeout`, excluding inbound MLS and MLR documents, everything with `verification_result = rejected` and everything with `mls_type = FAILURE_ONLY`. Batched like the other cycles - `claimMlsResponseCode` ensures that only one instance answers a document - and it needs no schema change — the existing columns carry all the information.
 - The age is measured on `as4_timestamp` and **not** on `completed_dt`, because MLS-1 is measured from the reception of the document. Anchoring on the forwarding would add the forwarding duration on top of the SLA budget instead of consuming it from it: a document that only reached C4 after 15 minutes of retries would then be answered at minute 20 at the earliest. A slow forwarding therefore shortens the window of the backend, and in the extreme case the fallback goes out with the first cycle after the forwarding — which is the correct answer when there is no budget left.
 - A `FAILURE_ONLY` transaction is excluded because it never gets a positive MLS at all. Recording a fallback response code for it would put nothing on the wire and only block the rejection that the Receiver Backend may still report.
 - Schedule: no backoff and no attempt counter. Each transaction is answered once; the claimed `mls_response_code` takes it out of the selection.
