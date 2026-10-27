@@ -279,6 +279,8 @@ A forwarder implements `ForwardingResult forwardDocument (IForwardableDocument)`
 
 An MLS received from the network is forwarded whether it could be correlated with an outbound transaction or not. Since v0.14.0 a forwarder can tell the two cases apart: for an `inbound-mls`, `correlatedOutboundTransactionID ()` is the ID of the outbound business document transaction the MLS was correlated with, and `null` if it was not correlated. `correlatedOutboundTransaction ()` is that transaction itself - e.g. for its custom fields `custom1` to `custom3` - looked up in the active and the archive table; it is `null` if there is no correlation or the transaction no longer exists. The correlation is persisted in `inbound_transaction.mls_correlated_outbound_transaction_id`, so it is also available on a forwarding retry. Both are always `null` for the other kinds.
 
+Instead of filtering in the forwarder, the primary forwarding of an uncorrelated MLS can be switched off completely with [`forwarding.mls.skip-uncorrelated`](Configuration-Properties#forwarding) *(since v0.14.0)*. The inbound transaction then ends in status `not_forwarded`; the secondary forwarders still receive it.
+
 The former `forwardDocument (IInboundTransaction)` remains as an adapting `default` method, so **calling** code is unaffected — but implementing only that signature no longer compiles. See [Breaking SPI changes in 0.12.0](Runtime-Extensions#breaking-0120) for the porting table.
 
 ### Delivery confirmation

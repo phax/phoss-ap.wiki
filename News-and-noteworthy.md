@@ -16,6 +16,13 @@ v0.14.0 - work in progress
   The later MLS is still stored and forwarded to C4, but as an uncorrelated MLS.
   `IOutboundTransactionManager.updateMlsStatus` now only updates a transaction whose MLS status is still `pending`.
   See [Correlation](Message-Level-Status#correlation) and [#121](https://github.com/phax/phoss-ap/issues/121)
+* **New property `forwarding.mls.skip-uncorrelated` to not forward an uncorrelated MLS to the primary forwarder.**
+  It covers an MLS whose referenced outbound transaction is unknown, and every MLS after the first one for the same outbound document.
+  Such an inbound transaction ends in the new final status `not_forwarded` (`EInboundStatus.NOT_FORWARDED`) without a forwarding attempt, and is archived like a forwarded one.
+  The secondary forwarders still receive it, and it is still counted for Peppol Reporting.
+  Whether a received MLS that was not forwarded to C4 must be counted is currently not covered by the Peppol specifications and needs clarification.
+  The default is `false`, so nothing changes unless the property is set.
+  See [Forwarding Configuration](Configuration-Properties#forwarding) and [#121](https://github.com/phax/phoss-ap/issues/121)
 * New method `IOutboundTransactionManager.getByIDIncludingArchive` that also searches the archive table
 * New methods `IInboundTransaction.getMlsCorrelatedOutboundTransactionID` and `IInboundTransactionManager.updateMlsCorrelatedOutboundTransactionID`
 

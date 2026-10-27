@@ -316,7 +316,7 @@ Returns the current status of a specific inbound transaction. By default only th
 - `sbdhInstanceID` — Peppol SBDH Instance Identifier
 - `c2SeatID` — Peppol Seat ID of the sending AP (C2). Since 0.10.2.
 - `c3SeatID` — Peppol Seat ID of the receiving AP (C3). Since 0.10.2.
-- `status` — Current transaction status (received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed)
+- `status` — Current transaction status (received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed, not_forwarded)
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received (ISO-8601, UTC)
 - `completedDT` — When successfully completed (null if not yet)
@@ -343,7 +343,7 @@ Returns all inbound transactions that are not yet in a final state.
 
 **Response**: List of inbound transactions (same fields as the inbound status response).
 
-This includes transactions with status: `received`, `verification_deferred` (awaiting re-verification, since 0.12.0), `forwarding` and `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, and `permanently_failed`.
+This includes transactions with status: `received`, `verification_deferred` (awaiting re-verification, since 0.12.0), `forwarding` and `forward_failed` (awaiting retry). It excludes `rejected`, `forwarded`, `permanently_failed` and `not_forwarded` (since 0.14.0).
 
 ### GET — List Inbound Transactions Missing C4 Country Code (since v0.1.3)
 

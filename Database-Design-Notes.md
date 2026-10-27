@@ -106,7 +106,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | c4_country_code | char(2) | yes | Country of the final receiver (C4), set via reporting |
 | is_duplicate_as4 | boolean | no | Duplicate detected on AS4 Message ID level (default false) |
 | is_duplicate_sbdh | boolean | no | Duplicate detected on SBDH Instance Identifier level (default false) |
-| status | text | no | received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed |
+| status | text | no | received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed, not_forwarded (since v0.14.0) |
 | attempt_count | int | no | Total number of **forwarding** attempts so far (default 0). Deliberately not touched by a deferred verification |
 | received_dt | timestamptz | no | When the message was received via AS4 |
 | completed_dt | timestamptz | yes | When the transaction reached its final successful state |

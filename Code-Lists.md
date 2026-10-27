@@ -56,6 +56,7 @@ Lifecycle status of an inbound transaction.
 | Forwarded | `forwarded` | Yes | Successfully forwarded to Receiver Backend (C3) |
 | Forward Failed | `forward_failed` | No | Last forwarding attempt failed — scheduled for retry |
 | Permanently Failed | `permanently_failed` | Yes | Max retries exhausted — no further attempts |
+| Not Forwarded | `not_forwarded` | Yes | Deliberately not forwarded by the primary forwarder — an uncorrelated MLS while `forwarding.mls.skip-uncorrelated` is enabled (since v0.14.0) |
 
 ---
 
