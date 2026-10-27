@@ -20,7 +20,7 @@ The retry strategy is configurable via Java interfaces and the following propert
 - `retry.sending.max-backoff.ms` — Maximum backoff cap
 - `retry.scheduler.interval.ms` — How often the scheduler checks for eligible retries
 
-Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retry_dt` on the parent `outbound_transaction` is computed using the backoff strategy and stored in the database, so the scheduler can efficiently query `WHERE status = 'failed' AND next_retry_dt <= NOW()`.
+Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retry_dt` on the parent `outbound_transaction` is computed using the backoff strategy and stored in the database, so the scheduler can efficiently query `WHERE status IN ('failed', 'recovering') AND next_retry_dt <= NOW()` - `recovering` covers transactions that may have been left behind by a stopped instance (since v0.14.0, see [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery)).
 
 ### Multi-Instance Safety
 

@@ -173,7 +173,7 @@ Multiple AP instances can run concurrently against the same database without lea
 ```sql
 -- Example: retry scheduler picking up eligible outbound transactions
 SELECT * FROM outbound_transaction
- WHERE status = 'failed'
+ WHERE status IN ('failed', 'recovering')
    AND next_retry_dt <= NOW()
  ORDER BY next_retry_dt
  LIMIT :batchSize
@@ -181,7 +181,7 @@ SELECT * FROM outbound_transaction
 -- ... and claiming each one right before sending it - only one instance gets 1 row affected
 UPDATE outbound_transaction
    SET status = 'sending'
- WHERE id = ? AND status = 'failed' AND next_retry_dt <= NOW()
+ WHERE id = ? AND status IN ('failed', 'recovering') AND next_retry_dt <= NOW()
 ```
 
 The archival locks the live row with `SELECT ... FOR UPDATE SKIP LOCKED` inside its own transaction instead. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances) for all schedulers.

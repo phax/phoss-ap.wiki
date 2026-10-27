@@ -63,7 +63,7 @@ sequenceDiagram
     participant P4 as phase4
     participant RA as Remote AP (C3)
 
-    S->>DB: Query outbound_transaction where status = failed and next_retry_dt <= now (batched)
+    S->>DB: Query outbound_transaction where status in (failed, recovering) and next_retry_dt <= now (batched)
     DB-->>S: list of pending
 
     loop For each failed transaction

@@ -172,7 +172,7 @@ All DB-based schedulers run on every instance, without leader election. The `SEL
 
 #### Running the Schedulers on a Single Instance
 
-As an alternative, each scheduler can be enabled on one instance only: `retry.scheduler.enabled` (since v0.14.0), `archival.scheduler.enabled`, `cleanup.scheduler.enabled` and `startup.recovery.enabled`. This is a static configuration, not a leader election - while that instance is down, nothing is retried, re-verified, archived or answered by the MLS watchdog, which puts MLS-1 of the Peppol Network Policy at risk. The atomic claims stay in place nevertheless, because the manual operations endpoints (e.g. `replay` and `reverify-and-forward`) run on whichever instance receives the request.
+As an alternative, each scheduler can be enabled on one instance only: `retry.scheduler.enabled` (since v0.14.0), `archival.scheduler.enabled` and `cleanup.scheduler.enabled`. `startup.recovery.enabled` must stay `false` on all instances of a multi-instance deployment, see [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery). This is a static configuration, not a leader election - while that instance is down, nothing is retried, re-verified, archived or answered by the MLS watchdog, which puts MLS-1 of the Peppol Network Policy at risk. The atomic claims stay in place nevertheless, because the manual operations endpoints (e.g. `replay` and `reverify-and-forward`) run on whichever instance receives the request.
 
 ### Reporting Submission (Leader-Based)
 
@@ -208,16 +208,21 @@ Shutdown proceeds in three phases:
 
 3. **Await in-flight operations** — The bounded `ExecutorService` thread pools used for outbound AS4 sending and inbound forwarding are shut down via `shutdown()` + `awaitTermination(timeout)`. This gives in-flight operations time to complete within the configured timeout (`shutdown.timeout.ms`). If the timeout expires, `shutdownNow()` interrupts remaining tasks.
 
-### Stale Transaction Recovery at Startup
+### Stale Transaction Recovery
 
-If a shutdown is not clean (e.g., process kill, timeout exceeded, crash), some transactions may be left in transient states (`sending` or `forwarding`) that no instance is actively processing. On startup, the AP runs a recovery step:
+If a shutdown is not clean (e.g., process kill, timeout exceeded, crash), some transactions may be left in transient states that no instance is actively processing: outbound `pending` or `sending`, inbound `forwarding`. No row lock is held while a transaction is processed, so the database cannot tell such a stale row from one that another, still running instance is processing right now.
 
-- `outbound_transaction` rows with `status = 'sending'` are reset to `failed` with `next_retry_dt = NOW()` so they become immediately eligible for retry.
-- `inbound_transaction` rows with `status = 'forwarding'` are reset to `forward_failed` with `next_retry_dt = NOW()`.
+**Recovery in the retry scheduler (since v0.14.0, see [#123](https://github.com/phax/phoss-ap/issues/123)).** At the start of every retry scheduler cycle, all outbound transactions in `pending` or `sending` and all inbound transactions in `forwarding` are marked as `recovering`, with `next_retry_dt = NOW() + recovery.grace-period` (default `30m`):
 
-This query runs once at boot time, before schedulers are started. In a multi-instance deployment, each instance runs this recovery, and concurrent executions at startup are safe, because the reset is idempotent.
+- A transaction that is still being processed leaves `recovering` again with its next regular status update (e.g. `sent`, `failed`, `forwarded`), because these updates do not depend on the previous status. Nothing is sent twice.
+- A transaction that was left behind stays in `recovering`. Once `next_retry_dt` is reached, the retry scheduler claims it (`recovering` → `sending` / `forwarding`) exactly like a failed one, and sends or forwards it again.
+- A transaction that is already `recovering` is not marked again, so its grace period is neither extended nor shortened.
 
-**Known limitation:** no row lock is held while a transaction is being sent or forwarded, and the recovery cannot tell the stale rows of its own previous incarnation from rows that another, still running instance is processing right now. A starting instance therefore also resets the in-flight transactions of the other instances, which may then be sent or forwarded a second time. Until this is fixed (see [#123](https://github.com/phax/phoss-ap/issues/123)), restart instances only when no other instance is busy sending or forwarding, or enable `startup.recovery.enabled` on one instance only.
+This needs neither an instance identity nor a leader, and it also recovers the transactions of an instance that never comes back. The grace period must be longer than the longest possible AS4 sending or forwarding - a transaction that is still being processed when its grace period ends is sent or forwarded a second time. It also delays the recovery after a crash: an MLS that was stuck in `sending` is sent at the earliest after the grace period, which may be too late for MLS-1 of the Peppol Network Policy.
+
+Inbound transactions stuck in `received` are not recovered yet - see [#125](https://github.com/phax/phoss-ap/issues/125).
+
+**Immediate recovery at startup (single instance only).** With `startup.recovery.enabled=true`, the AP additionally resets all outbound `pending`, `sending` and `recovering` transactions to `failed`, and all inbound `forwarding` and `recovering` transactions to `forward_failed`, with `next_retry_dt = NOW()`, once at boot before the schedulers are started. This avoids waiting for the grace period, but it is only safe if no other instance uses the same database - otherwise it resets the in-flight transactions of the other instances. Therefore the default is `false` since v0.14.0.
 
 ### Configuration
 

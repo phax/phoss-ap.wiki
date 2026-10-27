@@ -129,7 +129,7 @@ sequenceDiagram
     participant FM as Forwarding Module
     participant RB as Receiver Backend
 
-    S->>DB: Query inbound_transaction where status = forward_failed and next_retry_dt <= now (batched)
+    S->>DB: Query inbound_transaction where status in (forward_failed, recovering) and next_retry_dt <= now (batched)
     DB-->>S: list of pending
 
     loop For each failed transaction

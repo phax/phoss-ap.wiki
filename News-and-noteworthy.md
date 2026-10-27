@@ -44,7 +44,14 @@ v0.14.0 - work in progress
   The retry scheduler was the only scheduler that could not be disabled. It also runs the re-verification of deferred documents and the MLS watchdog. In a multi-instance deployment it may now run on one instance only - with the caveat that nothing is retried while that instance is down.
   The default is `true`, so nothing changes unless the property is set.
   See [Retry Configuration](Configuration-Properties#retry) and [Running the Schedulers on a Single Instance](Architecture-Overview#running-the-schedulers-on-a-single-instance)
-* Known limitation: `StartupRecovery` still resets the in-flight transactions of other running instances - see [#123](https://github.com/phax/phoss-ap/issues/123). A dynamic leader election for singleton jobs is being discussed in [#124](https://github.com/phax/phoss-ap/issues/124)
+* **Fixed: a starting instance reset the in-flight transactions of other running instances, which could then be sent or forwarded twice.**
+  The startup recovery could not tell the stale transactions of its own previous run from the ones another instance was processing right now. Stale transactions are now recovered by the retry scheduler instead: in every cycle it marks the outbound transactions in `pending` or `sending` and the inbound transactions in `forwarding` with the new status `recovering`, due for a retry after the new property `recovery.grace-period` (default `30m`). A transaction that is still being processed leaves `recovering` again with its next regular status update; one that was left behind is retried once the grace period has passed.
+  This also recovers outbound transactions stuck in `pending`, and the transactions of an instance that never comes back - both were never recovered before. The grace period must be longer than the longest possible AS4 sending or forwarding.
+  **BREAKING:** new status value `recovering` in `EOutboundStatus` and `EInboundStatus` - clients that evaluate the status must handle it. New methods `IOutboundTransactionManager.markAllInFlightAsRecovering` and `IInboundTransactionManager.markAllInFlightAsRecovering`; `getAllForRetry` and `claimForRetry` also cover `recovering`.
+  **BREAKING:** the default of `startup.recovery.enabled` changed from `true` to `false`. The immediate reset at startup is only safe in a single-instance deployment - set it to `true` there to avoid waiting for the grace period after a crash. It now also resets `pending` and `recovering` transactions.
+  Inbound transactions stuck in `received` are not covered yet - see [#125](https://github.com/phax/phoss-ap/issues/125).
+  See [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery) and [#123](https://github.com/phax/phoss-ap/issues/123)
+* A dynamic leader election for singleton jobs is being discussed in [#124](https://github.com/phax/phoss-ap/issues/124)
 
 v0.13.3 - 2026-10-27
 * **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
