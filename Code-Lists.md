@@ -39,7 +39,7 @@ Lifecycle status of an outbound transaction (business document or MLS response).
 | Sending | `sending` | No | AS4 sending is currently in progress |
 | Sent | `sent` | Yes | Successfully sent via AS4 and receipt confirmed — no further attempts |
 | Failed | `failed` | No | Last sending attempt failed — scheduled for retry |
-| Recovering | `recovering` | No | Was found in `pending` or `sending` and may have been left behind by an instance that stopped unexpectedly — retried after `recovery.grace-period`, unless the instance processing it finishes it before (since v0.14.0) |
+| Recovering | `recovering` | No | Was found in `pending` or `sending` and may have been left behind by an instance that stopped unexpectedly — retried after `recovery.grace-period.in-flight`, unless the instance processing it finishes it before (since v0.14.0) |
 | Permanently Failed | `permanently_failed` | Yes | Max retries exhausted — no further attempts |
 
 ---
@@ -56,7 +56,8 @@ Lifecycle status of an inbound transaction.
 | Forwarding | `forwarding` | No | Forwarding to Receiver Backend (C3) is currently in progress |
 | Forwarded | `forwarded` | Yes | Successfully forwarded to Receiver Backend (C3) |
 | Forward Failed | `forward_failed` | No | Last forwarding attempt failed — scheduled for retry |
-| Recovering | `recovering` | No | Was found in `forwarding` and may have been left behind by an instance that stopped unexpectedly — forwarded again after `recovery.grace-period`, unless the instance forwarding it finishes it before (since v0.14.0) |
+| Recovering | `recovering` | No | Was found in `forwarding` and may have been left behind by an instance that stopped unexpectedly — forwarded again after `recovery.grace-period.in-flight`, unless the instance forwarding it finishes it before (since v0.14.0) |
+| Receive Recovering | `receive_recovering` | No | Was found in `received` and may have been left behind by an instance that stopped unexpectedly — its processing (verification, MLS correlation, forwarding) is resumed after `recovery.grace-period.received`, unless the instance processing it finishes it before (since v0.14.0) |
 | Permanently Failed | `permanently_failed` | Yes | Max retries exhausted — no further attempts |
 | Not Forwarded | `not_forwarded` | Yes | Deliberately not forwarded by the primary forwarder — an uncorrelated MLS while `forwarding.mls.skip-uncorrelated` is enabled (since v0.14.0) |
 

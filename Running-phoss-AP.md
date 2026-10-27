@@ -358,7 +358,7 @@ phoss AP supports running multiple instances against the same database (PostgreS
 
 Key settings for multi-instance:
 - **`peppol.reporting.schedule.enabled`**: Set to `true` on exactly one instance to submit Peppol reports. Set to `false` on all other instances.
-- **`startup.recovery.enabled`**: Must be `false` on all instances (default since v0.14.0) - in-flight transactions of a stopped instance are recovered by the retry scheduler after `recovery.grace-period`. See [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery).
+- **`startup.recovery.enabled`**: Must be `false` on all instances (default since v0.14.0) - in-flight transactions of a stopped instance are recovered by the retry scheduler after `recovery.grace-period.in-flight` (received documents after `recovery.grace-period.received`). See [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery).
 
 ---
 
