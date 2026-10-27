@@ -10,10 +10,16 @@ v0.14.0 - work in progress
   The correlation is persisted in the new column `inbound_transaction.mls_correlated_outbound_transaction_id` (Flyway migration `V6`, mirrored into the archive table), so it survives a forwarding retry and is not lost when a later MLS for the same outbound document arrives.
   `ForwardableDocument` has two new record components and `ForwardableDocument.fromInbound` takes the correlated outbound transaction as a second parameter.
   See [What a forwarder receives](Forwarding-Process#what-a-forwarder-receives-since-v0120), [#120](https://github.com/phax/phoss-ap/issues/120) and [#121](https://github.com/phax/phoss-ap/issues/121)
+* **Only the first MLS received for an outbound business document is considered now.**
+  Before, a second, different MLS for an already answered document overwrote the MLS status, ID and inbound transaction reference of the first one.
+  The Peppol specifications only require the first MLS to be considered, so every later MLS is now ignored: the outbound transaction is not modified and no `onInboundMLSCorrelated` is fired.
+  The later MLS is still stored and forwarded to C4, but as an uncorrelated MLS.
+  `IOutboundTransactionManager.updateMlsStatus` now only updates a transaction whose MLS status is still `pending`.
+  See [Correlation](Message-Level-Status#correlation) and [#121](https://github.com/phax/phoss-ap/issues/121)
 * New method `IOutboundTransactionManager.getByIDIncludingArchive` that also searches the archive table
 * New methods `IInboundTransaction.getMlsCorrelatedOutboundTransactionID` and `IInboundTransactionManager.updateMlsCorrelatedOutboundTransactionID`
 
-v0.13.3 - work in progress
+v0.13.3 - 2026-10-27
 * **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
   The checks now run in two phases: one before the database is touched (configuration only) and one after the AS4 setup (key store and AP certificate).
   Every phase reports all of its findings in a single `InitializationException` and stops the start if there is at least one error.
