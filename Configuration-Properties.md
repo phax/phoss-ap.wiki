@@ -528,7 +528,8 @@ Retry behavior is defined via customizable Java interfaces. The following proper
 * **`retry.forwarding.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed forwarding attempt. Default is `2.0`.
 * **`retry.forwarding.max-backoff`** (since 0.9.0): Maximum backoff interval for forwarding retries. Default is `1h`.
 * **`retry.forwarding.max-backoff.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
-* **`retry.scheduler.interval`** (since 0.9.0): Interval at which the retry scheduler checks for transactions eligible for retry. Default is `1m`. Safe to enable on all instances — each transaction is claimed atomically before it is processed (since v0.14.0).
+* **`retry.scheduler.enabled`** (since v0.14.0): Enable or disable the retry scheduler. Besides the outbound and inbound retries, it also runs the re-verification of deferred documents and the MLS watchdog (`mls.sending.trigger=api`). Default is `true`. Safe to enable on all instances — each transaction is claimed atomically before it is processed. In a multi-instance deployment it may be disabled on all but one instance, but then nothing is retried, re-verified or answered by the MLS watchdog while that instance is down - see [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances).
+* **`retry.scheduler.interval`** (since 0.9.0): Interval at which the retry scheduler checks for transactions eligible for retry. Default is `1m`.
 * **`retry.scheduler.interval.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `60000`.
 * **`retry.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to retry per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `50`.
 
@@ -613,7 +614,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
 # <a name="archival"></a>Archival Configuration
 
-* **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — the archival locks each row with `SKIP LOCKED` and skips a row that another instance is archiving.
+* **`archival.scheduler.enabled`**: Enable or disable the periodic archival scheduler. Default is `true`. Safe to enable on all instances — the archival locks each row with `SKIP LOCKED` and skips a row that another instance is archiving, or that is no longer eligible for archival.
 * **`archival.scheduler.interval`** (since 0.9.0): Interval at which the archival scheduler runs. Default is `1h`.
 * **`archival.scheduler.interval.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
 * **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.

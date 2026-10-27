@@ -36,7 +36,15 @@ v0.14.0 - work in progress
   The now ineffective `FOR UPDATE SKIP LOCKED` was removed from `getAllForRetry`, `getAllForVerificationRetry` and `getAllForArchival`.
   New methods `IOutboundTransactionManager.claimForRetry`, `IInboundTransactionManager.claimForRetry` and `IInboundTransactionManager.claimForVerificationRetry` - custom manager implementations must add them. `IArchivalManager.archiveOutboundTransaction` and `archiveInboundTransaction` now return `FAILURE` if the call did not archive the transaction itself.
   See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances), [#113](https://github.com/phax/phoss-ap/issues/113) and [#114](https://github.com/phax/phoss-ap/pull/114)
-* Known limitation: `StartupRecovery` still resets the in-flight transactions of other running instances - see [#123](https://github.com/phax/phoss-ap/issues/123)
+* **Fixed: the archival did not re-check whether a transaction was still eligible for archival.**
+  A transaction that changed after the candidate selection - e.g. one that was replayed via `POST /api/ops/inbound/{sbdhInstanceID}/replay`, or whose MLS claim was released because sending the MLS failed - could be archived anyway, even on a single instance.
+  The archival now only locks and archives the row if it still fulfils exactly the criteria of `getAllForArchival`, otherwise it returns `FAILURE`. The criteria are shared by both, so they cannot diverge.
+  **BREAKING:** `IArchivalManager.archiveInboundTransaction` has the new parameter `bExcludeMlsPending`, which must be the same value as for `IInboundTransactionManager.getAllForArchival`.
+* **New property `retry.scheduler.enabled` to disable the retry scheduler on an instance.**
+  The retry scheduler was the only scheduler that could not be disabled. It also runs the re-verification of deferred documents and the MLS watchdog. In a multi-instance deployment it may now run on one instance only - with the caveat that nothing is retried while that instance is down.
+  The default is `true`, so nothing changes unless the property is set.
+  See [Retry Configuration](Configuration-Properties#retry) and [Running the Schedulers on a Single Instance](Architecture-Overview#running-the-schedulers-on-a-single-instance)
+* Known limitation: `StartupRecovery` still resets the in-flight transactions of other running instances - see [#123](https://github.com/phax/phoss-ap/issues/123). A dynamic leader election for singleton jobs is being discussed in [#124](https://github.com/phax/phoss-ap/issues/124)
 
 v0.13.3 - 2026-10-27
 * **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
