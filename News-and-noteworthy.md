@@ -23,6 +23,10 @@ v0.14.0 - work in progress
   Whether a received MLS that was not forwarded to C4 must be counted is currently not covered by the Peppol specifications and needs clarification.
   The default is `false`, so nothing changes unless the property is set.
   See [Forwarding Configuration](Configuration-Properties#forwarding) and [#121](https://github.com/phax/phoss-ap/issues/121)
+* **A document forwarder can now link the copy of a self-generated MLS to the business document it answers.**
+  `IForwardableDocument` has the new methods `answeredInboundTransactionID ()` and `answeredInboundTransaction ()`, filled for `OUTBOUND_MLS_COPY` and `null` for all other kinds - the counterpart of `correlatedOutboundTransactionID ()` for an `INBOUND_MLS`.
+  `ForwardableDocument` has two more record components and `ForwardableDocument.fromOutboundMlsCopy` takes the answered inbound transaction as a second parameter.
+  See [MLS Copy](Forwarding-Process#mls-copy-since-v0120) and [#121](https://github.com/phax/phoss-ap/issues/121)
 * New method `IOutboundTransactionManager.getByIDIncludingArchive` that also searches the archive table
 * New methods `IInboundTransaction.getMlsCorrelatedOutboundTransactionID` and `IInboundTransactionManager.updateMlsCorrelatedOutboundTransactionID`
 

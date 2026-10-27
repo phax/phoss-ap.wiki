@@ -279,6 +279,8 @@ A forwarder implements `ForwardingResult forwardDocument (IForwardableDocument)`
 
 An MLS received from the network is forwarded whether it could be correlated with an outbound transaction or not. Since v0.14.0 a forwarder can tell the two cases apart: for an `inbound-mls`, `correlatedOutboundTransactionID ()` is the ID of the outbound business document transaction the MLS was correlated with, and `null` if it was not correlated. `correlatedOutboundTransaction ()` is that transaction itself - e.g. for its custom fields `custom1` to `custom3` - looked up in the active and the archive table; it is `null` if there is no correlation or the transaction no longer exists. The correlation is persisted in `inbound_transaction.mls_correlated_outbound_transaction_id`, so it is also available on a forwarding retry. Both are always `null` for the other kinds.
 
+The reverse link exists for the copy of an MLS this AP sent itself *(since v0.14.0)*: for an `outbound-mls-copy`, `answeredInboundTransactionID ()` is the ID of the received business document the MLS answers, and `answeredInboundTransaction ()` is that inbound transaction itself (or `null` if it could not be found). Both are always `null` for the other kinds.
+
 Instead of filtering in the forwarder, the primary forwarding of an uncorrelated MLS can be switched off completely with [`forwarding.mls.skip-uncorrelated`](Configuration-Properties#forwarding) *(since v0.14.0)*. The inbound transaction then ends in status `not_forwarded`; the secondary forwarders still receive it.
 
 The former `forwardDocument (IInboundTransaction)` remains as an adapting `default` method, so **calling** code is unaffected — but implementing only that signature no longer compiles. See [Breaking SPI changes in 0.12.0](Runtime-Extensions#breaking-0120) for the porting table.
@@ -315,7 +317,7 @@ Besides the primary and the secondary forwarders there is a third, separately co
 
 The sink is built with the same `EForwardingMode` values as the primary forwarder, including `spi`, under the `forwarding.mls-copy.` prefix — or reusing the primary configuration entirely when only `forwarding.mls-copy.enabled=true` is set. The dispatch is fire-and-forget from the MLS creation, with the same contract as the secondary forwarders: no retries, no `inbound_forwarding_attempt` rows, and no effect on the inbound transaction status — nor on the MLS sending to C2.
 
-The forwarded payload is the bare `ApplicationResponse` XML and the `kind` is `outbound-mls-copy`. Full details in [MLS Copy Forwarding](Configuration-Properties#forwarding-mls-copy).
+The forwarded payload is the bare `ApplicationResponse` XML and the `kind` is `outbound-mls-copy`. Since v0.14.0 a forwarder can link the copy to the received business document it answers via `answeredInboundTransactionID ()` / `answeredInboundTransaction ()`. Full details in [MLS Copy Forwarding](Configuration-Properties#forwarding-mls-copy).
 
 ---
 
