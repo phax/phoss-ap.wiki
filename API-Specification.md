@@ -585,10 +585,17 @@ Forces a re-forwarding of an already received inbound transaction to the configu
 - **200 OK** — Forwarding succeeded. Body: the inbound transaction as re-read after the replay (same fields as the inbound status response).
 - **500 Internal Server Error** — Forwarding failed. Body: the inbound transaction as re-read after the replay, including the error details of the failed attempt.
 - **404 Not Found** — No transaction with this SBDH Instance ID exists.
+- **409 Conflict** (since v0.14.0) — The transaction was not replayed. Body: the inbound transaction as it is stored. This is the case if:
+  - it is archived - an archived transaction is done;
+  - its verification is not finished yet (status `received`, `receive_recovering` or `verification_deferred`) - a replay does not verify. The first two are processed automatically by the receive path or the receive recovery; use [reverify-and-forward](API-Specification#post--re-verify-and-forward-inbound-transaction-since-v0120) for `verification_deferred`;
+  - it is being forwarded right now (status `forwarding`);
+  - its status changed between the lookup and the start of the replay, e.g. because the retry scheduler or another replay claimed it first.
 
 **Notes**:
 - The document is delivered to the Receiver Backend again — the backend must be able to cope with receiving the same document twice.
-- The lookup includes the archive table, but all state updates (status, forwarding attempt records) are written to the *active* tables only. Replaying an already archived transaction therefore re-forwards the document without updating its stored state.
+- Since v0.14.0 the transaction is claimed atomically (its status changes from the status it was read with to `forwarding`) before it is forwarded, so neither the retry scheduler nor a concurrent replay can forward it at the same time.
+- Since v0.14.0 the positive MLS is sent to C2 after a successful forwarding, if C2 was not answered yet - including the line responses for the stored verification warnings. If C2 was already answered (e.g. a `forwarded` or `permanently_failed` transaction), no second MLS is sent.
+- A replay is no manual fallback for a transaction stuck in `received` - the receive recovery of the retry scheduler finishes it, see [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery).
 
 ### POST — Re-verify and Forward Inbound Transaction (since v0.12.0)
 

@@ -40,10 +40,6 @@ v0.14.0 - work in progress
   A transaction that changed after the candidate selection - e.g. one that was replayed via `POST /api/ops/inbound/{sbdhInstanceID}/replay`, or whose MLS claim was released because sending the MLS failed - could be archived anyway, even on a single instance.
   The archival now only locks and archives the row if it still fulfils exactly the criteria of `getAllForArchival`, otherwise it returns `FAILURE`. The criteria are shared by both, so they cannot diverge.
   **BREAKING:** `IArchivalManager.archiveInboundTransaction` has the new parameter `bExcludeMlsPending`, which must be the same value as for `IInboundTransactionManager.getAllForArchival`.
-* **New property `retry.scheduler.enabled` to disable the retry scheduler on an instance.**
-  The retry scheduler was the only scheduler that could not be disabled. It also runs the re-verification of deferred documents and the MLS watchdog. In a multi-instance deployment it may now run on one instance only - with the caveat that nothing is retried while that instance is down.
-  The default is `true`, so nothing changes unless the property is set.
-  See [Retry Configuration](Configuration-Properties#retry) and [Running the Schedulers on a Single Instance](Architecture-Overview#running-the-schedulers-on-a-single-instance)
 * **Fixed: a starting instance reset the in-flight transactions of other running instances, which could then be sent or forwarded twice.**
   The startup recovery could not tell the stale transactions of its own previous run from the ones another instance was processing right now. Stale transactions are now recovered by the retry scheduler instead: in every cycle it marks the outbound transactions in `pending` or `sending` and the inbound transactions in `forwarding` with the new status `recovering`, due for a retry after the new property `recovery.grace-period.in-flight` (default `30m`). A transaction that is still being processed leaves `recovering` again with its next regular status update; one that was left behind is retried once the grace period has passed.
   This also recovers outbound transactions stuck in `pending`, and the transactions of an instance that never comes back - both were never recovered before. The grace period must be longer than the longest possible AS4 sending or forwarding.
@@ -57,6 +53,16 @@ v0.14.0 - work in progress
   Accepted risk: the verifiers run a second time, and a different verdict than in a completed first run counts.
   **BREAKING:** new status value `receive_recovering` in `EInboundStatus`. New methods `IInboundTransactionManager.markAllReceivedAsRecovering`, `getAllForReceiveRecovery` and `claimForReceiveRecovery`.
   See [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery) and [#125](https://github.com/phax/phoss-ap/issues/125)
+* **Fixed: no positive MLS was sent when an inbound forwarding only succeeded on a retry, after a recovery or via a replay.**
+  The positive MLS was only sent after a successful forwarding in the receive path and after a resumed deferred verification. A document forwarded by the retry scheduler (`forward_failed`, `recovering`) or via `POST /api/ops/inbound/{sbdhInstanceID}/replay` was delivered to C4, but C2 never got an answer, which breaks MLS-1 of the Peppol Network Policy. This affected `mls.sending.trigger=auto` with MLS type `ALWAYS_SEND`.
+  Both now send the positive MLS after a successful forwarding. A second MLS is impossible, because every MLS claims the MLS slot of the transaction atomically. The line responses for the warnings of the verification are read back from the stored verification details, so a retried document gets the same MLS as one forwarded on the first attempt.
+  New method `InboundOrchestrator.forwardDocumentAndSendMls` and new method `VerificationIssue.getFromJsonOrNull`.
+  See [#127](https://github.com/phax/phoss-ap/issues/127) and [#128](https://github.com/phax/phoss-ap/pull/128)
+* **The inbound replay is now restricted and claims the transaction atomically.**
+  `POST /api/ops/inbound/{sbdhInstanceID}/replay` now answers 409 for a transaction that is archived, that is not verified yet (`received`, `receive_recovering`, `verification_deferred`), that is being forwarded right now (`forwarding`), or whose status changed while the replay was started - e.g. because the retry scheduler claimed it first. Before, a replay could forward an unverified document, or deliver a document to C4 a second time in parallel with a forwarding retry.
+  As a consequence, a replay is no longer a manual fallback for a transaction stuck in `received` - only the receive recovery of the retry scheduler finishes it.
+  New method `IInboundTransactionManager.claimForReplay` - custom manager implementations must add it.
+  See [Replay Inbound Transaction](API-Specification#post--replay-inbound-transaction) and [#127](https://github.com/phax/phoss-ap/issues/127)
 * A dynamic leader election for singleton jobs is being discussed in [#124](https://github.com/phax/phoss-ap/issues/124)
 
 v0.13.3 - 2026-10-27

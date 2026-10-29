@@ -83,7 +83,7 @@ Because the check runs inside the existing cycle, the effective delay is up to o
 
 ### Manual Replay (since 0.11.0)
 
-Once the automatic retries are exhausted (status `permanently_failed`), forwarding can be re-triggered manually via `POST /api/ops/inbound/{sbdhInstanceID}/replay`. The replay runs through the same forwarding pipeline as a scheduled retry — including circuit breaker, attempt recording and notification handlers — and is not restricted to failed transactions, so it can also re-deliver an already forwarded document. See [[API Specification]].
+Once the automatic retries are exhausted (status `permanently_failed`), forwarding can be re-triggered manually via `POST /api/ops/inbound/{sbdhInstanceID}/replay`. The replay runs through the same forwarding pipeline as a scheduled retry — including circuit breaker, attempt recording and notification handlers — and is not restricted to failed transactions, so it can also re-deliver an already forwarded document. Since v0.14.0 it sends the positive MLS after a successful forwarding if C2 was not answered yet, claims the transaction atomically, and rejects archived, not yet verified and currently forwarded transactions with 409. See [[API Specification]].
 
 ---
 
