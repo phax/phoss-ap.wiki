@@ -422,6 +422,7 @@ Warnings are logged with the prefix `Startup check '<name>'` and do not stop the
 | `storage` | pre-init | `storage.mode` is valid. `filesystem`: the paths are set, and an existing path is a writable directory. `s3`: region and bucket are set. `spi`: `storage.spi.id` is set and a provider with that ID exists |
 | `forwarding` | pre-init | The modes of the primary, the secondary and the MLS copy forwarders are valid, at most 10 secondary forwarders, the forwarder provider SPI IDs are set and unique, and every forwarder with mode `spi` references an existing provider |
 | `retry-scheduler` | pre-init | `retry.scheduler.batch-size` >= 1 and `retry.scheduler.interval` >= 1 ms |
+| `phase4-sending` | pre-init | `phase4.send.timeout.connect` and `phase4.send.timeout.response` >= 1 ms, `phase4.send.http-retry.max-retries` >= 0 and `phase4.send.http-retry.interval` >= 0. A **warning** if the estimated longest sending attempt is not shorter than `recovery.grace-period.in-flight` |
 | `archival-scheduler` | pre-init | If enabled: `archival.scheduler.batch-size` >= 1 and `archival.scheduler.interval` >= 1 ms |
 | `cleanup-scheduler` | pre-init | If enabled: the archival scheduler is enabled, `cleanup.scheduler.retention` is at least 2 days and greater than 2x the archival interval, batch size >= 1, interval >= 1 ms |
 | `dirsender-configuration` | pre-init | If enabled: `dirsender.directory` is set and is an existing directory (only if `phoss-ap-dirsender` is on the classpath) |

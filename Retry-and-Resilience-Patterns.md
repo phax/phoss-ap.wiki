@@ -28,7 +28,9 @@ All instances run the retry scheduler, and no leader election is needed. Several
 
 ### phase4 Internal HTTP Retry Disabled
 
-phase4 offers its own internal HTTP retry mechanism (`HttpRetrySettings`). In phoss-ap this is **set to 0** (disabled), because all retry logic is handled at the application level by the phoss-ap retry scheduler. This ensures a clean separation: each phoss-ap retry attempt creates exactly one `outbound_sending_attempt` row with its own AS4 Message ID.
+phase4 offers its own internal HTTP retry mechanism (`HttpRetrySettings`). In phoss-ap it is **disabled by default** (`phase4.send.http-retry.max-retries=0`), because all retry logic is handled at the application level by the phoss-ap retry scheduler. This ensures a clean separation: each phoss-ap retry attempt creates exactly one `outbound_sending_attempt` row with its own AS4 Message ID.
+
+It can be enabled with `phase4.send.http-retry.max-retries` and `phase4.send.http-retry.interval` (since v0.14.0). A phase4 retry resends the same AS4 message - with the same AS4 Message ID - within the same sending attempt, and makes one attempt last longer. Before v0.14.0 phoss-ap did not set these values, so the reception awareness of the default Peppol PMode applied: one retry after 10 seconds. See [Sending Configuration](Configuration-Properties#sending).
 
 The circuit breakers (see below) also operate at the application level, gating whether a new sending attempt should be initiated at all.
 

@@ -63,7 +63,12 @@ v0.14.0 - work in progress
   As a consequence, a replay is no longer a manual fallback for a transaction stuck in `received` - only the receive recovery of the retry scheduler finishes it.
   New method `IInboundTransactionManager.claimForReplay` - custom manager implementations must add it.
   See [Replay Inbound Transaction](API-Specification#post--replay-inbound-transaction) and [#127](https://github.com/phax/phoss-ap/issues/127)
-* A dynamic leader election for singleton jobs is being discussed in [#124](https://github.com/phax/phoss-ap/issues/124)
+* **Fixed: the AS4 send timeouts were not configurable, and the phase4-internal HTTP retry was active.**
+  The keys `phase4.send.timeout.connection.ms`, `phase4.send.timeout.request.ms` and `phase4.send.timeout.response.ms` documented in `application.properties` were read by nothing, so every AS4 send ran with the phase4 Peppol defaults (connect 10 s, response 120 s) plus one phase4 retry after 10 s from the reception awareness of the default Peppol PMode - up to 270 s for one sending attempt to a C3 that does not answer.
+  New properties `phase4.send.timeout.connect` (default `10s`), `phase4.send.timeout.response` (default `120s`), `phase4.send.http-retry.max-retries` and `phase4.send.http-retry.interval` (default `10s`). The dead keys were removed from `application.properties`; as they never had an effect, there is nothing to migrate.
+  **Behaviour change:** `phase4.send.http-retry.max-retries` defaults to `0`, so the phase4-internal retry is now disabled, as the wiki had always described it. Every retry is done by the retry scheduler as a new sending attempt with a new AS4 Message ID, and one sending attempt takes an estimated 130 s at most with the defaults. Set it to `1` to restore the previous behaviour.
+  New startup check `phase4-sending`: timeouts below 1 ms, negative max retries and a negative interval are errors; a warning is logged if the estimated longest sending attempt is not shorter than `recovery.grace-period.in-flight`.
+  See [Sending Configuration](Configuration-Properties#sending), [#131](https://github.com/phax/phoss-ap/issues/131) and [#132](https://github.com/phax/phoss-ap/pull/132)
 
 v0.13.3 - 2026-10-27
 * **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.

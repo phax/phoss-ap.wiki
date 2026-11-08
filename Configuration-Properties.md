@@ -240,6 +240,14 @@ When enabled, the Sender Backend uploads the document to its own S3 bucket and t
 # <a name="sending"></a>Sending Configuration
 
 * **`peppol.sending.enabled`**: Enable or disable outbound AS4 sending. Set to `false` to operate as a receive-only AP. Default is `true`.
+* **`phase4.send.timeout.connect`** (since v0.14.0): Connect timeout of one AS4 send. Default is `10s` (the phase4 Peppol default). Must be at least `1ms`, because `0` would mean "no timeout".
+* **`phase4.send.timeout.response`** (since v0.14.0): Response (read) timeout of one AS4 send. Default is `120s` (the phase4 Peppol default). Must be at least `1ms`. It applies to each read (inactivity), not to the whole response, so a peer that answers slowly can take longer.
+* **`phase4.send.http-retry.max-retries`** (since v0.14.0): How often phase4 resends the AS4 message within one sending attempt, before the attempt fails and the retry scheduler (`retry.sending.*`) takes over. Default is `0` (disabled), so that every retry is a new sending attempt with a new AS4 Message ID. Must be &ge; 0. See [phase4 Internal HTTP Retry](Retry-and-Resilience-Patterns#phase4-internal-http-retry-disabled).
+* **`phase4.send.http-retry.interval`** (since v0.14.0): Wait time before a phase4 retry within one sending attempt. Only used if `phase4.send.http-retry.max-retries` &gt; 0. Default is `10s`. Must be &ge; 0.
+
+  As an estimate, one sending attempt takes (max-retries + 1) &times; (connect + response timeout) + max-retries &times; interval - 130 seconds with the defaults. The startup check `phase4-sending` warns if that is not shorter than `recovery.grace-period.in-flight`, because the recovery may then send a slow message again.
+
+  The keys `phase4.send.timeout.connection.ms`, `phase4.send.timeout.request.ms` and `phase4.send.timeout.response.ms`, which were documented in `application.properties` before v0.14.0, were never read and have been removed.
 * **`outbound.dev-loopback.enabled`** (since v0.10.2): Development/testing aid. When set to `true` **and** `peppol.stage=test`, outbound sending bypasses the SMP/SML lookup and sends the generated AS4 message back to this AP's own AS4 endpoint (`phase4.endpoint.address`), using the AP's own AS4 certificate as the receiver certificate. This enables local end-to-end testing without SMP/SML registration or a public HTTPS endpoint for the test participant. Requires `phase4.endpoint.address` to be set. Only effective on the Peppol test stage — it is treated as disabled on the production stage regardless of this flag. Default is `false`.
 
 # <a name="receiving"></a>Receiving Configuration
