@@ -234,6 +234,81 @@ Start:
 docker compose up -d
 ```
 
+#### Using an `application.properties` file instead of environment variables
+
+Instead of passing every property as an environment variable, the properties can be provided in a file that is mounted into the container.
+The image's entrypoint is fixed, so the file is registered via the `config.file` system property, which is passed through the standard `JAVA_TOOL_OPTIONS` environment variable (see [ph-config](https://github.com/phax/ph-commons/wiki/ph-config)).
+
+The file has priority 200, so it overrides the defaults of the bundled `application.properties`.
+You only need to list the properties you want to change.
+Note that environment variables (priority 300) and system properties (priority 400) still take precedence over the file.
+
+`docker-compose.yml`:
+
+```yaml
+services:
+  postgres:
+    image: postgres:latest
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: phoss-ap
+      POSTGRES_USER: peppol
+      POSTGRES_PASSWORD: peppol
+    volumes:
+      - pg18data:/var/lib/postgresql
+
+  phoss-ap:
+    image: phelger/phoss-ap
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      JAVA_TOOL_OPTIONS: -Dconfig.file=/config/application.properties
+    volumes:
+      - ap-data:/var/phoss-ap/data
+      - ./application.properties:/config/application.properties:ro
+      - ./keystore.p12:/config/keystore.p12:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - postgres
+
+volumes:
+  pg18data:
+  ap-data:
+```
+
+`application.properties` (next to the `docker-compose.yml`):
+
+```properties
+phossap.jdbc.url=jdbc:postgresql://postgres:5432/phoss-ap
+phossap.jdbc.user=peppol
+phossap.jdbc.password=peppol
+
+peppol.stage=test
+peppol.owner.seatid=POP000306
+phase4.endpoint.address=https://your-ap.example.com/as4
+
+org.apache.wss4j.crypto.merlin.keystore.file=/config/keystore.p12
+org.apache.wss4j.crypto.merlin.keystore.password=your-password
+org.apache.wss4j.crypto.merlin.keystore.alias=your-alias
+org.apache.wss4j.crypto.merlin.keystore.private.password=your-password
+
+forwarding.mode=http_post_async
+forwarding.http.endpoint=http://your-backend:8888/forwarding
+```
+
+Start:
+
+```bash
+docker compose up -d
+```
+
 ### Data Directory
 
 *Since 0.12.0.* The image sets `GLOBAL_DATAPATH=/var/phoss-ap/data/`, so all runtime data — stored
