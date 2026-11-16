@@ -155,6 +155,7 @@ JDBC configuration properties are defined by `JdbcConfigurationConfig` from ph-d
 ## Connection Pooling
 
 * **`phossap.jdbc.pooling.max-connections`**: Maximum number of active connections in the pool. Default is `8`.
+* **`phossap.jdbc.pooling.min-connections`** (since 0.14.0): Initial and minimum idle number of connections in the pool. It is capped at `phossap.jdbc.pooling.max-connections` and is at least `1`. Default is `4`.
 * **`phossap.jdbc.pooling.max-wait`** (since 0.9.0): Maximum time to wait for a connection from the pool before throwing an exception. Default is `10s`.
 * **`phossap.jdbc.pooling.max-wait.millis`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `10000`.
 * **`phossap.jdbc.pooling.between-evictions-runs`** (since 0.9.0): Interval between runs of the idle connection evictor. Default is `5m`.

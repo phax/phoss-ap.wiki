@@ -1,6 +1,6 @@
 # Releases
 
-v0.14.0 - work in progress
+v0.14.0 - 2026-11-16
 * **BREAKING - three SPI callbacks now receive the `IOutboundTransaction` instead of its ID and SBDH Instance Identifier**, so that an extension can access the custom fields `custom1` to `custom3` of the outbound transaction without a lookup against the internal `phoss-ap-db` module.
   Affected are `IAPLifecycleEventSPI.onOutboundDocumentSent`, `IAPLifecycleEventSPI.onInboundMLSCorrelated` (for the correlated outbound transaction) and `IAPNotificationHandlerSPI.onOutboundPermanentSendingFailure`.
   The transaction reflects the state before the event; the other parameters carry the new values.
@@ -74,6 +74,26 @@ v0.14.0 - work in progress
   Before, the order depended on the classpath, so e.g. a virus scan could not reliably run before the document validation.
   The bundled phorm verifier uses priority `100`, so a verifier with the default priority runs before it.
   See [Runtime Extensions](Runtime-Extensions) and [#130](https://github.com/phax/phoss-ap/issues/130)
+* **Security: updated to phase4 4.9.2, which updates WSS4J to 4.0.3** and fixes [CVE-2026-115690](https://ws.apache.org/wss4j/advisories/CVE-2026-115690.txt)
+* **Updated from phase4 4.8.2 to 4.9.2, which makes the AS4 inbound processing stricter:**
+  * A pushed UserMessage whose `eb:MessageId` is not a valid RFC 2822 `msg-id` (e.g. whitespace only, without `@` or with embedded whitespace) is rejected with `EBMS:0009`.
+    Set `phase4.incoming.strict.messageids=false` to only log a warning instead, because senders in production do not always adhere to the rule.
+  * An incoming Peppol message with more than one attachment is now rejected with `EBMS:0004` before any attachment is read. Before, the additional attachments were ignored and a Receipt was returned.
+  * The Peppol check that the decrypting certificate is provided as a BinarySecurityToken now really tests the encryption instead of the signature, as required by section 4.7 of the Peppol AS4 profile. Messages using another key identifier type for the encryption are rejected with `EBMS:0103`.
+    `phase4.peppol.inbound.reject-on-non-compliance=false` turns both Peppol checks into a logged error.
+  * An incoming message is rejected with `EBMS:0102` if a decrypted attachment cannot be written to its temporary file. Before, this was only logged and the incomplete file was used.
+* **phase4 4.9.x also changes the outbound HTTP handling:**
+  * Fixed a regression of phase4 4.8.2 (used by v0.13.3) in the SOAP Fault detection of synchronous responses with a `multipart/related` Content-Type. See [phax/phase4#417](https://github.com/phax/phase4/issues/417)
+  * The automatic retries of Apache HttpClient are disabled. Before, it additionally retried once on HTTP `429` and `503`, waiting for any `Retry-After` duration without a limit - independent of `phase4.send.http-retry.max-retries`.
+  * If `phase4.send.http-retry.max-retries` is set above `0`, phase4 now only retries if the request could not have reached C3 or replaying is safe, and never after a SOAP Fault with a `PERMANENT` disposition. See [phax/phase4#416](https://github.com/phax/phase4/issues/416)
+  * **Behaviour change:** phase4 fixed the retry feasibility of failed SMP lookups, which was largely inverted. phoss-ap already treats an unreachable SMP and an HTTP 5xx as retryable itself, but an SMP lookup failing with an HTTP status code like `400` or `403` was retried until now and is now a permanent failure.
+  * The SMP client (peppol-commons 13.2.2) limits the waiting time requested by an HTTP `Retry-After` header of an SMP to 30 seconds; if the SMP requests longer, the lookup fails instead of blocking.
+* Updated to ph-web 11.5.0, which contains security fixes. Relevant for the AS4 servlet: the `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` header values are no longer logged, and `TRACE` requests are now answered with `405 Method Not Allowed`
+* Updated to ph-db 8.5.2, which adds the property `phossap.jdbc.pooling.min-connections` for the initial and minimum idle number of pooled database connections. The default stays `4`. See [Connection Pooling](Configuration-Properties#connection-pooling)
+* Updated to ddd 0.9.4, so the document details of the Peppol Logistics document types are now detected, and the ZUGFeRD 1.0 Extended Profile CustomizationID is fixed
+* Updated to peppol-reporting 4.5.0. The TSR and EUSR are now created via the new reporting item accumulators, so the reporting items of a month are no longer all kept in memory while the report is created.
+* Updated to ph-commons 12.7.1 (BouncyCastle 1.87), peppol-commons 13.2.3 and phive 12.3.0
+* Updated third-party dependencies: AWS SDK 2.59.1, Flyway 13.12.2, Jackson 3.3.0, OpenTelemetry 1.68.0, Sentry 8.64.0, Apache SSHD SFTP 2.20.1 and Commons Lang 3.22.0
 
 v0.13.3 - 2026-10-27
 * **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
