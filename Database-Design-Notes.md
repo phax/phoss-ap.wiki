@@ -67,6 +67,8 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | custom1 | varchar(255) | yes | Optional free-text custom field supplied at submission. Null if not set. Since 0.11.0 ([#64](https://github.com/phax/phoss-ap/issues/64)). |
 | custom2 | varchar(255) | yes | Optional free-text custom field supplied at submission. Null if not set. Since 0.11.0 ([#64](https://github.com/phax/phoss-ap/issues/64)). |
 | custom3 | varchar(255) | yes | Optional free-text custom field supplied at submission. Null if not set. Since 0.11.0 ([#64](https://github.com/phax/phoss-ap/issues/64)). |
+| mls_type | text | yes | `MLS_TYPE` of this transaction (`FAILURE_ONLY` or `ALWAYS_SEND`). Null means the configured `mls.type` applies at sending time. For a pre-built SBD it is the `MLS_TYPE` of its SBDH, stored for information only. Since 0.15.0 ([#134](https://github.com/phax/phoss-ap/issues/134)). |
+| requested_as4_message_id | text | yes | AS4 message ID requested by the submitter, only used for the first sending attempt. Null if a random one is used. Indexed, like `outbound_transaction_archive.requested_as4_message_id` and `outbound_sending_attempt_archive.as4_message_id`, for the uniqueness check at submission. Since 0.15.0. |
 
 ## Outbound Sending Attempt Fields (one row per sending try)
 
@@ -174,17 +176,21 @@ Multiple AP instances can run concurrently against the same database without lea
 -- Example: retry scheduler picking up eligible outbound transactions
 SELECT * FROM outbound_transaction
  WHERE status IN ('failed', 'recovering')
-   AND next_retry_dt <= NOW()
+   AND next_retry_dt <= :now
  ORDER BY next_retry_dt
  LIMIT :batchSize
 
 -- ... and claiming each one right before sending it - only one instance gets 1 row affected
 UPDATE outbound_transaction
    SET status = 'sending'
- WHERE id = ? AND status IN ('failed', 'recovering') AND next_retry_dt <= NOW()
+ WHERE id = ? AND status IN ('failed', 'recovering') AND next_retry_dt <= :now
 ```
 
-The archival locks the live row with `SELECT ... FOR UPDATE SKIP LOCKED` inside its own transaction instead. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances) for all schedulers.
+`:now` is the current date time of the AP, bound as a parameter. Before v0.15.0 the SQL function `NOW()` was used, which made MySQL and MariaDB compare against the wrong time whenever the time zone of the JVM differed from the time zone of the database session: their `DATETIME` columns have no time zone and hold the local time of the JVM, while `NOW()` returns the time of the session time zone.
+
+On MySQL and MariaDB all date time columns are `DATETIME(6)` since v0.15.0 (Flyway migration `V7`). Before, they were `DATETIME` with a precision of whole seconds, so the sending and forwarding attempts made within the same second came back in an arbitrary order. The other databases always stored microseconds.
+
+The archival locks the live row with `SELECT ... FOR UPDATE SKIP LOCKED` inside its own transaction instead. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). On DB2 the AP uses `SELECT ... FOR UPDATE WITH RS SKIP LOCKED DATA` since v0.15.0: with its default isolation level "cursor stability" DB2 releases the lock of a row as soon as the cursor leaves it, so without "read stability" (`WITH RS`) the lock was not held until the end of the transaction and two instances could process the same row. See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances) for all schedulers.
 
 Duplicate detection is protected by unique constraints on `as4_message_id` and `sbdh_instance_id` — concurrent inserts from different instances are safely handled by the database.
 

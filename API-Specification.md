@@ -86,6 +86,14 @@ Submits a raw business document for outbound transmission. The AP creates the SB
   Values longer than 255 characters are rejected with `400`.
   Since 0.11.0.
   See [#64](https://github.com/phax/phoss-ap/issues/64).
+- `mlsType` — `MLS_TYPE` to request for this transaction: `FAILURE_ONLY` or `ALWAYS_SEND` (case sensitive).
+  When omitted, the configured [`mls.type`](Configuration-Properties#mls) applies at sending time.
+  An unknown value is rejected with `400`.
+  Since 0.15.0. See [MLS_TYPE per transmission](Message-Level-Status#mls_type-per-transmission-since-v0150) and [#134](https://github.com/phax/phoss-ap/issues/134).
+- `requestedAS4MessageID` — AS4 message ID to use for the **first** sending attempt instead of a random one, e.g. the ID the Sender Backend already keeps for this message.
+  It must be a valid ebMS message ID (RFC 2822 `msg-id` like `local@domain`, no whitespace), at most 255 characters, and it must neither be requested by another outbound transaction nor be used by a sending attempt before (both including the archive) - otherwise the request is rejected with `400`.
+  Every retry uses a new random AS4 message ID, because the receiving AP would reject a resend with the same ID as a duplicate.
+  Since 0.15.0. See [Requested AS4 message ID](Sending-Process#requested-as4-message-id-since-v0150).
 
 **Request body**: The raw business document (e.g., UBL Invoice XML) or binary payload (e.g., PDF bytes when `payloadMimeType` is set)
 
@@ -93,7 +101,7 @@ Submits a raw business document for outbound transmission. The AP creates the SB
 
 **Status codes**:
 - **200 OK** — Sent successfully (`overallSuccess` is `true`)
-- **400 Bad Request** — Invalid Peppol identifier (sender, receiver, document type or process), a custom field longer than 255 characters, or a missing SBDH parameter for a non-XML document type. The body is a JSON string with the error message.
+- **400 Bad Request** — Invalid Peppol identifier (sender, receiver, document type or process), a custom field longer than 255 characters, a missing SBDH parameter for a non-XML document type, an unknown `mlsType`, or a `requestedAS4MessageID` that is invalid or was already used. The body is a JSON string with the error message.
 - **404 Not Found** — Sending is disabled in the configuration (`peppol.sending.enabled=false`); empty body
 - **422 Unprocessable Content** — The transaction could not be created (body: the [submit error object](#outbound-submit-error-body-since-v0120)), or sending failed (body: the sending report with `overallSuccess` set to `false`). Document validation failures — see [`verification.outbound.enabled`](Configuration-Properties#verification) — end up here as well.
 
@@ -156,12 +164,14 @@ Requires `outbound.s3.enabled=true` in configuration.
   The four fields above are **mandatory** — and rejected with `400` when missing, since 0.12.0 — if the document type identifier has a non-XML syntax specific ID (e.g. `urn:peppol:doctype:pdf+xml`), exactly like on the `/submit/...` endpoint.
 - `custom1`, `custom2`, `custom3` (optional) — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs.
   Values longer than 255 characters are rejected with `400`. Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
+- `mlsType` (optional) — `MLS_TYPE` for this transaction, exactly like the `mlsType` query parameter of the `/submit/...` endpoint. Since 0.15.0.
+- `requestedAS4MessageID` (optional) — AS4 message ID for the first sending attempt, exactly like the `requestedAS4MessageID` query parameter of the `/submit/...` endpoint. Since 0.15.0.
 
 **Response**: Same as the raw document submission — the `Phase4PeppolSendingReport` as JSON.
 
 **Status codes**:
 - **200 OK** — Sent successfully
-- **400 Bad Request** — Outbound S3 submission is disabled (`outbound.s3.enabled=false`), a required field is missing, an identifier is invalid, an SBDH parameter for a non-XML document type is missing, the S3 region or bucket configuration is incomplete, or the S3 object could not be fetched
+- **400 Bad Request** — Outbound S3 submission is disabled (`outbound.s3.enabled=false`), a required field is missing, an identifier is invalid, an SBDH parameter for a non-XML document type is missing, an unknown `mlsType`, a `requestedAS4MessageID` that is invalid or was already used, the S3 region or bucket configuration is incomplete, or the S3 object could not be fetched
 - **404 Not Found** — Sending is disabled in the configuration; empty body
 - **422 Unprocessable Content** — The transaction could not be created (e.g. outbound verification rejected the document; body: the [submit error object](#outbound-submit-error-body-since-v0120)), or sending failed and the body is the sending report
 
@@ -175,6 +185,9 @@ Submits a complete Standard Business Document (with SBDH already present).
 - `mlsTo` — Alternative Peppol participant ID to receive MLS responses
 - `custom1`, `custom2`, `custom3` — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs. Values longer than 255 characters are rejected with `400`.
   Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
+- `requestedAS4MessageID` — AS4 message ID for the first sending attempt, exactly like on the `/submit/...` endpoint. Since 0.15.0.
+
+There is no `mlsType` parameter: the pre-built SBD is sent as it is, so the `MLS_TYPE` of its SBDH applies. It is stored on the transaction for information (since 0.15.0).
 
 **Request body**: The complete SBD (SBDH + business document)
 
@@ -184,7 +197,7 @@ All metadata (sender ID, receiver ID, document type, process, C1 country code) i
 
 **Status codes**:
 - **200 OK** — Sent successfully
-- **400 Bad Request** — The SBD could not be submitted (unparsable SBD, invalid identifiers, custom field longer than 255 characters) or document validation failed when verification is enabled — see [`verification.outbound.enabled`](Configuration-Properties#verification) (since 0.9.0)
+- **400 Bad Request** — The SBD could not be submitted (unparsable SBD, invalid identifiers, custom field longer than 255 characters, a `requestedAS4MessageID` that is invalid or was already used) or document validation failed when verification is enabled — see [`verification.outbound.enabled`](Configuration-Properties#verification) (since 0.9.0)
 - **404 Not Found** — Sending is disabled in the configuration; empty body
 - **422 Unprocessable Content** — Sending failed; the body is the sending report
 
@@ -204,6 +217,8 @@ Submits a raw business document for outbound transmission with automatic documen
 - `mlsTo` — Alternative Peppol participant ID to receive MLS responses
 - `custom1`, `custom2`, `custom3` — Free-text custom fields (max 255 characters each) stored with the transaction and returned by the status APIs. Values longer than 255 characters are rejected with `400`.
   Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
+- `mlsType` — `MLS_TYPE` for this transaction, exactly like on the `/submit/...` endpoint. Since 0.15.0.
+- `requestedAS4MessageID` — AS4 message ID for the first sending attempt, exactly like on the `/submit/...` endpoint. Since 0.15.0.
 
 **Request body**: The raw business document (e.g., UBL Invoice XML, CII CrossIndustryInvoice XML)
 
@@ -211,7 +226,7 @@ Submits a raw business document for outbound transmission with automatic documen
 
 **Status codes**:
 - **200 OK** — Sent successfully
-- **400 Bad Request** — Empty request body, body is not valid XML, the document type could not be determined from the XML (the document matches no known Peppol format), DDD determined the document type but no process identifier, an invalid sender or receiver participant ID, a custom field longer than 255 characters, or the transaction could not be created (e.g. outbound verification rejected the document)
+- **400 Bad Request** — Empty request body, body is not valid XML, the document type could not be determined from the XML (the document matches no known Peppol format), DDD determined the document type but no process identifier, an invalid sender or receiver participant ID, a custom field longer than 255 characters, an unknown `mlsType`, a `requestedAS4MessageID` that is invalid or was already used, or the transaction could not be created (e.g. outbound verification rejected the document)
 - **404 Not Found** — Sending is disabled in the configuration; empty body
 - **422 Unprocessable Content** — Sending failed; the body is the sending report
 
@@ -247,6 +262,11 @@ Returns the current status of a specific outbound transaction. By default only t
 - `mlsStatus` — MLS response reception status: pending, received_ap, received_ab, received_re, not_applicable (only for business_document)
 - `custom1`, `custom2`, `custom3` — Free-text custom fields supplied at submission (null if not set).
   Since 0.11.0. See [#64](https://github.com/phax/phoss-ap/issues/64).
+- `mlsType` — `MLS_TYPE` requested at submission, or taken from a pre-built SBD; null if the configured `mls.type` applied.
+  Since 0.15.0.
+- `requestedAS4MessageID` — AS4 message ID requested at submission for the first sending attempt; null if a random one was used.
+  The AS4 message IDs actually used are part of the sending attempts.
+  Since 0.15.0.
 
 Note the capitalization of `ID`: the JSON property names are derived from the JavaBean getters, and a name starting with two upper case letters is left untouched.
 

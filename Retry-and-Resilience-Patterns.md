@@ -20,7 +20,7 @@ The retry strategy is configurable via Java interfaces and the following propert
 - `retry.sending.max-backoff.ms` — Maximum backoff cap
 - `retry.scheduler.interval.ms` — How often the scheduler checks for eligible retries
 
-Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retry_dt` on the parent `outbound_transaction` is computed using the backoff strategy and stored in the database, so the scheduler can efficiently query `WHERE status IN ('failed', 'recovering') AND next_retry_dt <= NOW()` - `recovering` covers transactions that may have been left behind by a stopped instance (since v0.14.0, see [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery)).
+Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retry_dt` on the parent `outbound_transaction` is computed using the backoff strategy and stored in the database, so the scheduler can efficiently query `WHERE status IN ('failed', 'recovering') AND next_retry_dt <= ?` with the current date time of the AP as parameter - `recovering` covers transactions that may have been left behind by a stopped instance (since v0.14.0, see [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery)).
 
 ### Multi-Instance Safety
 
@@ -57,7 +57,7 @@ Each failed attempt creates a new `inbound_forwarding_attempt` row. The `next_re
 
 With `verification.verifier-fail-mode=deferred`, an inbound document whose verifier backend service was unavailable is parked in status `verification_deferred` instead of being rejected. The same scheduler cycle that drives the forwarding retries also re-verifies these documents.
 
-- Selection: `status = verification_deferred AND next_retry_dt <= NOW()`, batched like the forwarding retry.
+- Selection: `status = verification_deferred AND next_retry_dt <= ?` (the current date time of the AP), batched like the forwarding retry.
 - Schedule: a **fixed** interval (`verification.deferred.retry-interval`, default `5m`) instead of exponential backoff — the AP is waiting for a service to come back, not backing off from a rejecting peer.
 - Bound: a wall-clock deadline (`verification.deferred.max-duration`, default `12h`, relative to `received_dt`) instead of an attempt counter. When it is exceeded, the document is rejected and the negative MLS is sent, so C2 always gets a final answer.
 - The forwarding `attempt_count` is deliberately **not** touched by a deferral, so a long verifier outage does not consume the forwarding retry budget.

@@ -1,5 +1,34 @@
 # Releases
 
+v0.15.0 - work in progress
+* **The `MLS_TYPE` of an outbound document can now be chosen per transmission.**
+  The submit APIs `/submit`, `/submit-auto` and `/submit-s3` have the new optional parameter `mlsType` (`FAILURE_ONLY` or `ALWAYS_SEND`); without it the configured `mls.type` applies as before.
+  For `/submit-sbd` the `MLS_TYPE` of the pre-built SBDH applies.
+  The value is stored in the new nullable column `outbound_transaction.mls_type` and returned by the outbound status API.
+  See [MLS_TYPE per transmission](Message-Level-Status#mls_type-per-transmission-since-v0150) and [#134](https://github.com/phax/phoss-ap/issues/134)
+* **The Sender Backend can now request the AS4 message ID of the first sending attempt.**
+  All four submit APIs have the new optional parameter `requestedAS4MessageID`. It must be a valid ebMS message ID and must not have been used before - otherwise the submission is rejected with `400`.
+  Every retry still uses a new random AS4 message ID, because a receiver would reject a resend with the same ID as a duplicate.
+  The value is stored in the new nullable column `outbound_transaction.requested_as4_message_id` and returned by the outbound status API.
+  Thanks to [@BernhardK91](https://github.com/BernhardK91) for the idea and the first implementation in [PR #135](https://github.com/phax/phoss-ap/pull/135).
+  See [Requested AS4 message ID](Sending-Process#requested-as4-message-id-since-v0150)
+* **BREAKING - `IOutboundTransactionManager.create` has the two new trailing parameters `eMlsType` and `sRequestedAS4MessageID`**, and `IOutboundTransaction` has the two new methods `getMlsType ()` and `getRequestedAS4MessageID ()`.
+  `OutboundOrchestrator.submitRawDocument` and `OutboundOrchestrator.submitPrebuiltSBD` have new trailing parameters as well.
+* New builders `OutboundTransactionBuilder` and `InboundTransactionBuilder`, created via `IOutboundTransactionManager.newTransactionBuilder ()` and `IInboundTransactionManager.newTransactionBuilder ()`, as a readable alternative to the long parameter lists of the `create` methods
+* New methods `IOutboundTransactionManager.containsRequestedAS4MessageIDIncludingArchive` and `IOutboundSendingAttemptManager.containsAS4MessageIDIncludingArchive`
+* Flyway migration `V7` adds the two columns to `outbound_transaction` and `outbound_transaction_archive`, and indices for the AS4 message ID uniqueness check
+* **Fixed the retry, recovery and claim queries on MySQL and MariaDB if the time zone of the JVM differs from the time zone of the database session.**
+  The SQL function `NOW()` is replaced with the current date time of the AP as a bound parameter, because the `DATETIME` columns hold the local time of the JVM while `NOW()` uses the session time zone.
+  Depending on the time zone difference, transactions were retried too early or too late, and could not be claimed when due.
+  See [Database Design Notes](Database-Design-Notes#multi-instance-concurrency)
+* **On MySQL and MariaDB all date time columns now store microseconds (`DATETIME(6)`)** like on the other databases, so that sending and forwarding attempts within the same second are returned in the correct order.
+  This is part of the Flyway migration `V7`; MySQL rebuilds the affected tables, which can take a while for large archive tables.
+* **Fixed the row locking on DB2.** The archival, the archive purge and the MLS watchdog lock their rows with `FOR UPDATE WITH RS SKIP LOCKED DATA` on DB2 now. With the plain `FOR UPDATE SKIP LOCKED`, DB2 released the lock right after reading the row, so several instances could archive, purge or answer the same transaction.
+  `ArchivalManagerJdbc` and `InboundTransactionManagerJdbc` take the database system type as an additional constructor parameter.
+  See [Multi-Instance Concurrency](Database-Design-Notes#multi-instance-concurrency)
+* On DB2 an unset `error_details`, `verification_details` or `sending_report` (all `CLOB`) is read as `null` instead of an empty string. This requires ph-db 8.5.3.
+* The Flyway migrations were tested against PostgreSQL 18, MySQL 8.4, MariaDB 11.8 (as database type `mysql` with the MySQL Connector/J driver) and DB2 12.1
+
 v0.14.0 - 2026-11-16
 * **BREAKING - three SPI callbacks now receive the `IOutboundTransaction` instead of its ID and SBDH Instance Identifier**, so that an extension can access the custom fields `custom1` to `custom3` of the outbound transaction without a lookup against the internal `phoss-ap-db` module.
   Affected are `IAPLifecycleEventSPI.onOutboundDocumentSent`, `IAPLifecycleEventSPI.onInboundMLSCorrelated` (for the correlated outbound transaction) and `IAPNotificationHandlerSPI.onOutboundPermanentSendingFailure`.

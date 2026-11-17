@@ -6,7 +6,7 @@ The sending process handles outbound Peppol document transmission from the Sende
 
 ## Process Steps
 
-1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, raw document with auto-detected document type via DDD, pre-built SBD, or S3 reference + metadata). Optionally includes an MLS_TO override. When an S3 reference is provided, the AP fetches the document from the sender's S3 bucket before proceeding.
+1. **Receive document via API** - The Sender Backend provides data via the REST API (raw document + metadata, raw document with auto-detected document type via DDD, pre-built SBD, or S3 reference + metadata). Optionally includes an MLS_TO override, an MLS_TYPE override and a requested AS4 message ID (both since v0.15.0). When an S3 reference is provided, the AP fetches the document from the sender's S3 bucket before proceeding.
 2. **Store document** - The document is written to disk under `storage.outbound.path`; size and SHA-256 hash are computed while streaming.
 3. **Optional verification** - The document is validated via the pluggable verification SPI (`IOutboundDocumentVerifierSPI`) **before** any database record is created. If verification fails, no transaction is created at all, the `onOutboundVerificationRejection` notification is triggered, an error is returned to the caller, and no sending attempt is made.
 4. **Persist transaction** - The file path and metadata are persisted to the `outbound_transaction` table in the database in `pending` state.
@@ -103,6 +103,19 @@ sequenceDiagram
     PS-->>RA: AS4 Receipt
 ```
 
+## Requested AS4 message ID (since v0.15.0)
+
+By default every sending attempt uses a new random AS4 message ID. A Sender Backend that keeps its own message ID for every document - e.g. for support or to correlate the AS4 receipt, whose `RefToMessageId` points to the AS4 message ID - can request the AS4 message ID with the `requestedAS4MessageID` parameter of the submit APIs (see [[API Specification]]). It is stored in `outbound_transaction.requested_as4_message_id`.
+
+* It is checked at submission: it must be a valid ebMS message ID (RFC 2822 `msg-id` like `local@domain`), at most 255 characters, and it must neither be requested by another outbound transaction nor be used by a sending attempt before - both including the archive. Otherwise the request is rejected with `400` and nothing is stored.
+* It is only used for the **first** sending attempt (`attempt_count` is 0). This includes a first attempt that is made by the retry scheduler, e.g. after the AP was restarted between submission and sending, or after a circuit breaker deferred the transaction without consuming an attempt.
+* Every retry uses a new random AS4 message ID, because the receiving AP would reject a resend with the same AS4 message ID as a duplicate (`EBMS:4001` was observed in that case).
+* Right before the first attempt it is checked once more. If it was used for sending in the meantime, the transaction fails permanently without being sent, because the AS4 message ID of every sending attempt must be unique.
+
+The AS4 message ID that was actually used is part of each `outbound_sending_attempt` row and of the sending report (`as4MessageId`).
+
+The idea and a first implementation came from [PR #135](https://github.com/phax/phoss-ap/pull/135).
+
 ## Outbound Message Metadata
 
 ### `outbound_transaction` (one row per document)
@@ -139,6 +152,8 @@ sequenceDiagram
 | custom1 | Optional free-text custom field (max 255 chars). Null if not set. Set via `custom1` query parameter (or `custom1` in the `/submit-s3` JSON body) on the submit endpoints. Since 0.11.0. |
 | custom2 | Optional free-text custom field (max 255 chars). Null if not set. Set via `custom2` query parameter (or `custom2` in the `/submit-s3` JSON body) on the submit endpoints. Since 0.11.0. |
 | custom3 | Optional free-text custom field (max 255 chars). Null if not set. Set via `custom3` query parameter (or `custom3` in the `/submit-s3` JSON body) on the submit endpoints. Since 0.11.0. |
+| mls_type | `MLS_TYPE` for this transaction: `FAILURE_ONLY` or `ALWAYS_SEND`. Null means the configured `mls.type` applies at sending time. Set via the `mlsType` query parameter (or `mlsType` in the `/submit-s3` JSON body); for a pre-built SBD it is the `MLS_TYPE` of its SBDH. Since 0.15.0. |
+| requested_as4_message_id | AS4 message ID requested by the submitter for the first sending attempt. Null if a random one is used. Set via the `requestedAS4MessageID` query parameter (or JSON field of `/submit-s3`). Since 0.15.0. |
 
 ### `outbound_sending_attempt` (one row per sending try)
 

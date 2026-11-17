@@ -120,6 +120,20 @@ The `mlsTo` value can be set on:
 - `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` -- via the `mlsTo` query parameter (see [[API Specification]])
 - `POST /api/outbound/submit-s3` -- via the `mlsTo` field in the JSON body (see [[API Specification]])
 
+### MLS_TYPE per transmission (since v0.15.0)
+
+As C2, the AP puts the `MLS_TYPE` into the SBDH of every outbound business document. By default this is the configured [`mls.type`](Configuration-Properties#mls). The Sender Backend can request a different `MLS_TYPE` for a single transmission - e.g. because the receiving side requires `ALWAYS_SEND` for some End Users - with the `mlsType` parameter:
+
+- `POST /api/outbound/submit/{senderID}/{receiverID}/{docTypeID}/{processID}/{c1CountryCode}` -- via the `mlsType` query parameter
+- `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` -- via the `mlsType` query parameter
+- `POST /api/outbound/submit-s3` -- via the `mlsType` field in the JSON body
+
+Allowed values are `FAILURE_ONLY` and `ALWAYS_SEND`; an unknown value is rejected with `400`. The value is stored in `outbound_transaction.mls_type`; `NULL` means the configured `mls.type` applies when the document is sent, so a configuration change also affects transactions that are waiting for a retry.
+
+`POST /api/outbound/submit-sbd` has no `mlsType` parameter: a pre-built SBD is sent as it is, so the `MLS_TYPE` of its SBDH applies. It is stored in `outbound_transaction.mls_type` for information.
+
+The `MLS_TYPE` is never put into MLS and MLR documents themselves. See [#134](https://github.com/phax/phoss-ap/issues/134).
+
 ### Determining the effective MLS receiver (since v0.11.0)
 
 When acting as C3, the AP determines where to send the MLS response following the [Peppol MLS SPOG](https://docs.peppol.eu/edelivery/guidelines/mls/) section 5.1 fallback chain:
@@ -345,7 +359,7 @@ MLS-related fields are also returned on existing transaction status endpoints:
 
 | Method | Path | MLS fields |
 |--------|------|------------|
-| GET | `/api/outbound/status/{sbdhInstanceID}` | `mlsTo`, `mlsStatus`, `mlsReceivedDT`, `mlsId` |
+| GET | `/api/outbound/status/{sbdhInstanceID}` | `mlsStatus`, `mlsType` (since v0.15.0) |
 | GET | `/api/inbound/status/{sbdhInstanceID}` | `mlsTo`, `mlsType`, `mlsResponseCode`, `mlsOutboundTransactionID` |
 
 ## Database Fields
