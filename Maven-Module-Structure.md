@@ -87,6 +87,7 @@ Basic implementations and utilities that build on the API layer. This module pro
 **Contains:**
 - `DocumentPayloadManagerFileSystem` — default implementation of `IDocumentPayloadManager` that stores documents as flat files on the local filesystem, organized by date/hour directories
 - `DocumentPayloadManagerS3` — alternative implementation of `IDocumentPayloadManager` that stores documents in Amazon S3, using `s3://bucket/key` URIs as opaque document paths
+- `S3ClientHelper` — creates the S3 clients for document storage, S3 forwarding and outbound S3 submission from region, endpoint, path-style access and optional static credentials
 - `APBasicMetaManager` — singleton providing access to the document storage provider (selected via `storage.mode` configuration), identifier factory, and timestamp manager
 - HTTP proxy configuration helper
 

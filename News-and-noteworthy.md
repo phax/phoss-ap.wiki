@@ -23,6 +23,7 @@ v0.15.0 - work in progress
   See [Database Design Notes](Database-Design-Notes#multi-instance-concurrency)
 * **On MySQL and MariaDB all date time columns now store microseconds (`DATETIME(6)`)** like on the other databases, so that sending and forwarding attempts within the same second are returned in the correct order.
   This is part of the Flyway migration `V7`; MySQL rebuilds the affected tables, which can take a while for large archive tables.
+* New class `S3ClientHelper` in `phoss-ap-basic` creates the S3 clients for document storage (`storage.s3.*`), S3 forwarding (`forwarding.s3.*`) and outbound S3 submission (`outbound.s3.*`), so all three interpret the S3 configuration in the same way. The configuration properties are unchanged.
 * **Fixed the row locking on DB2.** The archival, the archive purge and the MLS watchdog lock their rows with `FOR UPDATE WITH RS SKIP LOCKED DATA` on DB2 now. With the plain `FOR UPDATE SKIP LOCKED`, DB2 released the lock right after reading the row, so several instances could archive, purge or answer the same transaction.
   `ArchivalManagerJdbc` and `InboundTransactionManagerJdbc` take the database system type as an additional constructor parameter.
   See [Multi-Instance Concurrency](Database-Design-Notes#multi-instance-concurrency)
