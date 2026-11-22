@@ -1,6 +1,7 @@
 # Releases
 
 v0.15.0 - work in progress
+* **Security: the Docker image disables the HotSpot Base64 intrinsic (`-XX:-UseBASE64Intrinsics`) as mitigation for CVE-2026-114938 ("Java2Shell").**
 * **The `MLS_TYPE` of an outbound document can now be chosen per transmission.**
   The submit APIs `/submit`, `/submit-auto` and `/submit-s3` have the new optional parameter `mlsType` (`FAILURE_ONLY` or `ALWAYS_SEND`); without it the configured `mls.type` applies as before.
   For `/submit-sbd` the `MLS_TYPE` of the pre-built SBDH applies.
@@ -29,6 +30,7 @@ v0.15.0 - work in progress
   See [Multi-Instance Concurrency](Database-Design-Notes#multi-instance-concurrency)
 * On DB2 an unset `error_details`, `verification_details` or `sending_report` (all `CLOB`) is read as `null` instead of an empty string. This requires ph-db 8.5.3.
 * The Flyway migrations were tested against PostgreSQL 18, MySQL 8.4, MariaDB 11.8 (as database type `mysql` with the MySQL Connector/J driver) and DB2 12.1
+* **Fixed the Peppol Reporting status if no reporting backend is available.** If no Peppol Reporting backend was found or it could not be initialised, the reporting item was not stored, but the transaction was still marked as `reported`. It now stays `pending` and the failure is reported to the notification handlers like any other storage failure.
 
 v0.14.0 - 2026-11-16
 * **BREAKING - three SPI callbacks now receive the `IOutboundTransaction` instead of its ID and SBDH Instance Identifier**, so that an extension can access the custom fields `custom1` to `custom3` of the outbound transaction without a lookup against the internal `phoss-ap-db` module.
