@@ -275,6 +275,17 @@ sequenceDiagram
     PS-->>RA: AS4 Receipt
 ```
 
+### MLS sender check (since v0.15.0)
+
+The sender of an MLS is always the SPID of the Service Provider that sends it. Before an incoming MLS is stored, `InboundOrchestrator.isValidMlsSender(...)` checks that the SBDH sender
+
+* uses the participant identifier scheme `iso6523-actorid-upis`,
+* is a syntactically valid `0242` SPIS participant identifier, and
+* has a 6-digit Main ID that matches the Main ID of the Seat ID in the subject `CN` of the sending AP certificate (e.g. `PFR000920` → `000920`).
+
+Use Case ID and Service Provider suffix are not checked, so `0242:000920`, `0242:000920-mls` and `0242:000920-MLS.svc99` are all accepted from `PFR000920`, while `0242:000077-mls` is not.
+If the check fails, an AS4 error is returned to the sending AP and no database entry is created.
+
 ### Correlation
 
 The AP correlates the incoming MLS response with the original outbound business document transaction using the SBDH Instance Identifier referenced in the MLS message. On successful correlation, the outbound transaction is updated with:

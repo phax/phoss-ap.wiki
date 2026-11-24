@@ -1,6 +1,10 @@
 # Releases
 
 v0.15.0 - work in progress
+* **An inbound MLS is now rejected if its SBDH sender is not the SPID of the sending Service Provider.**
+  The sender must be a valid `0242` SPIS participant identifier whose 6-digit Main ID matches the Main ID of the Seat ID in the subject `CN` of the sending AP certificate - e.g. an AP with the Seat ID `PFR000920` must not send an MLS as `0242:000077-mls`.
+  Such an MLS is answered with an AS4 error and no database entry is created.
+  See [MLS sender check](Message-Level-Status#mls-sender-check-since-v0150)
 * **Security: the Docker image disables the HotSpot Base64 intrinsic (`-XX:-UseBASE64Intrinsics`) as mitigation for CVE-2026-114938 ("Java2Shell").**
 * **The `MLS_TYPE` of an outbound document can now be chosen per transmission.**
   The submit APIs `/submit`, `/submit-auto` and `/submit-s3` have the new optional parameter `mlsType` (`FAILURE_ONLY` or `ALWAYS_SEND`); without it the configured `mls.type` applies as before.
