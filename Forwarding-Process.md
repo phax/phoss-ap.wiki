@@ -237,7 +237,7 @@ Two layout modes are available, selected via `forwarding.filesystem.layout`:
 
 ### Write Pattern
 
-Files are written atomically: the SBD is first written with a `.tmp` extension and renamed to the final name after the transfer completes. This prevents the Receiver Backend from seeing partial files.
+Files are written atomically: the SBD is first written with a `.tmp` extension and renamed to the final name after the transfer completes. Since v0.15.0 the metadata JSON sidecar is written the same way. This prevents the Receiver Backend from seeing partial files. The sidecar is written after the SBD, so it may appear shortly after the SBD.
 
 ### Uniqueness
 

@@ -40,6 +40,14 @@ v0.15.0 - work in progress
 * The Flyway migrations were tested against PostgreSQL 18, MySQL 8.4, MariaDB 11.8 (as database type `mysql` with the MySQL Connector/J driver) and DB2 12.1
 * **Fixed the Peppol Reporting status if no reporting backend is available.** If no Peppol Reporting backend was found or it could not be initialised, the reporting item was not stored, but the transaction was still marked as `reported`.
   It now stays `pending` and the failure is reported to the notification handlers like any other storage failure.
+* **Updated to peppol-reporting 5.0.0 and peppol-ap-support 2.5.0.**
+  The Peppol Reporting backend is created once at startup by the new class `APPeppolReportingBackendManager`, shared by all threads and closed at shutdown; the deprecated `PeppolReportingBackend.getBackendService ()` and `withBackendDo (...)` are no longer used.
+  If the backend cannot be created, the startup fails with the reason from peppol-reporting instead of a generic message.
+  Each reporting item is stored with the transaction ID as its item ID, so that storing the same item again can be detected as a duplicate.
+  If more than one backend is on the class path, the new property `peppol.reporting.backend` selects the one to use - see [Peppol Reporting SQL Backend](Configuration-Properties#peppol-reporting-sql-backend).
+  A backend that cannot read reporting items (e.g. the `httpclient` backend of peppol-reporting) can store items, but the TSR and EUSR cannot be created with it.
+* **The `filesystem` forwarder now writes the metadata JSON sidecar atomically** (`.tmp` then rename), like the SBD and like the `sftp` forwarder, so that a consumer never sees a partial sidecar.
+  See [#139](https://github.com/phax/phoss-ap/issues/139)
 
 v0.14.0 - 2026-11-16
 * **BREAKING - three SPI callbacks now receive the `IOutboundTransaction` instead of its ID and SBDH Instance Identifier**, so that an extension can access the custom fields `custom1` to `custom3` of the outbound transaction without a lookup against the internal `phoss-ap-db` module.

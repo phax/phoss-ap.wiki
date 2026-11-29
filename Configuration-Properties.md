@@ -183,6 +183,8 @@ Configuration properties for Flyway database migrations, as defined by `FlywayCo
 
 The [peppol-reporting](https://github.com/phax/peppol-reporting) library uses its own database for storing Peppol Reporting items (TSR/EUSR). It defines JDBC properties under the prefix `peppol.reporting.jdbc.` and Flyway properties under `peppol.reporting.flyway.`. See the [peppol-reporting SQL backend configuration](https://github.com/phax/peppol-reporting?tab=readme-ov-file#storage-in-sql-databases) for the full list of properties.
 
+* **`peppol.reporting.backend`** (since 0.15.0): The ID of the Peppol Reporting backend to use (e.g. `sql`). Only required if more than one backend is on the class path - the phoss-ap webapp contains only the `sql` backend. Defined by peppol-reporting 5.0.0. If the backend cannot be selected or created, the startup fails.
+
 When sharing the same database as phoss-ap, set a custom Flyway history table to avoid conflicts:
 
 * **`peppol.reporting.flyway.history-table`**: Custom name for the Flyway schema history table used by peppol-reporting. If not set, the Flyway default (`flyway_schema_history`) is used — which would conflict with the phoss-ap history table when using the same database. Example: `flyway_schema_history_reporting`.
@@ -414,7 +416,7 @@ Writes the received SBD to a local directory. Useful for integrations where the 
   * `flat` — All files are written directly into the configured directory. Each transaction produces two files: `{sbdhInstanceID}.xml` (the SBD) and `{sbdhInstanceID}.json` (metadata) — with the default filename pattern.
   * `per-transaction` — Each transaction gets its own subdirectory, named by the filename pattern and therefore by the SBDH Instance ID by default, containing `sbd.xml` and `metadata.json`.
 
-Files are written atomically using a `.tmp` extension and renamed after the transfer completes, so the Receiver Backend never sees partial files. If a file with the same name already exists (e.g., due to duplicate detection in `store_and_flag` mode), a numeric suffix is appended to ensure uniqueness.
+Files are written atomically using a `.tmp` extension and renamed after the transfer completes, so the Receiver Backend never sees partial files. This applies to the SBD and, since v0.15.0, to the metadata JSON sidecar. A failure to write the sidecar is logged but does not fail the forwarding. If a file with the same name already exists (e.g., due to duplicate detection in `store_and_flag` mode), a numeric suffix is appended to ensure uniqueness.
 
 The metadata JSON file contains: `sbdhInstanceID`, `senderID`, `receiverID`, `docTypeID`, `processID`, `as4MessageID`, `c1CountryCode`, and `receivedDT`.
 
