@@ -48,6 +48,9 @@ v0.15.0 - work in progress
   A backend that cannot read reporting items (e.g. the `httpclient` backend of peppol-reporting) can store items, but the TSR and EUSR cannot be created with it.
 * **The `filesystem` forwarder now writes the metadata JSON sidecar atomically** (`.tmp` then rename), like the SBD and like the `sftp` forwarder, so that a consumer never sees a partial sidecar.
   See [#139](https://github.com/phax/phoss-ap/issues/139)
+* **The inbound transaction REST API and the metadata JSON sidecar contain the new field `c2SubjectName`**: the subject name of the signing certificate of the sending AP (C2) as RFC 2253 distinguished name, so that the sending service provider can be identified by the organisation (`O`) and country (`C`) of its certificate.
+  It is taken from the already stored signing certificate subject, so it is also available for transactions received before this version.
+  See [#138](https://github.com/phax/phoss-ap/issues/138)
 
 v0.14.0 - 2026-11-16
 * **BREAKING - three SPI callbacks now receive the `IOutboundTransaction` instead of its ID and SBDH Instance Identifier**, so that an extension can access the custom fields `custom1` to `custom3` of the outbound transaction without a lookup against the internal `phoss-ap-db` module.

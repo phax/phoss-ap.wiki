@@ -336,6 +336,7 @@ Returns the current status of a specific inbound transaction. By default only th
 - `sbdhInstanceID` — Peppol SBDH Instance Identifier
 - `c2SeatID` — Peppol Seat ID of the sending AP (C2). Since 0.10.2.
 - `c3SeatID` — Peppol Seat ID of the receiving AP (C3). Since 0.10.2.
+- `c2SubjectName` — Subject name of the signing certificate of the sending AP (C2) as RFC 2253 distinguished name, e.g. `CN=POP000001,OU=PEPPOL TEST AP,O=ACME Ltd,C=AT`. The Seat ID alone does not identify the sending service provider; the organisation (`O`) and country (`C`) do. The certificate was checked to be issued by the Peppol AP CA, so the values are the ones certified by OpenPeppol. Special characters within a value are escaped as defined by RFC 2253 (e.g. `O=ACME\, Inc.`) - use an LDAP DN parser such as `javax.naming.ldap.LdapName` instead of splitting at `,`, and escape the value before displaying it in HTML. `null` if no signing certificate was available. Since 0.15.0.
 - `status` — Current transaction status (received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed, not_forwarded)
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received (ISO-8601, UTC)
@@ -353,7 +354,7 @@ Returns the current status of a specific inbound transaction. By default only th
 Note the naming of `ID`, `AS4MessageID`, `duplicateAS4` and `duplicateSBDH`: the JSON property names are derived from the JavaBean getters, so a name starting with two upper case letters is left untouched, and the `is` prefix of a boolean getter is not part of the name.
 The JSON metadata sidecar files written by the filesystem, SFTP and S3 forwarders contain the same data, but use `id`, `as4MessageID`, `isDuplicateAS4` and `isDuplicateSBDH` instead, and omit all fields without a value.
 
-Data stored on the transaction but **not** contained in this response: phase4 Incoming ID, signing certificate CN, AS4 timestamp, document size, document hash, C1 country code, `MLS_TO` target, MLS type, the ID of the MLS outbound transaction and the individual forwarding attempts.
+Data stored on the transaction but **not** contained in this response: phase4 Incoming ID, AS4 timestamp, document size, document hash, C1 country code, `MLS_TO` target, MLS type, the ID of the MLS outbound transaction and the individual forwarding attempts.
 
 ### GET — List Inbound Transactions In Processing
 
