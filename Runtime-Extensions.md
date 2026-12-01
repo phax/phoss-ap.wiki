@@ -323,7 +323,7 @@ docker run --rm -p 8080:8080 \
   phelger/phoss-ap
 ```
 
-On Apple Silicon use the `phelger/phoss-ap-arm64` image instead.
+`phelger/phoss-ap` is built for linux/amd64 and linux/arm64, so it also runs on Apple Silicon. Up to v0.14.0 it was for linux/amd64 only, and the `phelger/phoss-ap-arm64` image had to be used there - that image is still built for backwards compatibility only.
 
 # <a name="load-bake"></a>Loading it — Docker baked into an image
 

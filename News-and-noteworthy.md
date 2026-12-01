@@ -53,6 +53,7 @@ v0.15.0 - work in progress
 * **The inbound transaction REST API and the metadata JSON sidecar contain the new field `c2SubjectName`**: the subject name of the signing certificate of the sending AP (C2) as RFC 2253 distinguished name, so that the sending service provider can be identified by the organisation (`O`) and country (`C`) of its certificate.
   It is taken from the already stored signing certificate subject, so it is also available for transactions received before this version.
   See [#138](https://github.com/phax/phoss-ap/issues/138)
+* The default image `phelger/phoss-ap` is now built for linux/amd64 and linux/arm64. `phelger/phoss-ap-arm64` is still built for backwards compatibility only - use `phelger/phoss-ap` instead
 
 v0.14.0 - 2026-11-16
 * **BREAKING - three SPI callbacks now receive the `IOutboundTransaction` instead of its ID and SBDH Instance Identifier**, so that an extension can access the custom fields `custom1` to `custom3` of the outbound transaction without a lookup against the internal `phoss-ap-db` module.

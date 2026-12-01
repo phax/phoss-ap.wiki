@@ -166,7 +166,8 @@ The build argument `VERSION` is required:
 docker build --build-arg VERSION=0.14.0 -t phelger/phoss-ap .
 ```
 
-`docker/build-all.sh [version]` builds and pushes the images for linux/amd64 and linux/arm64; without the parameter, the version set in the script is used.
+`docker/build-all.sh [version]` builds and pushes the image `phelger/phoss-ap` for linux/amd64 and linux/arm64; without the parameter, the version set in the script is used.
+The image `phelger/phoss-ap-arm64` (linux/arm64 only) is still built for backwards compatibility only - use `phelger/phoss-ap` instead (up to v0.14.0, `phelger/phoss-ap` was for linux/amd64 only).
 
 ### Running with Docker
 
