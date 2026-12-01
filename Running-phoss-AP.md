@@ -159,11 +159,14 @@ java -Xms512m -Xmx2g \
 
 ### Building the Docker Image
 
-The `Dockerfile` uses a multi-stage build that compiles the application from source inside Docker — no local build tools are required:
+The `Dockerfile` downloads the executable JAR of a released version from the GitHub release - a local build is never used, and no local build tools are required.
+The build argument `VERSION` is required:
 
 ```bash
-docker build -t phelger/phoss-ap .
+docker build --build-arg VERSION=0.14.0 -t phelger/phoss-ap .
 ```
+
+`docker/build-all.sh [version]` builds and pushes the images for linux/amd64 and linux/arm64; without the parameter, the version set in the script is used.
 
 ### Running with Docker
 
