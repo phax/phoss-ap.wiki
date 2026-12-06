@@ -194,7 +194,7 @@ Notifications are triggered by the instance that performs the action (e.g., the 
 
 ## Archival
 
-Transactions that are fully completed successfully are moved from the primary DB tables to backup/archive tables to prevent table bloat. The archive rows reference the same document files on disk via `document_path`. Failed transactions remain in the primary tables. File cleanup for archived documents is a separate future concern.
+Transactions that are fully completed successfully are moved from the primary DB tables to backup/archive tables to prevent table bloat. The archive rows reference the same document files on disk via `document_path`. Since 0.15.0 failed transactions (`rejected`, `permanently_failed`) are archived as well, once an operator closed them via the close API or once `archival.failed.delay` (default 30 days) has passed - see [Archival Policy](Database-Design-Notes#archival-policy). Archived documents are removed by the optional cleanup scheduler.
 
 ## Graceful Shutdown
 

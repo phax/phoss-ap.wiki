@@ -632,6 +632,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 * **`archival.scheduler.interval`** (since 0.9.0): Interval at which the archival scheduler runs. Default is `1h`.
 * **`archival.scheduler.interval.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `3600000`.
 * **`archival.scheduler.batch-size`** (since 0.1.2): Maximum number of transactions to archive per scheduler cycle (inbound and outbound each). Must be >= 1. Default is `100`.
+* **`archival.failed.delay`** (since 0.15.0): Duration after which a failed transaction (status `rejected` or `permanently_failed`) is archived even if it was not closed via the [close API](API-Specification#post--close-failed-outbound-transaction-since-v0150). The duration starts when the transaction failed (`completed_dt`). A closed failed transaction is archived with the next archival run, independent of this delay. Must not be negative; `0ms` archives failed transactions with the next run. Default is `30d`.
 
 # <a name="cleanup"></a>Cleanup Configuration (since 0.9.0)
 

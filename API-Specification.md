@@ -255,7 +255,7 @@ Returns the current status of a specific outbound transaction. By default only t
 - `status` — Current transaction status (pending, rejected, sending, sent, failed, permanently_failed)
 - `attemptCount` — Total number of sending attempts so far
 - `createdDT` — When the transaction was created (ISO-8601, UTC)
-- `completedDT` — When successfully completed (null if not yet)
+- `completedDT` — When the transaction reached a final status - successfully, or since 0.15.0 also by failing (`rejected`, `permanently_failed`); null if not yet
 - `reportingStatus` — Whether reporting has been triggered (pending, reported, excluded)
 - `nextRetryDT` — Planned date/time of the next sending retry (null unless status is failed)
 - `errorDetails` — Summary error from the last failed attempt (null on success)
@@ -265,6 +265,8 @@ Returns the current status of a specific outbound transaction. By default only t
 - `mlsType` — `MLS_TYPE` requested at submission, or taken from a pre-built SBD; null if the configured `mls.type` applied.
   Since 0.15.0.
 - `requestedAS4MessageID` — AS4 message ID requested at submission for the first sending attempt; null if a random one was used.
+- `closedDT` — When an operator closed this failed transaction as handled via [close](API-Specification#post--close-failed-outbound-transaction-since-v0150); null if it was not closed. Since 0.15.0.
+- `closedNote` — The optional note provided when closing; null if none. Since 0.15.0.
   The AS4 message IDs actually used are part of the sending attempts.
   Since 0.15.0.
 
@@ -340,7 +342,7 @@ Returns the current status of a specific inbound transaction. By default only th
 - `status` — Current transaction status (received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed, not_forwarded)
 - `attemptCount` — Total number of forwarding attempts
 - `receivedDT` — When the message was received (ISO-8601, UTC)
-- `completedDT` — When successfully completed (null if not yet)
+- `completedDT` — When the transaction reached a final status - successfully, or since 0.15.0 also by failing (`rejected`, `permanently_failed`); null if not yet
 - `reportingStatus` — Whether reporting has been triggered (pending, reported, excluded)
 - `nextRetryDT` — Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`)
 - `errorDetails` — Summary error from the last failed forwarding attempt, or the reason of a deferred verification (`VERIFIER_UNAVAILABLE [...]`) or of a verification rejection (`VERIFICATION_REJECTED [...]`); null on success
@@ -350,6 +352,8 @@ Returns the current status of a specific inbound transaction. By default only th
 - `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
 - `verificationResult` — Verdict of the inbound document verification (`passed`, `rejected`, `unverified`; null if not verified yet). Deliberately independent of `status`, so it also survives a forwarding. Since 0.12.0.
 - `verificationDetails` — The findings of the verification as a JSON array string, each element a `VerificationIssue` (`level`, `type`, `code`, `location`, `description`) — the same shape the outbound submit API returns. `null` if the verifier provided no individual findings. On a passed verification these are warnings. Since 0.12.0.
+- `closedDT` — When an operator closed this failed transaction as handled via [close](API-Specification#post--close-failed-inbound-transaction-since-v0150); null if it was not closed. Since 0.15.0.
+- `closedNote` — The optional note provided when closing; null if none. Since 0.15.0.
 
 Note the naming of `ID`, `AS4MessageID`, `duplicateAS4` and `duplicateSBDH`: the JSON property names are derived from the JavaBean getters, so a name starting with two upper case letters is left untouched, and the `is` prefix of a boolean getter is not part of the name.
 The JSON metadata sidecar files written by the filesystem, SFTP and S3 forwarders contain the same data, but use `id`, `as4MessageID`, `isDuplicateAS4` and `isDuplicateSBDH` instead, and omit all fields without a value.
@@ -617,6 +621,7 @@ Forces a re-forwarding of an already received inbound transaction to the configu
 - Since v0.14.0 the transaction is claimed atomically (its status changes from the status it was read with to `forwarding`) before it is forwarded, so neither the retry scheduler nor a concurrent replay can forward it at the same time.
 - Since v0.14.0 the positive MLS is sent to C2 after a successful forwarding, if C2 was not answered yet - including the line responses for the stored verification warnings. If C2 was already answered (e.g. a `forwarded` or `permanently_failed` transaction), no second MLS is sent.
 - A replay is no manual fallback for a transaction stuck in `received` - the receive recovery of the retry scheduler finishes it, see [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery).
+- Since v0.15.0 a replay reverts the closing of a [closed](API-Specification#post--close-failed-inbound-transaction-since-v0150) transaction that is not archived yet, so that a failing replay is an open case again.
 
 ### POST — Re-verify and Forward Inbound Transaction (since v0.12.0)
 
@@ -637,6 +642,27 @@ Manually resumes an inbound transaction whose verification was deferred (status 
 - Unlike the replay endpoint, the lookup does **not** include the archive table — an archived transaction is done.
 - Only a transaction in status `verification_deferred` may be resumed; any other status is answered with 409. Re-verifying an already forwarded document would deliver it to the Receiver Backend a second time and could produce an MLS that contradicts the one already sent for that document. Use the replay endpoint if a deliberate re-delivery is wanted.
 - If a verifier is still unavailable, the transaction stays in `verification_deferred` (or is rejected once `verification.deferred.max-duration` is exceeded) and the endpoint returns 500.
+
+### POST — Close Failed Inbound Transaction (since v0.15.0)
+
+**Path**: `/api/ops/inbound/{sbdhInstanceID}/close`
+
+Marks a failed inbound transaction (status `rejected` or `permanently_failed`) as handled by an operator - e.g. because the document was delivered to the Receiver Backend in another way, or because the failure was accepted as it is. The status is not changed; `closedDT` and `closedNote` are set. A closed transaction is archived with the next run of the archival scheduler. A failed transaction that is not closed is archived anyway once `archival.failed.delay` (default `30d`) has passed since it failed - see [Archival Configuration](Configuration-Properties#archival).
+
+**Path parameters** (required):
+- `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Query parameters** (optional):
+- `note` — A free text on how the failure was handled. An empty value is stored as `null`.
+
+**Response**:
+- **200 OK** — The transaction was closed. Body: the inbound transaction as re-read afterwards (same fields as the inbound status response).
+- **404 Not Found** — No transaction with this SBDH Instance ID exists.
+- **409 Conflict** — The transaction was not closed. Body: the inbound transaction as it is stored. This is the case if it is archived, if it is not in status `rejected` or `permanently_failed`, or if it is already closed.
+
+**Notes**:
+- The status check and the update are a single atomic statement, so a concurrent status change, e.g. by a replay, is respected.
+- A closed transaction can still be [replayed](API-Specification#post--replay-inbound-transaction) until it is archived. The replay reverts the closing, so if it fails again the transaction is an open case again.
 
 ### GET — List Outbound Transaction History
 
@@ -670,6 +696,27 @@ Returns the stored raw document bytes of an outbound transaction as `application
 **Response**:
 - **200 OK** — The raw document content, read from the configured document storage backend.
 - **404 Not Found** — No transaction with this SBDH Instance ID exists, or the payload could not be read. The underlying cause is logged.
+
+### POST — Close Failed Outbound Transaction (since v0.15.0)
+
+**Path**: `/api/ops/outbound/{sbdhInstanceID}/close`
+
+Marks a failed outbound transaction (status `rejected` or `permanently_failed`) as handled by an operator - e.g. because the document was sent again as a new transaction, or because the failure was accepted as it is. The status is not changed; `closedDT` and `closedNote` are set. A closed transaction is archived with the next run of the archival scheduler. A failed transaction that is not closed is archived anyway once `archival.failed.delay` (default `30d`) has passed since it failed - see [Archival Configuration](Configuration-Properties#archival).
+
+**Path parameters** (required):
+- `sbdhInstanceID` — The SBDH Instance Identifier
+
+**Query parameters** (optional):
+- `note` — A free text on how the failure was handled. An empty value is stored as `null`.
+
+**Response**:
+- **200 OK** — The transaction was closed. Body: the outbound transaction as re-read afterwards (same fields as the outbound status response).
+- **404 Not Found** — No transaction with this SBDH Instance ID exists.
+- **409 Conflict** — The transaction was not closed. Body: the outbound transaction as it is stored. This is the case if it is archived, if it is not in status `rejected` or `permanently_failed`, or if it is already closed.
+
+**Notes**:
+- The status check and the update are a single atomic statement, so a concurrent status change is respected.
+- A resent document is always a new transaction; nothing links it to the closed one. Use `closedNote` to reference the new transaction if needed.
 
 There is no outbound replay endpoint — outbound retries are driven by the retry scheduler (see [[Retry and Resilience Patterns]]).
 

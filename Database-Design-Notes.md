@@ -22,13 +22,15 @@ MySQL requires version 8.0 or later (for `FOR UPDATE SKIP LOCKED` support).
 
 ## Archival Policy
 
-Transactions are moved to the archive tables when they are **fully completed successfully**:
+Transactions are moved to the archive tables when they are **fully completed successfully**, or when they **failed and were handled** (since 0.15.0):
 
 - **Outbound (business document)**: The transaction row and all its sending attempt rows are moved after successful AS4 sending AND outbound reporting record created AND MLS response received (if applicable).
 - **Outbound (MLS response)**: The transaction row and its sending attempt rows are moved after successful AS4 sending.
 - **Inbound**: The transaction row and all its forwarding attempt rows are moved after successful forwarding to Receiver Backend AND reporting record created AND MLS response sent (if applicable).
 
-Permanently failed and rejected transactions remain in the primary tables (they are not considered "final" for archival purposes).
+- **Failed (since 0.15.0)**: Transactions in status `rejected` or `permanently_failed` are moved once an operator closed them via the close API (`closed_dt` is set), or once `archival.failed.delay` (default 30 days) has passed since they failed (`completed_dt`). They never create a Peppol Reporting record, so their `reporting_status` stays `pending` and is not part of the condition.
+
+Before 0.15.0 permanently failed and rejected transactions remained in the primary tables for good. An inbound transaction can only be replayed while it is in the primary tables, so a failed inbound transaction that may still need a replay should not be closed.
 
 ## Outbound Transaction Fields (one row per document)
 
@@ -55,7 +57,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | status | text | no | pending, rejected, sending, sent, failed, permanently_failed |
 | attempt_count | int | no | Total number of sending attempts so far (default 0) |
 | created_dt | timestamptz | no | When the transaction was initially created |
-| completed_dt | timestamptz | yes | When the transaction reached its final successful state |
+| completed_dt | timestamptz | yes | When the transaction reached its final state - successfully, or since 0.15.0 also by failing (`rejected`, `permanently_failed`) |
 | reporting_status | text | no | Whether outbound reporting has been triggered (pending, reported, excluded) |
 | next_retry_dt | timestamptz | yes | Planned date/time of the next sending retry (set when status is `failed`, cleared on success or permanent failure) |
 | error_details | text | yes | Summary error from the permanently failed attempt |
@@ -69,6 +71,8 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | custom3 | varchar(255) | yes | Optional free-text custom field supplied at submission. Null if not set. Since 0.11.0 ([#64](https://github.com/phax/phoss-ap/issues/64)). |
 | mls_type | text | yes | `MLS_TYPE` of this transaction (`FAILURE_ONLY` or `ALWAYS_SEND`). Null means the configured `mls.type` applies at sending time. For a pre-built SBD it is the `MLS_TYPE` of its SBDH, stored for information only. Since 0.15.0 ([#134](https://github.com/phax/phoss-ap/issues/134)). |
 | requested_as4_message_id | text | yes | AS4 message ID requested by the submitter, only used for the first sending attempt. Null if a random one is used. Indexed, like `outbound_transaction_archive.requested_as4_message_id` and `outbound_sending_attempt_archive.as4_message_id`, for the uniqueness check at submission. Since 0.15.0. |
+| closed_dt | timestamptz | yes | When an operator closed this failed transaction as handled. A closed transaction is archived with the next archival run. `NULL` if not closed. Since 0.15.0. |
+| closed_note | text | yes | Optional note provided when closing. Since 0.15.0. |
 
 ## Outbound Sending Attempt Fields (one row per sending try)
 
@@ -111,7 +115,7 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | status | text | no | received, rejected, verification_deferred, forwarding, forwarded, forward_failed, permanently_failed, not_forwarded (since v0.14.0) |
 | attempt_count | int | no | Total number of **forwarding** attempts so far (default 0). Deliberately not touched by a deferred verification |
 | received_dt | timestamptz | no | When the message was received via AS4 |
-| completed_dt | timestamptz | yes | When the transaction reached its final successful state |
+| completed_dt | timestamptz | yes | When the transaction reached its final state - successfully, or since 0.15.0 also by failing (`rejected`, `permanently_failed`) |
 | reporting_status | text | no | Whether reporting record has been created (pending, reported, excluded) |
 | next_retry_dt | timestamptz | yes | Planned date/time of the next forwarding retry (status `forward_failed`) or of the next re-verification (status `verification_deferred`), cleared on success or permanent failure |
 | error_details | text | yes | Summary error from the last failed forwarding attempt, or the reason of a deferred verification (`VERIFIER_UNAVAILABLE [...]`) or of a verification rejection (`VERIFICATION_REJECTED [...]`) |
@@ -122,6 +126,8 @@ The `outbound_transaction` table stores both regular business documents and MLS 
 | verification_result | text | yes | Verdict of the inbound document verification: `passed`, `rejected` or `unverified`; `NULL` if not verified (yet). Independent of `status`, so it survives the forwarding state machine and is **not** cleared on completion (since v0.12.0) |
 | verification_details | text | yes | The findings of the verification as a JSON array of `VerificationIssue` objects. `NULL` if the verifier provided none; on a passed verification the findings are warnings (since v0.12.0) |
 | mls_correlated_outbound_transaction_id | FK | yes | Only for a received MLS: references the `outbound_transaction.id` of the business document the MLS was correlated with. `NULL` if not an MLS or not correlated (since v0.14.0) |
+| closed_dt | timestamptz | yes | When an operator closed this failed transaction as handled. A closed transaction is archived with the next archival run. A replay reverts the closing. `NULL` if not closed. Since 0.15.0. |
+| closed_note | text | yes | Optional note provided when closing. Since 0.15.0. |
 
 ## Inbound Forwarding Attempt Fields (one row per forwarding try)
 
@@ -150,7 +156,7 @@ Archive tables intentionally have no foreign keys (unlike the primary tables, wh
 A transaction passes through three storage stages:
 
 1. **Active** in the primary tables (`outbound_transaction` / `inbound_transaction`) while it progresses through the state machine: pending → sending/forwarding → sent/forwarded/failed/permanently_failed.
-2. **Archived** when fully completed (terminal status AND `reporting_status` being `reported` or `excluded`). The archival scheduler moves the row plus its attempt children to the `*_archive` tables. Document files remain on disk untouched. See `archival.scheduler.*` properties.
+2. **Archived** when fully completed (successful terminal status AND `reporting_status` being `reported` or `excluded`; or since 0.15.0 failed terminal status AND either closed or older than `archival.failed.delay`). The archival scheduler moves the row plus its attempt children to the `*_archive` tables. Document files remain on disk untouched. See `archival.scheduler.*` properties.
 3. **Cleaned** (optional) once `completed_dt` is older than `cleanup.scheduler.retention`. The cleanup scheduler deletes the archive row, the archived attempt rows, **and** the document file from storage. See `cleanup.scheduler.*` properties.
 
 Cleanup operates only on archived rows — primary tables are never touched. To prevent orphan files, the document file is deleted before the database row; if file deletion fails (e.g. transient S3 outage) the row is left for the next cycle. To prevent races between archival and cleanup, the configured retention must be longer than `2 × archival.scheduler.interval.ms`.

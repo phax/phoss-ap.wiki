@@ -42,6 +42,16 @@ v0.15.0 - work in progress
   `ArchivalManagerJdbc` and `InboundTransactionManagerJdbc` take the database system type as an additional constructor parameter.
   See [Multi-Instance Concurrency](Database-Design-Notes#multi-instance-concurrency)
 * On DB2 an unset `error_details`, `verification_details` or `sending_report` (all `CLOB`) is read as `null` instead of an empty string.
+* **Failed transactions (`rejected`, `permanently_failed`) are now archived as well.**
+  Previously they stayed in the active tables for good, because the archival also required a completed Peppol Reporting, which a failed transaction never gets.
+  A failed transaction is archived once an operator closed it via the new endpoints `POST /api/ops/outbound/{sbdhInstanceID}/close` and `POST /api/ops/inbound/{sbdhInstanceID}/close` (with an optional `note`), or after the new configuration property `archival.failed.delay` (default `30d`) has passed since it failed.
+  A closed inbound transaction can still be replayed until it is archived; the replay reverts the closing.
+  Failed transactions now get a `completed_dt` as well, and the status APIs return the new fields `closedDT` and `closedNote`.
+  See [Close Failed Outbound Transaction](API-Specification#post--close-failed-outbound-transaction-since-v0150), [Archival Policy](Database-Design-Notes#archival-policy) and [#137](https://github.com/phax/phoss-ap/issues/137)
+* Flyway migration `V8` adds the columns `closed_dt` and `closed_note` to `outbound_transaction`, `inbound_transaction` and their archive tables, and sets `completed_dt` of the existing failed transactions to the date time of their last attempt (or their creation or reception date time, if there was no attempt)
+* **BREAKING - `IOutboundTransactionManager.getAllForArchival`, `IInboundTransactionManager.getAllForArchival`, `IArchivalManager.archiveOutboundTransaction` and `IArchivalManager.archiveInboundTransaction` have the new trailing parameter `aFailedCutoffDT`.**
+  The new methods `IOutboundTransactionManager.close` and `IInboundTransactionManager.close` must be added by custom manager implementations, and `IOutboundTransaction` and `IInboundTransaction` have the two new methods `getClosedDT ()` and `getClosedNote ()`.
+  New methods `EOutboundStatus.isFailedFinalState ()` and `EInboundStatus.isFailedFinalState ()`.
   This requires ph-db 8.5.3.
 * The Flyway migrations were tested against PostgreSQL 18, MySQL 8.4, MariaDB 11.8 (as database type `mysql` with the MySQL Connector/J driver) and DB2 12.1
 * **Fixed the Peppol Reporting status if no reporting backend is available.** If no Peppol Reporting backend was found or it could not be initialised, the reporting item was not stored, but the transaction was still marked as `reported`.
