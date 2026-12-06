@@ -20,6 +20,8 @@ The retry strategy is configurable via Java interfaces and the following propert
 - `retry.sending.max-backoff.ms` — Maximum backoff cap
 - `retry.scheduler.interval.ms` — How often the scheduler checks for eligible retries
 
+Since v0.15.0 an outbound MLS (`mls_response`) is retried independent of `retry.sending.max-attempts` until it is older than `mls.sending.retry-max-duration` (default `24h`), as required by PNP Rule MLS-4. Only then does the attempt limit apply. See [Retrying an outbound MLS](Message-Level-Status#retrying-an-outbound-mls-since-v0150).
+
 Each failed attempt creates a new `outbound_sending_attempt` row. The `next_retry_dt` on the parent `outbound_transaction` is computed using the backoff strategy and stored in the database, so the scheduler can efficiently query `WHERE status IN ('failed', 'recovering') AND next_retry_dt <= ?` with the current date time of the AP as parameter - `recovering` covers transactions that may have been left behind by a stopped instance (since v0.14.0, see [Stale Transaction Recovery](Architecture-Overview#stale-transaction-recovery)).
 
 ### Multi-Instance Safety

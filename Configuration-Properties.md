@@ -527,7 +527,7 @@ forwarding.mls-copy.enabled=true
 
 Retry behavior is defined via customizable Java interfaces. The following properties configure the default retry strategy.
 
-* **`retry.sending.max-attempts`**: Maximum number of AS4 sending attempts for outbound transactions before marking as permanently failed. Default is `3`.
+* **`retry.sending.max-attempts`**: Maximum number of AS4 sending attempts for outbound transactions before marking as permanently failed. Default is `3`. Since 0.15.0 an outbound MLS is retried beyond that up to `mls.sending.retry-max-duration`.
 * **`retry.sending.initial-backoff`** (since 0.9.0): Initial backoff interval between sending retries. Default is `3m`.
 * **`retry.sending.initial-backoff.ms`** _(deprecated since 0.9.0; removal scheduled for v1.0.0)_: Legacy millisecond-typed key. Default is `180000`.
 * **`retry.sending.backoff-multiplier`**: Multiplier applied to the backoff interval after each failed attempt (exponential backoff). Default is `2.0`.
@@ -610,6 +610,7 @@ The built-in verification implementation (`phoss-ap-validation` module) calls th
 
   **Do not raise this carelessly.** MLS-1 of the Peppol Network Policy requires 99.5 % of all MLS responses within 20 minutes, measured from the reception of the business document — and the fallback MLS still has to be built, sent via AS4 and possibly retried within what is left. The default of 5 minutes keeps that margin; whoever widens it takes on the SLA risk.
 * **`mls.sending.api.timeout.code`** (since 0.13.0): The MLS response code used for the fallback. Either `AB` (acknowledging) or `AP` (acceptance). Default is `AB`, which is the semantically correct one: the document was accepted, but the delivery to C4 was never confirmed. `RE` is deliberately not allowed — a rejection is a statement only the Receiver Backend can make — and is rejected with a warning.
+* **`mls.sending.retry-max-duration`** (since 0.15.0): An outbound MLS that failed recoverably is retried independent of `retry.sending.max-attempts` (PNP Rule MLS-4) until it is older than this, measured from its creation. Then it fails permanently at its next failure, once it has had `retry.sending.max-attempts` attempts in total. This also applies to an MLS whose (default SPID) receiver is not registered in the SMP. Duration grammar (`ns`, `us`, `ms`, `s`, `m`, `h`, `d`). Default is `24h`, the time after which the MLS SPOG (section 5.5) asks C3 to contact the support of C2. A non-positive value is rejected with a warning and replaced by the default. See [Retrying an outbound MLS](Message-Level-Status#retrying-an-outbound-mls-since-v0150).
 
 # <a name="reporting"></a>Reporting Configuration
 

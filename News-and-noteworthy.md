@@ -1,6 +1,13 @@
 # Releases
 
 v0.15.0 - work in progress
+* **Fixed: an outbound MLS was given up after `retry.sending.max-attempts`, or never.**
+  An MLS got the retry budget of a business document, so with the defaults a short outage of the AP of C2 made it `permanently_failed` after about 9 minutes - an `RE` included.
+  An MLS whose (default SPID) receiver is not registered in the SMP was instead retried forever, without any notification.
+  Now every recoverable failure of an MLS is retried, independent of the number of attempts, until the MLS is older than the new property `mls.sending.retry-max-duration` (default `24h`, the time after which the MLS SPOG asks C3 to contact C2). Then the next failure makes it `permanently_failed` and `onOutboundPermanentSendingFailure` is invoked.
+  Business documents are unchanged.
+  Thanks to [@martinplank](https://github.com/martinplank) for the analysis and the implementation in [PR #141](https://github.com/phax/phoss-ap/pull/141).
+  See [Retrying an outbound MLS](Message-Level-Status#retrying-an-outbound-mls-since-v0150) and [#140](https://github.com/phax/phoss-ap/issues/140)
 * The Docker image is now based on `eclipse-temurin:25-alpine` (previously `eclipse-temurin:21-alpine`), carries the label `org.opencontainers.image.licenses`, and fails to build if the build argument `VERSION` is missing
 * The list of the blocked eMudhra certificates is now part of the `Dockerfile`; `docker/emudhra-blocked-certs.txt` was removed, and the build context is no longer needed
 * **The HTTP client of the phorm Validation Service calls is now configurable.**

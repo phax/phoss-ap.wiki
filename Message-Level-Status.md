@@ -148,9 +148,21 @@ The validation happens at reception time in `InboundOrchestrator.getValidMlsTo(.
 Before the MLS is sent, the effective MLS receiver is resolved via an SMP lookup (`OutboundOrchestrator`). Per MLS SPOG section 5.4, an unreachable receiver is handled differently for MLS than for regular business documents:
 
 - **Custom `MLS_TO` not reachable** — if the effective receiver is a custom `MLS_TO` (i.e. it differs from the default SPID) and it cannot be resolved in SMP (participant or MLS service not registered), the AP fires the `onSpecialMlsToNotReachable()` notification and **retries the lookup against the default SPID receiver**. Because a valid `MLS_TO` always shares C2's Main ID, the default SPID is `0242:<Main ID>` and is derivable from the receiver itself.
-- **Default SPID not reachable** — if the default SPID receiver itself cannot be resolved, the MLS transaction is **queued and retried** (per PNP Rule MLS-4) instead of being marked as permanently failed. Retries (which go through the generic two-argument sending path) reconstruct the same fallback automatically for `mls_response` transactions, so the behaviour is identical to the first attempt.
+- **Default SPID not reachable** — if the default SPID receiver itself cannot be resolved, the MLS transaction is **queued and retried** (per PNP Rule MLS-4) instead of being marked as permanently failed - since v0.15.0 up to `mls.sending.retry-max-duration`, see [Retrying an outbound MLS](Message-Level-Status#retrying-an-outbound-mls-since-v0150). Retries (which go through the generic two-argument sending path) reconstruct the same fallback automatically for `mls_response` transactions, so the behaviour is identical to the first attempt.
 
 In contrast, for a regular `business_document` transaction an unresolvable receiver remains a permanent failure. Transient SMP errors (retry-feasible errors, circuit-breaker rejection) always queue a retry against the same receiver, independent of MLS.
+
+### Retrying an outbound MLS (since v0.15.0)
+
+PNP Rule MLS-4 requires an MLS that could not be sent to be queued and retried, and the MLS SPOG asks C3 to keep retrying until it gets through. An outbound `mls_response` transaction is therefore not limited by `retry.sending.max-attempts` like a business document:
+
+- A recoverable failure - an AS4 transmission error, a transient SMP error, a circuit breaker rejection beyond `circuit-breaker.defer-max-duration`, or a default SPID receiver that is not registered in the SMP - is retried, whatever the number of attempts, as long as the MLS is not older than `mls.sending.retry-max-duration` (default `24h`), measured from its creation (`created_dt`).
+- Once it is older, the next failure makes it `permanently_failed`, provided it has had at least `retry.sending.max-attempts` attempts in total, and `onOutboundPermanentSendingFailure` is invoked.
+- With the default backoff (`3m`, multiplier `2`, capped at `1h`) that is at most 29 attempts: five within the first 93 minutes, then one per hour.
+
+The 24 hours match MLS SPOG section 5.5: after that time C3 should contact the support of C2 and agree on the next steps, and the permanent failure notification is the signal for that. Section 8 asks C3 to stop retrying if C2 is permanently unreachable, e.g. deregistered from the SMP - which is why the receiver that is not registered is limited as well. Before v0.15.0 such an MLS was retried forever without any notification, and every other failing MLS was given up after `retry.sending.max-attempts`.
+
+A failure that is permanent anyway still ends the MLS immediately, as for a business document.
 
 ### Sending flow
 
