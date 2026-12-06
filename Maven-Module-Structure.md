@@ -164,7 +164,7 @@ Optional module providing document verification via the phorm Validation Service
 
 **Contains:**
 - `PhormDocumentVerifier` — decides whether a document goes to the phorm `dd_and_validate` API or — for a Factur-X / ZUGFeRD PDF payload (since v0.12.0) — to `hybrid_validate`, invokes it through `phorm-client` (since v0.13.1; the HTTP and JSON handling was its own before), and rejects documents that contain at least one phive `ERROR`
-- `PhormClientHolder` — the process wide `PhormClient` and its HTTP connection pool, rebuilt when the phorm URL or token changes and closed on shutdown (since v0.13.1)
+- `PhormClientHolder` — the process wide `PhormClient` and its HTTP connection pool, rebuilt when the phorm URL or token (since v0.13.1) or the configuration object (since v0.15.0) changes and closed on shutdown; its HTTP client settings come from the `verification.phorm.http.*` keys (since v0.15.0)
 - `PhiveToVerificationMapper` — converts a phive `ValidationResultList` to transport-neutral `VerificationIssue`s, used for both directions (since v0.12.0; was `PhiveToMlsMapper`, which mapped straight to `MlsOutcome`). See [verifier-driven issue mapping](Message-Level-Status#verifier-driven-issue-mapping-since-v0100)
 - ServiceLoader registration files for both inbound and outbound verifier SPIs
 

@@ -92,7 +92,7 @@ The PDF is taken from `PeppolSBDHData.getBusinessMessageAsBinaryContent ()` and 
 
 This implementation is shared for both inbound and outbound verification — both SPI interfaces are implemented by the same class (`PhormDocumentVerifier`).
 
-**Since v0.13.1** all verifications share one `PhormClient`, held by `PhormClientHolder`, so the HTTP connection pool towards phorm is reused instead of being created and closed per document. It is rebuilt when `verification.phorm.url` or `verification.phorm.token` changes. Because the verifier SPIs carry no lifecycle of their own, a verifier may implement `AutoCloseable` to release such a resource — `APCoreMetaManager.shutdown ()` closes every loaded verifier that does.
+**Since v0.13.1** all verifications share one `PhormClient`, held by `PhormClientHolder`, so the HTTP connection pool towards phorm is reused instead of being created and closed per document. It is rebuilt when `verification.phorm.url` or `verification.phorm.token` changes, and since v0.15.0 also when the configuration object is replaced. Since v0.15.0 its HTTP client settings are read from the ph-httpclient configuration keys with the prefix `verification.phorm.` (e.g. `verification.phorm.http.timeout.response`), with phorm specific timeout defaults of `5s` (connect) and `2m` (response). Because the verifier SPIs carry no lifecycle of their own, a verifier may implement `AutoCloseable` to release such a resource — `APCoreMetaManager.shutdown ()` closes every loaded verifier that does.
 
 ## Duplicate Detection
 

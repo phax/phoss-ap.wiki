@@ -3,6 +3,10 @@
 v0.15.0 - work in progress
 * The Docker image is now based on `eclipse-temurin:25-alpine` (previously `eclipse-temurin:21-alpine`), carries the label `org.opencontainers.image.licenses`, and fails to build if the build argument `VERSION` is missing
 * The list of the blocked eMudhra certificates is now part of the `Dockerfile`; `docker/emudhra-blocked-certs.txt` was removed, and the build context is no longer needed
+* **The HTTP client of the phorm Validation Service calls is now configurable.**
+  All ph-httpclient configuration keys can be used with the prefix `verification.phorm.`, e.g. `verification.phorm.http.timeout.connect` (default `5s`), `verification.phorm.http.timeout.response` (default `2m`), `verification.phorm.http.retry.count` or `verification.phorm.http.proxy.host`.
+  Previously the HTTP client defaults of `5s` and `10s` were used, so a large document that phorm needs longer to validate was reported as "validation service unavailable".
+  See [#144](https://github.com/phax/phoss-ap/issues/144)
 * **An inbound MLS is now rejected if its SBDH sender is not the SPID of the sending Service Provider.**
   The sender must be a valid `0242` SPIS participant identifier whose 6-digit Main ID matches the Main ID of the Seat ID in the subject `CN` of the sending AP certificate - e.g. an AP with the Seat ID `PFR000920` must not send an MLS as `0242:000077-mls`.
   Such an MLS is answered with an AS4 error and no database entry is created.
