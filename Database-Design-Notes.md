@@ -19,6 +19,7 @@ MySQL requires version 8.0 or later (for `FOR UPDATE SKIP LOCKED` support).
 | `inbound_transaction_archive` | Successfully completed inbound transactions |
 | `inbound_forwarding_attempt_archive` | Forwarding attempts belonging to archived inbound transactions |
 | `as4_duplicate_item` | Persistent record of incoming AS4 message IDs for duplicate detection (see [AS4 Duplicate Item](#as4-duplicate-item)) |
+| `ap_job_claim` | Claims of jobs that must run only once per period across all instances, e.g. the Peppol Reporting (since 0.15.0, see [Job Claim](#job-claim)) |
 
 ## Archival Policy
 
@@ -173,6 +174,36 @@ The `as4_duplicate_item` table backs phase4's `IAS4DuplicateManager`. Every inco
 | created_dt | timestamptz | no | When the message was first seen — used by retention/eviction |
 
 Retention is controlled by the existing phase4 setting `phase4.incoming.duplicate.disposal.minutes`. phase4's built-in `AS4DuplicateCleanupJob` periodically calls `IAS4DuplicateManager.evictAllItemsBefore(...)` which deletes rows older than the configured threshold.
+
+## Job Claim
+
+The `ap_job_claim` table (since 0.15.0, Flyway migration `V9`) makes sure that a job which must run only once per period is executed by only one instance of a multi-instance deployment. Currently the only job is the Peppol Reporting (job key `peppol-reporting`), see [Reporting Submission](Architecture-Overview#reporting-submission-since-v0150).
+
+| Field | Type | Nullable | Description |
+|-------|------|----------|-------------|
+| job_key | PK | no | The job, e.g. `peppol-reporting` |
+| period_key | PK | no | The period of the job, e.g. `2026-11` |
+| status | text | no | `claimed`, `done` or `failed` |
+| claim_token | text | no | Random UUID of the run that won the claim; only that run may finish the claim |
+| claimed_dt | timestamptz | no | When the claim was won |
+| lease_end_dt | timestamptz | no | After this, another run may take over a claim that is still `claimed` |
+| finished_dt | timestamptz | yes | When the claim was marked `done` or `failed` |
+
+A run claims a period like this (`IJobClaimManager.tryClaim`):
+
+- Without a row, it inserts one with the status `claimed`. When several instances insert at the same time, the primary key lets only one of them succeed; the others see the row of the winner.
+- An existing row is taken over with a conditional `UPDATE`, which sets a new claim token and lease. The condition is checked by the database, so only one of several concurrent runs gets 1 row affected:
+
+```sql
+UPDATE ap_job_claim
+   SET status = 'claimed', claim_token = ?, claimed_dt = :now, lease_end_dt = :leaseEnd, finished_dt = NULL
+ WHERE job_key = ? AND period_key = ?
+   AND (status = 'failed' OR (status = 'claimed' AND lease_end_dt <= :now) [OR status = 'done'])
+```
+
+The `status = 'done'` condition is only added when the caller forces a new run. A claim with an active lease is never taken over.
+
+The run finishes its claim with `UPDATE ... SET status = 'done' | 'failed' ... WHERE ... AND claim_token = ? AND status = 'claimed'`. A run whose claim was taken over in the meantime gets 0 rows affected and logs a warning. Rows are never deleted - there is one row per job and period.
 
 ## Multi-Instance Concurrency
 

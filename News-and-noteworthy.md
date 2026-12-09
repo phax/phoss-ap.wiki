@@ -1,6 +1,18 @@
 # Releases
 
 v0.15.0 - work in progress
+* **Fixed: the `RE` after a verification rejection and the `AB` after a permanent forwarding failure were lost if the instance stopped before sending them.**
+  Both are now persisted as outbound transactions before the worker pool sends them, so the retry scheduler sends them after `recovery.grace-period.in-flight` if the instance stops. For the `RE` this happens before the AS4 receipt is returned.
+  Every asynchronous MLS sending now claims the MLS first and sends nothing after the in-flight grace period, so it never runs in parallel to the retry scheduler. New API `IOutboundTransactionManager.claimForSending`.
+  Fixed: if creating an MLS failed with an exception (e.g. storing the MLS document), the MLS claim of the inbound transaction was not released, and every later MLS for it was refused.
+  Thanks to [@martinplank](https://github.com/martinplank) for the analysis and the implementation in [PR #143](https://github.com/phax/phoss-ap/pull/143).
+  See [Recovering an MLS that was not sent](Message-Level-Status#recovering-an-mls-that-was-not-sent-since-v0150) and [#142](https://github.com/phax/phoss-ap/issues/142)
+* **The Peppol Reporting is now sent only once in a multi-instance deployment.**
+  The scheduled TSR/EUSR run can stay enabled on all instances: each run first claims the reporting period in the new table `ap_job_claim` (Flyway migration `V9`), and only the instance that wins the claim creates and sends the reports.
+  The reporting items are now read only once for both reports.
+  The API `/api/reporting/do-peppol-reporting/{year}/{month}` uses the same claim: if the reports of the period were already sent, it answers `200` without sending them again, unless the new query parameter `force=true` is used; while another run is sending them, it answers `409`.
+  A claim of an instance that stopped during the run is taken over after the new property `peppol.reporting.claim.lease` (default `1h`, minimum `10m`).
+  See [Reporting Submission](Architecture-Overview#reporting-submission-since-v0150) and [#146](https://github.com/phax/phoss-ap/issues/146)
 * **Fixed: an outbound MLS was given up after `retry.sending.max-attempts`, or never.**
   An MLS got the retry budget of a business document, so with the defaults a short outage of the AP of C2 made it `permanently_failed` after about 9 minutes - an `RE` included.
   An MLS whose (default SPID) receiver is not registered in the SMP was instead retried forever, without any notification.

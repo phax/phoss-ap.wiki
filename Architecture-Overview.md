@@ -176,13 +176,17 @@ As an alternative, the archival and the cleanup scheduler can be enabled on one 
 
 The **retry scheduler always runs on every instance and deliberately cannot be disabled.** Besides the outbound and inbound retries, it runs the stale transaction recovery, the receive recovery, the re-verification of deferred documents and the MLS watchdog. Without it, nothing would recover the interrupted transactions of an instance, and a document stuck in `received` could not be finished at all - not even via the replay endpoint. A switch would only allow a setup without failover that puts MLS-1 of the Peppol Network Policy at risk, while the atomic claims already make it safe to run everywhere. Do not add such a switch.
 
-### Reporting Submission (Leader-Based)
+### Reporting Submission (since v0.15.0)
 
-Peppol reporting (TSR/EUSR) submission must happen exactly once per reporting period. This uses a leader-based approach controlled via configuration:
+Peppol reporting (TSR/EUSR) submission must happen exactly once per reporting period. Since v0.15.0 the scheduled run stays enabled on all instances, and the instances coordinate via a job claim in the `ap_job_claim` table (see [Job Claim](Database-Design-Notes#job-claim) and [#146](https://github.com/phax/phoss-ap/issues/146)):
 
-- **`peppol.reporting.schedule.enabled`**: When `true`, this instance submits Peppol reports on schedule. Default is `true`.
+- All instances trigger at the configured time and try to claim the reporting period (job key `peppol-reporting`, period key e.g. `2026-11`). The primary key of the claim lets only one of them succeed. The others log that the period is claimed by another run and do nothing.
+- The winner reads the reporting items once, creates, validates, stores and sends both the TSR and the EUSR, and marks the claim `done` - or `failed`, if one of the two reports could not be created or sent.
+- A `failed` claim is not retried automatically - the notification handlers are invoked as before. Use the [do-peppol-reporting API](API-Specification#get--create-validate-store-and-send-reports) to send the reports of the period again; it uses the same claim. The claim covers both reports, so a TSR that was sent successfully before the EUSR failed is sent a second time.
+- If the instance stops during the run, its claim stays `claimed`. Once `peppol.reporting.claim.lease` (default `1h`) has ended, another run may take it over.
+- The host name of the instance is logged when it wins, loses or takes over a claim.
 
-Exactly one instance should have this set to `true`. All other instances set it to `false`.
+**`peppol.reporting.schedule.enabled`** can still disable the scheduled run on an instance. Before v0.15.0 it had to be `true` on exactly one instance and `false` on all others.
 
 ### Circuit Breaker (Per-Instance, In-Memory)
 

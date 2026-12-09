@@ -546,12 +546,19 @@ Creates an EUSR (End User Statistics Report) for the provided year/month. Return
 
 Creates, validates, stores and sends both TSR and EUSR reports for the provided year/month in one call.
 
+Since v0.15.0 the call uses the same claim of the reporting period as the scheduled run, so that the reports are not sent twice in a multi-instance deployment - see [Reporting Submission](Architecture-Overview#reporting-submission-since-v0150). A period whose previous run failed is sent again.
+
 **Path parameters** (required):
 - `year` — The year (e.g., `2026`)
 - `month` — The month (e.g., `3`)
 
+**Query parameters** (optional):
+- `force` (boolean, default `false`, since v0.15.0) — When `true`, the reports are sent again even if they were already sent successfully for the period. It never overrides a run that is currently in progress.
+
 **Response**: Not a document, but a plain text status line (the content type is nevertheless declared as `application/xml`):
 - **200 OK** — Body `Done - check report storage`; the created reports are in the configured report storage
+- **200 OK** (since v0.15.0) — The reports of the period were already sent successfully and `force` is not set; nothing was sent. The body says so.
+- **409 Conflict** (since v0.15.0) — Another run is currently creating and sending the reports of the period; nothing was sent. The body says so.
 - **500 Internal Server Error** — Body `Error creating or sending Peppol Reports`
 
 ---

@@ -164,6 +164,14 @@ The 24 hours match MLS SPOG section 5.5: after that time C3 should contact the s
 
 A failure that is permanent anyway still ends the MLS immediately, as for a business document.
 
+### Recovering an MLS that was not sent (since v0.15.0)
+
+The `RE` of a verification rejection and the `AB` after a permanent forwarding failure are created on the calling thread: the MLS document is stored and its `mls_response` outbound transaction is inserted before the worker pool sends it. For the `RE` this happens before the AS4 receipt is returned to C2. If the instance stops before the sending, the MLS is a `pending` outbound transaction, which the retry scheduler marks as `recovering` and sends after `recovery.grace-period.in-flight` (default `30m`) - see [[Retry and Resilience Patterns]]. Before v0.15.0 the MLS was created and sent in one worker pool task, so it was lost if the instance stopped before that task ran, and C2 never learned of the rejection (PNP Rule MLS-3).
+
+Every sending of a created MLS (the `RE` and `AB` above, the `AP`/`AB` after a successful forwarding, the MLS watchdog and `POST /api/mls/send`) first claims the outbound transaction atomically: `UPDATE ... SET status='sending' WHERE id=? AND status IN ('pending','recovering') AND created_dt > ?`, with now minus `recovery.grace-period.in-flight` as the last parameter. A sending that waited in the worker pool beyond the grace period, or that finds the MLS already claimed by the retry scheduler, sends nothing and leaves it to the retry scheduler, so the two never send the same MLS in parallel.
+
+If creating the MLS fails with an exception - e.g. the MLS document cannot be stored or the outbound transaction cannot be inserted - the claim of the MLS slot is given back (see [Exactly one MLS per business document](#exactly-one-mls-per-business-document-since-v0130)) and `onUnexpectedException` is invoked.
+
 ### Sending flow
 
 ```mermaid
