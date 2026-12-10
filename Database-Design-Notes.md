@@ -19,7 +19,7 @@ MySQL requires version 8.0 or later (for `FOR UPDATE SKIP LOCKED` support).
 | `inbound_transaction_archive` | Successfully completed inbound transactions |
 | `inbound_forwarding_attempt_archive` | Forwarding attempts belonging to archived inbound transactions |
 | `as4_duplicate_item` | Persistent record of incoming AS4 message IDs for duplicate detection (see [AS4 Duplicate Item](#as4-duplicate-item)) |
-| `ap_job_claim` | Claims of jobs that must run only once per period across all instances, e.g. the Peppol Reporting (since 0.15.0, see [Job Claim](#job-claim)) |
+| `ap_claim` | Claims of work that must be done only once across all instances: the Peppol Reporting of a period and the SBDH duplicate detection (since 0.15.0, see [Claim](#claim)) |
 
 ## Archival Policy
 
@@ -175,35 +175,44 @@ The `as4_duplicate_item` table backs phase4's `IAS4DuplicateManager`. Every inco
 
 Retention is controlled by the existing phase4 setting `phase4.incoming.duplicate.disposal.minutes`. phase4's built-in `AS4DuplicateCleanupJob` periodically calls `IAS4DuplicateManager.evictAllItemsBefore(...)` which deletes rows older than the configured threshold.
 
-## Job Claim
+## Claim
 
-The `ap_job_claim` table (since 0.15.0, Flyway migration `V9`) makes sure that a job which must run only once per period is executed by only one instance of a multi-instance deployment. Currently the only job is the Peppol Reporting (job key `peppol-reporting`), see [Reporting Submission](Architecture-Overview#reporting-submission-since-v0150).
+The `ap_claim` table (since 0.15.0, Flyway migration `V9`) makes sure that work which must be done only once is done by only one instance of a multi-instance deployment. A claim is identified by its claim type and claim key:
+
+| Claim type | Claim key | Used for |
+|------------|-----------|----------|
+| `peppol-reporting` | The reporting period, e.g. `2026-11` | Creating and sending the Peppol Reports of a period, see [Reporting Submission](Architecture-Overview#reporting-submission-since-v0150) ([#146](https://github.com/phax/phoss-ap/issues/146)) |
+| `inbound-sbdh` | The SBDH Instance Identifier of a received document | The duplicate detection on the SBDH level, see [Duplicate Detection](Architecture-Overview#duplicate-detection) ([#147](https://github.com/phax/phoss-ap/issues/147)) |
 
 | Field | Type | Nullable | Description |
 |-------|------|----------|-------------|
-| job_key | PK | no | The job, e.g. `peppol-reporting` |
-| period_key | PK | no | The period of the job, e.g. `2026-11` |
+| claim_type | PK | no | The kind of work, e.g. `peppol-reporting` |
+| claim_key | PK | no | The item within the claim type, e.g. `2026-11` |
 | status | text | no | `claimed`, `done` or `failed` |
 | claim_token | text | no | Random UUID of the run that won the claim; only that run may finish the claim |
 | claimed_dt | timestamptz | no | When the claim was won |
 | lease_end_dt | timestamptz | no | After this, another run may take over a claim that is still `claimed` |
 | finished_dt | timestamptz | yes | When the claim was marked `done` or `failed` |
 
-A run claims a period like this (`IJobClaimManager.tryClaim`):
+A run claims an item like this (`IClaimManager.tryClaim`):
 
 - Without a row, it inserts one with the status `claimed`. When several instances insert at the same time, the primary key lets only one of them succeed; the others see the row of the winner.
 - An existing row is taken over with a conditional `UPDATE`, which sets a new claim token and lease. The condition is checked by the database, so only one of several concurrent runs gets 1 row affected:
 
 ```sql
-UPDATE ap_job_claim
+UPDATE ap_claim
    SET status = 'claimed', claim_token = ?, claimed_dt = :now, lease_end_dt = :leaseEnd, finished_dt = NULL
- WHERE job_key = ? AND period_key = ?
+ WHERE claim_type = ? AND claim_key = ?
    AND (status = 'failed' OR (status = 'claimed' AND lease_end_dt <= :now) [OR status = 'done'])
 ```
 
 The `status = 'done'` condition is only added when the caller forces a new run. A claim with an active lease is never taken over.
 
-The run finishes its claim with `UPDATE ... SET status = 'done' | 'failed' ... WHERE ... AND claim_token = ? AND status = 'claimed'`. A run whose claim was taken over in the meantime gets 0 rows affected and logs a warning. Rows are never deleted - there is one row per job and period.
+The run finishes its claim with `UPDATE ... SET status = 'done' | 'failed' ... WHERE ... AND claim_token = ? AND status = 'claimed'`. A run whose claim was taken over in the meantime gets 0 rows affected and logs a warning.
+
+The claims of the type `peppol-reporting` are never deleted - there is one row per reporting period. The claims of the type `inbound-sbdh` - one row per received document - are deleted once their `claimed_dt` is older than `duplicate.detection.sbdh.retention` (default `90d`), independent of their status, by the claim cleanup scheduler. It runs hourly on every instance and cannot be configured; the deletion is idempotent. The index `idx_ap_claim_type_claimed_dt` supports this deletion.
+
+Before the first release the table was called `ap_job_claim`, with the columns `job_key` and `period_key`. A development database that already applied the old `V9` must be repaired, e.g. by dropping `ap_job_claim` and removing the `V9` row from the Flyway history table.
 
 ## Multi-Instance Concurrency
 
@@ -229,7 +238,7 @@ On MySQL and MariaDB all date time columns are `DATETIME(6)` since v0.15.0 (Flyw
 
 The archival locks the live row with `SELECT ... FOR UPDATE SKIP LOCKED` inside its own transaction instead. This syntax is supported by both PostgreSQL (9.5+) and MySQL (8.0+). On DB2 the AP uses `SELECT ... FOR UPDATE WITH RS SKIP LOCKED DATA` since v0.15.0: with its default isolation level "cursor stability" DB2 releases the lock of a row as soon as the cursor leaves it, so without "read stability" (`WITH RS`) the lock was not held until the end of the transaction and two instances could process the same row. See [Work Distribution across Instances](Architecture-Overview#work-distribution-across-instances) for all schedulers.
 
-Duplicate detection is protected by unique constraints on `as4_message_id` and `sbdh_instance_id` — concurrent inserts from different instances are safely handled by the database.
+Duplicate detection is protected by the primary key of `as4_duplicate_item` on the AS4 level, and by the claims of the type `inbound-sbdh` in `ap_claim` on the SBDH level (since 0.15.0). The transaction tables have no unique constraints on `as4_message_id` and `sbdh_instance_id`, because `store_and_flag` stores duplicates.
 
 ## Open Considerations
 

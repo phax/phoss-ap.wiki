@@ -1,6 +1,12 @@
 # Releases
 
 v0.15.0 - work in progress
+* **Fixed: in a multi-instance deployment, a duplicate on the SBDH level was not detected if it was received by two instances at the same time.**
+  The check only looked for an existing inbound transaction, so both instances stored the document, even with `duplicate.detection.sbdh.mode=reject`.
+  Now the receiving instance first claims the SBDH Instance Identifier in the table `ap_claim`, and only one of several concurrent receivers wins. The claim is released if the document is not stored, so that C2 can send it again.
+  The claims are deleted after the new property `duplicate.detection.sbdh.retention` (default `90d`) by a new claim cleanup scheduler that runs hourly on every instance. Within that time, a duplicate is detected even if the first transaction was already archived.
+  The job claim API of [#146](https://github.com/phax/phoss-ap/issues/146) was renamed before its first release: `IJobClaimManager` is now `IClaimManager`, `JobClaimResult` is `ClaimResult`, `EJobClaimStatus` is `EClaimStatus`, `APJdbcMetaManager.getJobClaimMgr ()` is `getClaimMgr ()`, and the table `ap_job_claim` with the columns `job_key` and `period_key` is now `ap_claim` with `claim_type` and `claim_key`. `IClaimManager` has the new method `deleteAllClaimedBefore`.
+  See [Duplicate Detection](Architecture-Overview#duplicate-detection) and [#147](https://github.com/phax/phoss-ap/issues/147)
 * **The MLS of a received document can now be followed via the API.**
   The response of `POST /api/mls/send` contains the new fields `mlsOutboundTransactionID` and `mlsSbdhInstanceID` of the created MLS, so the Receiver Backend can poll `GET /api/outbound/status/{sbdhInstanceID}` until the MLS reaches a final state.
   The inbound transaction responses (e.g. `GET /api/inbound/status/{sbdhInstanceID}`, `GET /api/mls/missing`) and the JSON metadata of the forwarders contain the new field `mlsOutboundTransactionID`.
@@ -13,7 +19,7 @@ v0.15.0 - work in progress
   Thanks to [@martinplank](https://github.com/martinplank) for the analysis and the implementation in [PR #143](https://github.com/phax/phoss-ap/pull/143).
   See [Recovering an MLS that was not sent](Message-Level-Status#recovering-an-mls-that-was-not-sent-since-v0150) and [#142](https://github.com/phax/phoss-ap/issues/142)
 * **The Peppol Reporting is now sent only once in a multi-instance deployment.**
-  The scheduled TSR/EUSR run can stay enabled on all instances: each run first claims the reporting period in the new table `ap_job_claim` (Flyway migration `V9`), and only the instance that wins the claim creates and sends the reports.
+  The scheduled TSR/EUSR run can stay enabled on all instances: each run first claims the reporting period in the new table `ap_claim` (Flyway migration `V9`), and only the instance that wins the claim creates and sends the reports.
   The reporting items are now read only once for both reports.
   The API `/api/reporting/do-peppol-reporting/{year}/{month}` uses the same claim: if the reports of the period were already sent, it answers `200` without sending them again, unless the new query parameter `force=true` is used; while another run is sending them, it answers `409`.
   A claim of an instance that stopped during the run is taken over after the new property `peppol.reporting.claim.lease` (default `1h`, minimum `10m`).

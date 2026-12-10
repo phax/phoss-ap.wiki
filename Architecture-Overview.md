@@ -107,6 +107,14 @@ Each level is tracked independently in the database. The behavior on detection i
 
 AS4 Message ID duplicate detection is backed by the `as4_duplicate_item` table (phase4's `IAS4DuplicateManager` JDBC implementation). This means duplicate state survives restarts and is shared across multiple AP instances pointing at the same database. Retention is governed by `phase4.incoming.duplicate.disposal.minutes`, enforced by phase4's built-in cleanup job.
 
+SBDH Instance Identifier duplicate detection is backed by claims of the type `inbound-sbdh` in the `ap_claim` table (since v0.15.0, see [Claim](Database-Design-Notes#claim) and [#147](https://github.com/phax/phoss-ap/issues/147)). Before v0.15.0 it only checked the existing inbound transactions, so the same document received by two instances at the same time was stored twice even in `reject` mode.
+
+- Right after the AS4 level check, the receiving instance claims the SBDH Instance Identifier with a lease of 10 minutes. Only one of several concurrent receivers wins the claim; the others treat the document as a duplicate.
+- The claim is marked `done` as soon as the inbound transaction is created - before the verification and the forwarding. A later document with the same SBDH Instance Identifier finds the `done` claim and is a duplicate.
+- If the document is not stored (e.g. rejected by a check, or the storage failed), the claim is marked `failed`, so that C2 can send the document again. If the instance stops while receiving, the lease ends and the document can be received again.
+- The existing inbound transactions are still checked as well, for documents received before v0.15.0 and after their claims were deleted.
+- The claims are deleted after `duplicate.detection.sbdh.retention` (default `90d`) by the claim cleanup scheduler, which runs hourly on every instance and cannot be configured. Within that time an SBDH Instance Identifier is recognised even if its transaction was already archived or cleaned up.
+
 ## Peppol Message Level Status (MLS)
 
 MLS is an asynchronous response mechanism defined by Peppol that allows the receiving AP (C3) to inform the sending AP (C2) about the processing outcome of a received document.
@@ -167,7 +175,7 @@ All DB-based schedulers run on every instance, without leader election. The `SEL
 - **Deferred verification**: there is no in-flight status for a re-verification, so `claimForVerificationRetry` moves `next_retry_dt` to now + `verification.deferred.retry-interval` and leaves the status unchanged (a lease). If the claiming instance dies, another instance picks the document up once the lease has ended. The lease must therefore be longer than a re-verification takes.
 - **MLS watchdog**: `claimMlsResponseCode` lets only one instance record the fallback response code.
 - **Archival scheduler**: the archival transaction first locks the live row with `SELECT ... FOR UPDATE SKIP LOCKED` (supported by PostgreSQL and MySQL 8.0+) and only then copies it to the archive table and deletes it. The lock is only taken if the row still fulfils the criteria of the candidate selection, because it may have changed since - e.g. by a replay, or by a released MLS claim. A row that is already archived, no longer eligible, or locked by the archival of another instance, is skipped without waiting - `archiveOutboundTransaction` / `archiveInboundTransaction` return `FAILURE` and the transaction is not counted as archived.
-- **Duplicate detection**: Protected by unique constraints on `as4_message_id` and `sbdh_instance_id`. Concurrent inserts are safe — the second insert fails and is handled gracefully.
+- **Duplicate detection**: On the AS4 level, the primary key of `as4_duplicate_item` lets only one instance register an AS4 Message ID. On the SBDH level, the claim of the SBDH Instance Identifier in `ap_claim` lets only one instance store a document (since v0.15.0, see [Duplicate Detection](Architecture-Overview#duplicate-detection)). The transaction tables themselves have no unique constraints on these columns, because `store_and_flag` stores duplicates.
 - **MLS correlation**: DB-based lookup by SBDH Instance Identifier. No instance-affinity required.
 
 #### Running the Schedulers on a Single Instance
@@ -178,13 +186,13 @@ The **retry scheduler always runs on every instance and deliberately cannot be d
 
 ### Reporting Submission (since v0.15.0)
 
-Peppol reporting (TSR/EUSR) submission must happen exactly once per reporting period. Since v0.15.0 the scheduled run stays enabled on all instances, and the instances coordinate via a job claim in the `ap_job_claim` table (see [Job Claim](Database-Design-Notes#job-claim) and [#146](https://github.com/phax/phoss-ap/issues/146)):
+Peppol reporting (TSR/EUSR) submission must happen exactly once per reporting period. Since v0.15.0 the scheduled run stays enabled on all instances, and the instances coordinate via a claim in the `ap_claim` table (see [Claim](Database-Design-Notes#claim) and [#146](https://github.com/phax/phoss-ap/issues/146)):
 
-- All instances trigger at the configured time and try to claim the reporting period (job key `peppol-reporting`, period key e.g. `2026-11`). The primary key of the claim lets only one of them succeed. The others log that the period is claimed by another run and do nothing.
+- All instances trigger at the configured time and try to claim the reporting period (claim type `peppol-reporting`, claim key e.g. `2026-11`). The primary key of the claim lets only one of them succeed. The others log that the reports are currently sent by another run and do nothing.
 - The winner reads the reporting items once, creates, validates, stores and sends both the TSR and the EUSR, and marks the claim `done` - or `failed`, if one of the two reports could not be created or sent.
 - A `failed` claim is not retried automatically - the notification handlers are invoked as before. Use the [do-peppol-reporting API](API-Specification#get--create-validate-store-and-send-reports) to send the reports of the period again; it uses the same claim. The claim covers both reports, so a TSR that was sent successfully before the EUSR failed is sent a second time.
 - If the instance stops during the run, its claim stays `claimed`. Once `peppol.reporting.claim.lease` (default `1h`) has ended, another run may take it over.
-- The host name of the instance is logged when it wins, loses or takes over a claim.
+- The host name of the instance is logged when it takes over a claim; the other claim outcomes are logged at debug level.
 
 **`peppol.reporting.schedule.enabled`** can still disable the scheduled run on an instance. Before v0.15.0 it had to be `true` on exactly one instance and `false` on all others.
 
