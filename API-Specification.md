@@ -284,6 +284,26 @@ Returns all outbound transactions that are not yet in a final state.
 
 This includes transactions with status: `pending`, `sending`, `failed` (awaiting retry). It excludes `rejected`, `sent`, and `permanently_failed`.
 
+### GET — Query Outbound Transaction Status by Internal ID (since v0.15.0)
+
+**Path**: `/api/outbound/status-by-id/{transactionID}`
+
+Returns the current status of a specific outbound transaction, identified by the internal transaction ID assigned by the AP instead of the SBDH Instance Identifier.
+The main use is to follow the MLS of a received document via the `mlsOutboundTransactionID` of the [inbound status](API-Specification#get--query-inbound-transaction-status) - including an MLS that the AP created on its own (e.g. an `AB` after the forwarding failed permanently).
+See [#108](https://github.com/phax/phoss-ap/issues/108).
+
+**Parameters**:
+- `transactionID` — The internal ID of the outbound transaction
+
+**Query parameters** (optional):
+- `includeArchive` (boolean, default `false`) — When `true`, the `outbound_transaction_archive` table is consulted if the transaction is no longer present in the active table.
+
+**Response**: Same as [Query Outbound Transaction Status](API-Specification#get--query-outbound-transaction-status).
+
+**Status codes**:
+- **200 OK** — Transaction found
+- **404 Not Found** — No outbound transaction with the given ID; empty body
+
 ---
 
 ## Inbound APIs
@@ -302,6 +322,7 @@ Triggers the creation of a Peppol Reporting record for a previously received inb
 - `transactionID` — Internal ID of the inbound transaction
 - `status` — Always `updated`
 - `message` — `C4 country code set to '<code>'`
+- `mlsOutboundTransactionID`, `mlsSbdhInstanceID` — Always `null` here; only filled by [`/api/mls/send`](API-Specification#post--trigger-the-mls-of-an-inbound-transaction-since-v0130). Since 0.15.0.
 
 **Status codes**:
 - **200 OK** — Country code stored and reporting record created
@@ -350,6 +371,7 @@ Returns the current status of a specific inbound transaction. By default only th
 - `duplicateAS4` — Duplicate detected on AS4 Message ID level
 - `duplicateSBDH` — Duplicate detected on SBDH Instance Identifier level
 - `mlsResponseCode` — MLS response code sent or to be sent (RE, AP, AB, null if not yet determined)
+- `mlsOutboundTransactionID` — Internal ID of the outbound MLS transaction that answers this document; null if no MLS was created (yet), or if the MLS was only recorded and not sent (`FAILURE_ONLY`). Use [status by ID](API-Specification#get--query-outbound-transaction-status-by-internal-id-since-v0150) to follow it. Since 0.15.0.
 - `verificationResult` — Verdict of the inbound document verification (`passed`, `rejected`, `unverified`; null if not verified yet). Deliberately independent of `status`, so it also survives a forwarding. Since 0.12.0.
 - `verificationDetails` — The findings of the verification as a JSON array string, each element a `VerificationIssue` (`level`, `type`, `code`, `location`, `description`) — the same shape the outbound submit API returns. `null` if the verifier provided no individual findings. On a passed verification these are warnings. Since 0.12.0.
 - `closedDT` — When an operator closed this failed transaction as handled via [close](API-Specification#post--close-failed-inbound-transaction-since-v0150); null if it was not closed. Since 0.15.0.
@@ -358,7 +380,7 @@ Returns the current status of a specific inbound transaction. By default only th
 Note the naming of `ID`, `AS4MessageID`, `duplicateAS4` and `duplicateSBDH`: the JSON property names are derived from the JavaBean getters, so a name starting with two upper case letters is left untouched, and the `is` prefix of a boolean getter is not part of the name.
 The JSON metadata sidecar files written by the filesystem, SFTP and S3 forwarders contain the same data, but use `id`, `as4MessageID`, `isDuplicateAS4` and `isDuplicateSBDH` instead, and omit all fields without a value.
 
-Data stored on the transaction but **not** contained in this response: phase4 Incoming ID, AS4 timestamp, document size, document hash, C1 country code, `MLS_TO` target, MLS type, the ID of the MLS outbound transaction and the individual forwarding attempts.
+Data stored on the transaction but **not** contained in this response: phase4 Incoming ID, AS4 timestamp, document size, document hash, C1 country code, `MLS_TO` target, MLS type and the individual forwarding attempts.
 
 ### GET — List Inbound Transactions In Processing
 
@@ -449,6 +471,8 @@ Rejection example:
 - `transactionID` — Internal ID of the **inbound** transaction
 - `status` — Machine-readable outcome keyword, see below
 - `message` — Human-readable description; for `sent` it names the created **outbound** MLS transaction ID
+- `mlsOutboundTransactionID` — Internal ID of the created **outbound** MLS transaction; only for `sent`, otherwise `null`. Since 0.15.0.
+- `mlsSbdhInstanceID` — SBDH Instance Identifier of the created **outbound** MLS transaction; only for `sent`, otherwise `null`. Use it with [`GET /api/outbound/status/{sbdhInstanceID}`](API-Specification#get--query-outbound-transaction-status) to poll the MLS until it reaches a final state. Since 0.15.0.
 
 **Status codes**:
 - **200 OK**, `status` = `sent` — The MLS was created, `mls_response_code` and `mls_outbound_transaction_id` were stored on the inbound transaction, and the outbound transaction was handed to the sender.
@@ -461,7 +485,7 @@ Rejection example:
 - **503 Service Unavailable**, `status` = `disabled` — `mls.sending.enabled=false`.
 
 **Notes**:
-- The endpoint returns as soon as the outbound MLS transaction is persisted. The AS4 transmission and its retries happen in the background through the normal outbound path, so a `200` means "the MLS was created and queued", not "C2 received it". Track the outbound transaction ID from the message to follow the actual sending.
+- The endpoint returns as soon as the outbound MLS transaction is persisted. The AS4 transmission and its retries happen in the background through the normal outbound path, so a `200` means "the MLS was created and queued", not "C2 received it". Poll the outbound MLS transaction via `mlsSbdhInstanceID` (or `mlsOutboundTransactionID`) to follow the actual sending.
 - The lookup deliberately does **not** include the archive table — an archived transaction is done.
 - Idempotency is enforced by an **atomic claim** of the `mls_response_code`: the first writer wins and every later one is answered with `409` and sends nothing. That also covers two concurrent calls for the same document, and the race against the MLS watchdog — a check of the current response code alone could not.
 - Only a transaction in the status `forwarded` is accepted. The Receiver Backend can only have an outcome for a document that actually reached it, and a report for a transaction whose forwarding is still being retried would contradict the automatic `AB` that the exhausted retries send.

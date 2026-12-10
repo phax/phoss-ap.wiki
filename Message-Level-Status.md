@@ -391,7 +391,9 @@ MLS-related fields are also returned on existing transaction status endpoints:
 | Method | Path | MLS fields |
 |--------|------|------------|
 | GET | `/api/outbound/status/{sbdhInstanceID}` | `mlsStatus`, `mlsType` (since v0.15.0) |
-| GET | `/api/inbound/status/{sbdhInstanceID}` | `mlsTo`, `mlsType`, `mlsResponseCode`, `mlsOutboundTransactionID` |
+| GET | `/api/outbound/status-by-id/{transactionID}` | Same as above, looked up by the internal transaction ID - e.g. the `mlsOutboundTransactionID` of an inbound transaction (since v0.15.0) |
+| GET | `/api/inbound/status/{sbdhInstanceID}` | `mlsResponseCode`, `mlsOutboundTransactionID` (since v0.15.0) |
+| POST | `/api/mls/send` | `mlsOutboundTransactionID`, `mlsSbdhInstanceID` of the created MLS (since v0.15.0) |
 
 ## Database Fields
 

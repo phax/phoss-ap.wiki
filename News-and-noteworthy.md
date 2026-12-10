@@ -1,6 +1,11 @@
 # Releases
 
 v0.15.0 - work in progress
+* **The MLS of a received document can now be followed via the API.**
+  The response of `POST /api/mls/send` contains the new fields `mlsOutboundTransactionID` and `mlsSbdhInstanceID` of the created MLS, so the Receiver Backend can poll `GET /api/outbound/status/{sbdhInstanceID}` until the MLS reaches a final state.
+  The inbound transaction responses (e.g. `GET /api/inbound/status/{sbdhInstanceID}`, `GET /api/mls/missing`) and the JSON metadata of the forwarders contain the new field `mlsOutboundTransactionID`.
+  New API `GET /api/outbound/status-by-id/{transactionID}` to query an outbound transaction by its internal ID, e.g. an MLS that the AP created on its own.
+  See [GET — Query Outbound Transaction Status by Internal ID](API-Specification#get--query-outbound-transaction-status-by-internal-id-since-v0150) and [#108](https://github.com/phax/phoss-ap/issues/108)
 * **Fixed: the `RE` after a verification rejection and the `AB` after a permanent forwarding failure were lost if the instance stopped before sending them.**
   Both are now persisted as outbound transactions before the worker pool sends them, so the retry scheduler sends them after `recovery.grace-period.in-flight` if the instance stops. For the `RE` this happens before the AS4 receipt is returned.
   Every asynchronous MLS sending now claims the MLS first and sends nothing after the in-flight grace period, so it never runs in parallel to the retry scheduler. New API `IOutboundTransactionManager.claimForSending`.
