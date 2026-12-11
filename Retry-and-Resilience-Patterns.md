@@ -85,6 +85,14 @@ With `mls.sending.trigger=api` the positive MLS of a successfully forwarded docu
 
 Because the check runs inside the existing cycle, the effective delay is up to one `retry.scheduler.interval` longer than the configured timeout.
 
+## Missing MLS Check (since v0.15.0)
+
+The same scheduler cycle also checks the sending side: a sent business document whose MLS did not arrive within `mls.reception.timeout` (default `25m`) triggers `onOutboundMlsMissing()` once.
+
+- Selection: `transaction_type = business_document AND status = sent AND mls_status = pending AND mls_to IS NULL AND completed_dt < NOW() - mls.reception.timeout`, excluding `mls_type = FAILURE_ONLY` (and, if `mls.type=FAILURE_ONLY`, the transactions without an own MLS type), and excluding transactions with an `outbound-mls-missing` claim in `ap_claim` that is `done` or `claimed` with an active lease. Batched by `retry.scheduler.batch-size`, oldest first.
+- Each transaction is claimed before the notification; only the winner notifies and marks the claim `done`. If the notification fails, the claim is marked `failed` and the next cycle tries again.
+- Nothing is retried or sent - it is a notification only. See [Missing MLS of a sent document](Message-Level-Status#missing-mls-of-a-sent-document-since-v0150).
+
 ### Manual Replay (since 0.11.0)
 
 Once the automatic retries are exhausted (status `permanently_failed`), forwarding can be re-triggered manually via `POST /api/ops/inbound/{sbdhInstanceID}/replay`. The replay runs through the same forwarding pipeline as a scheduled retry — including circuit breaker, attempt recording and notification handlers — and is not restricted to failed transactions, so it can also re-deliver an already forwarded document. Since v0.14.0 it sends the positive MLS after a successful forwarding if C2 was not answered yet, claims the transaction atomically, and rejects archived, not yet verified and currently forwarded transactions with 409. See [[API Specification]].

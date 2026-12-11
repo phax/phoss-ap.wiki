@@ -183,6 +183,7 @@ The `ap_claim` table (since 0.15.0, Flyway migration `V9`) makes sure that work 
 |------------|-----------|----------|
 | `peppol-reporting` | The reporting period, e.g. `2026-11` | Creating and sending the Peppol Reports of a period, see [Reporting Submission](Architecture-Overview#reporting-submission-since-v0150) ([#146](https://github.com/phax/phoss-ap/issues/146)) |
 | `inbound-sbdh` | The SBDH Instance Identifier of a received document | The duplicate detection on the SBDH level, see [Duplicate Detection](Architecture-Overview#duplicate-detection) ([#147](https://github.com/phax/phoss-ap/issues/147)) |
+| `outbound-mls-missing` | The ID of a sent outbound transaction | The notification that no MLS was received in time, see [Missing MLS of a sent document](Message-Level-Status#missing-mls-of-a-sent-document-since-v0150) ([#129](https://github.com/phax/phoss-ap/issues/129)) |
 
 | Field | Type | Nullable | Description |
 |-------|------|----------|-------------|
@@ -210,7 +211,7 @@ The `status = 'done'` condition is only added when the caller forces a new run. 
 
 The run finishes its claim with `UPDATE ... SET status = 'done' | 'failed' ... WHERE ... AND claim_token = ? AND status = 'claimed'`. A run whose claim was taken over in the meantime gets 0 rows affected and logs a warning.
 
-The claims of the type `peppol-reporting` are never deleted - there is one row per reporting period. The claims of the type `inbound-sbdh` - one row per received document - are deleted once their `claimed_dt` is older than `duplicate.detection.sbdh.retention` (default `90d`), independent of their status, by the claim cleanup scheduler. It runs hourly on every instance and cannot be configured; the deletion is idempotent. The index `idx_ap_claim_type_claimed_dt` supports this deletion.
+The claims of the type `peppol-reporting` are never deleted - there is one row per reporting period. The claims of the type `inbound-sbdh` - one row per received document - are deleted once their `claimed_dt` is older than `duplicate.detection.sbdh.retention` (default `90d`), independent of their status, by the claim cleanup scheduler. It runs hourly on every instance and cannot be configured; the deletion is idempotent. The index `idx_ap_claim_type_claimed_dt` supports this deletion. The claims of the type `outbound-mls-missing` are deleted in the same database transaction that archives their outbound transaction; the candidate selection of the check skips the transactions with a claim that is `done` or `claimed` with an active lease.
 
 Before the first release the table was called `ap_job_claim`, with the columns `job_key` and `period_key`. A development database that already applied the old `V9` must be repaired, e.g. by dropping `ap_job_claim` and removing the `V9` row from the Flyway history table.
 

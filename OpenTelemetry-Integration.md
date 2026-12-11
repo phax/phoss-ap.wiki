@@ -109,6 +109,7 @@ All metrics use the `phoss.ap.*` namespace. Metric names follow OpenTelemetry se
 | `phoss.ap.inbound.forwarding.errors` | counter | `{attempt}` | Inbound forwarding attempts that failed (transient or permanent) |
 | `phoss.ap.inbound.forwarding.permanent_failures` | counter | `{transaction}` | Inbound transactions that exhausted all forwarding retries |
 | `phoss.ap.outbound.sending.permanent_failures` | counter | `{transaction}` | Outbound transactions that exhausted all sending retries |
+| `phoss.ap.outbound.mls.missing` | counter | `{transaction}` | Sent outbound documents without an MLS received within `mls.reception.timeout` (since v0.15.0) |
 | `phoss.ap.reporting.failures` | counter | `{report}` | Peppol Reporting (TSR/EUSR) failures |
 | `phoss.ap.unexpected_exceptions` | counter | `{exception}` | Unexpected exceptions not covered by a more specific counter |
 | `phoss.ap.circuit_breaker.rejections` | counter | `{call}` | Calls rejected by a circuit breaker, i.e. an SMP lookup, an AS4 sending or a forwarding that was not even attempted (since v0.13.0, attributes: `phoss.ap.circuit_breaker.key`, `phoss.ap.circuit_breaker.state`) |

@@ -500,6 +500,22 @@ Returns all inbound business document transactions for which no MLS response has
 
 Useful for monitoring whether all received business documents have been properly acknowledged via MLS.
 
+### GET — List Sent Outbound Transactions Missing MLS (since v0.15.0)
+
+**Path**: `/api/mls/missing-outbound`
+
+The counterpart of `/api/mls/missing` for the sending side. Returns all successfully sent outbound business documents for which no MLS was received yet (`mls_status` `pending`), oldest first. Not contained are documents with the MLS type `FAILURE_ONLY`, for which no MLS is the regular outcome, and documents with a custom `MLS_TO`, whose MLS is not necessarily sent to this AP.
+
+**Query parameters**:
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `overdue` | `false` | `true` to only return the documents sent longer than `mls.reception.timeout` ago. If that check is disabled (`0s`), all are returned. |
+
+**Response**: List of outbound transactions (same fields as the outbound status response).
+
+The AP also notifies on its own when an MLS is overdue - see [Missing MLS of a sent document](Message-Level-Status#missing-mls-of-a-sent-document-since-v0150).
+
 ### GET — MLS-1 SLA Report (Receiving Side)
 
 **Path**: `/api/mls/sla/mls1`

@@ -335,6 +335,16 @@ Tracked on outbound business document transactions as `mls_status`:
 | `received_re` | MLS response received with code RE (Rejection) |
 | `not_applicable` | MLS is not expected for this transaction (e.g., MLS response transactions themselves) |
 
+### Missing MLS of a sent document (since v0.15.0)
+
+A business document that was sent successfully keeps the `mls_status` `pending` until its MLS arrives. If no MLS arrives within `mls.reception.timeout` (default `25m`, the threshold of SLR MLS-2) after the document was sent, the retry scheduler calls `onOutboundMlsMissing()` of all notification handlers - once per transaction.
+
+- The timeout is measured from `completed_dt`, the moment the sending was completed. The check runs in the retry scheduler cycle, so the effective delay is up to one `retry.scheduler.interval` longer.
+- Not checked are documents with the MLS type `FAILURE_ONLY` - C3 only sends an MLS for a rejection, so no MLS is the regular outcome - and documents with a custom `MLS_TO`, whose MLS is sent to that receiver and not necessarily to this AP. For a document without its own MLS type, the configured `mls.type` applies.
+- "Once" holds across instances: before notifying, an instance claims the transaction in `ap_claim` with the claim type `outbound-mls-missing`. A claim that failed or whose lease expired is taken over in a later cycle; a finished one is never notified again. The claim is deleted together with the archival of the outbound transaction (see [Claim](Database-Design-Notes#claim)).
+- An MLS that arrives after the notification is processed as usual - there is no second notification.
+- `mls.reception.timeout=0s` disables the check. `GET /api/mls/missing-outbound` lists the documents still waiting for their MLS independent of it.
+
 ## SLR Compliance (MLS Timing Requirements)
 
 The Peppol Network Policy defines Service Level Requirements (SLRs) for MLS timing, measured monthly for payloads smaller than 10 MB.
@@ -383,6 +393,7 @@ All MLS-related API endpoints. Full details in [[API Specification]].
 |--------|------|-------------|
 | POST | `/api/mls/send` | Trigger the MLS of an inbound transaction from the Receiver Backend (since v0.13.0) |
 | GET | `/api/mls/missing` | List inbound transactions that have not yet received an MLS response |
+| GET | `/api/mls/missing-outbound` | List sent outbound business documents still waiting for their MLS (since v0.15.0) |
 | GET | `/api/mls/sla/mls1` | MLS-1 SLR compliance report (C3 side: M2 - M1) |
 | GET | `/api/mls/sla/mls2` | MLS-2 SLR compliance report (C2 side: M3 - M1) |
 
@@ -435,6 +446,7 @@ All MLS configuration properties. See [Configuration Properties](Configuration-P
 | `mls.sending.trigger` | `auto` | What triggers the positive MLS of a successfully forwarded document: `auto` (immediately after the forwarding) or `api` (only when the Receiver Backend calls `POST /api/mls/send`). Since v0.13.0. |
 | `mls.sending.api.timeout` | `5m` | Only with `trigger=api`: after this duration without a reported status, the watchdog sends the fallback MLS. Since v0.13.0. |
 | `mls.sending.api.timeout.code` | `AB` | The response code of that fallback MLS — `AB` or `AP`. Since v0.13.0. |
+| `mls.reception.timeout` | `25m` | If no MLS was received for a sent business document within this duration, `onOutboundMlsMissing()` is called once. `0s` disables the check. Since v0.15.0. |
 
 ## Notifications and lifecycle events
 
@@ -464,6 +476,7 @@ Failure side — `IAPNotificationHandlerSPI`:
 | Event | Method | When |
 |-------|--------|------|
 | MLS correlation error | `onInboundMLSCorrelationError()` | An inbound MLS response cannot be correlated to any outbound business document (no matching SBDH Instance ID found) |
+| MLS of a sent document missing (since v0.15.0) | `onOutboundMlsMissing()` | No MLS was received for a sent business document within `mls.reception.timeout`, see [Missing MLS of a sent document](#missing-mls-of-a-sent-document-since-v0150). It carries the `IOutboundTransaction` and the configured timeout; the OpenTelemetry metrics handler increments `phoss.ap.outbound.mls.missing` |
 | Special MLS_TO not reachable (since v0.11.0) | `onSpecialMlsToNotReachable()` | An outbound MLS could not be delivered to a custom `MLS_TO` receiver because it was not resolvable via SMP, and sending falls back to the default SPID receiver (see [SMP lookup fallback](#smp-lookup-fallback-since-v0110)) |
 
 The `onSpecialMlsToNotReachable()` callback carries:

@@ -18,6 +18,7 @@ directory* that the AP adds to its classpath on startup.
 * [How it works](#how)
 * [Available extension points](#spis)
 * [Startup checks](#startup-checks)
+* [Breaking SPI changes in 0.15.0](#breaking-0150)
 * [Breaking SPI changes in 0.14.0](#breaking-0140)
 * [Breaking SPI changes in 0.12.0](#breaking-0120)
 * [Writing an extension](#writing)
@@ -70,7 +71,7 @@ All of the following are `java.util.ServiceLoader` SPIs defined in the `phoss-ap
 | SPI interface | Purpose | Cardinality |
 |---------------|---------|-------------|
 | `IAPLifecycleEventSPI` | Receive **success/lifecycle** callbacks — document received / forwarded / sent, reporting success, MLS correlation, scheduler cycle completions. `onInboundDocumentForwarded ()` also carries the `EVerificationResult` of the document *(since 0.12.0)*. `onOutboundDocumentSent ()` and `onInboundMLSCorrelated ()` carry the `IOutboundTransaction` incl. its custom fields *(since 0.14.0)*. | Many |
-| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, deferred verifications (`onInboundVerificationDeferred()`, since 0.12.0), duplicate rejection, MLS correlation error, MLS_TO fallback, permanent send/forward failures, unexpected exceptions. `onInboundVerificationRejection ()` also carries the `MlsOutcome` of the rejection *(since 0.12.0)*. `onOutboundPermanentSendingFailure ()` carries the `IOutboundTransaction` incl. its custom fields *(since 0.14.0)*. | Many |
+| `IAPNotificationHandlerSPI` | Receive **failure** callbacks — verification rejections, deferred verifications (`onInboundVerificationDeferred()`, since 0.12.0), duplicate rejection, MLS correlation error, MLS_TO fallback, permanent send/forward failures, unexpected exceptions. `onInboundVerificationRejection ()` also carries the `MlsOutcome` of the rejection *(since 0.12.0)*. `onOutboundPermanentSendingFailure ()` carries the `IOutboundTransaction` incl. its custom fields *(since 0.14.0)*. `onOutboundMlsMissing ()` is called once when no MLS was received for a sent document within `mls.reception.timeout` *(since 0.15.0)*. | Many |
 | `IInboundDocumentVerifierSPI` | Optional verification of an inbound document. All registered verifiers must pass for the document to be accepted. Returns a `VerificationOutcome` — `passed ()`, `rejected (...)` or `serviceUnavailable (...)`; the latter is never an implicit rejection, it is handled per `verification.verifier-fail-mode`. `getVerifierName ()` (default: the local class name) names the verifier in logs, error details and MLS responses. The verifiers are invoked ascending by `getPriority ()` (default `0`, the bundled phorm verifier uses `100`) and by `getID ()` for the same priority; the first rejection stops the verification. *Return type and name method since 0.12.0, priority since 0.14.0.* | Many (all must pass) |
 | `IOutboundDocumentVerifierSPI` | Optional verification of an outbound document before sending. All registered verifiers must pass. They are invoked in the same order as the inbound verifiers. | Many (all must pass) |
 | `IPeppolReceiverCheckSPI` | Decide whether this AP services a given receiver participant. If not, the inbound AS4 message is rejected before database storage. | Many |
@@ -132,6 +133,18 @@ public final class MyStartupCheckSPI implements IAPStartupCheckSPI
   }
 }
 ```
+
+# <a name="breaking-0150"></a>Breaking SPI changes in 0.15.0
+
+Version 0.15.0 adds a callback for a sent document whose MLS did not arrive in time (issue
+[#129](https://github.com/phax/phoss-ap/issues/129)). **Every external implementation must
+implement it**, or it will no longer compile against `phoss-ap-api` 0.15.0.
+
+| Interface | New method |
+|-----------|------------|
+| `IAPNotificationHandlerSPI` | `onOutboundMlsMissing (IOutboundTransaction, Duration aTimeout)` |
+
+See [Missing MLS of a sent document](Message-Level-Status#missing-mls-of-a-sent-document-since-v0150).
 
 # <a name="breaking-0140"></a>Breaking SPI changes in 0.14.0
 

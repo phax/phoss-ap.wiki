@@ -1,6 +1,13 @@
 # Releases
 
 v0.15.0 - work in progress
+* **The AP now notifies when no MLS is received for a sent document.**
+  If no MLS arrives for a successfully sent business document within the new property `mls.reception.timeout` (default `25m`, the MLS-2 SLA of the Peppol Network Policy; `0s` disables it), the retry scheduler calls the new notification method `IAPNotificationHandlerSPI.onOutboundMlsMissing` once per transaction, also in a multi-instance deployment. The OpenTelemetry metric `phoss.ap.outbound.mls.missing` counts these cases.
+  Documents with the MLS type `FAILURE_ONLY` (no MLS is the regular outcome) and documents with a custom `MLS_TO` (the MLS is not necessarily sent to this AP) are not checked.
+  New API `GET /api/mls/missing-outbound` lists all sent business documents still waiting for their MLS, optionally only the overdue ones with `overdue=true` - the counterpart of `GET /api/mls/missing` for the sending side.
+  Each notification is claimed in `ap_claim` with the new claim type `outbound-mls-missing`; the claim is deleted when the outbound transaction is archived. New APIs `IOutboundTransactionManager.getAllWaitingForMls` and `getAllForMlsMissingNotification`.
+  **Breaking:** every custom `IAPNotificationHandlerSPI` implementation must implement the new method.
+  See [Missing MLS of a sent document](Message-Level-Status#missing-mls-of-a-sent-document-since-v0150) and [#129](https://github.com/phax/phoss-ap/issues/129)
 * **Fixed: in a multi-instance deployment, a duplicate on the SBDH level was not detected if it was received by two instances at the same time.**
   The check only looked for an existing inbound transaction, so both instances stored the document, even with `duplicate.detection.sbdh.mode=reject`.
   Now the receiving instance first claims the SBDH Instance Identifier in the table `ap_claim`, and only one of several concurrent receivers wins. The claim is released if the document is not stored, so that C2 can send it again.
