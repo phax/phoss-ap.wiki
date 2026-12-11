@@ -6,6 +6,7 @@ v0.15.0 - work in progress
   Documents with the MLS type `FAILURE_ONLY` (no MLS is the regular outcome) and documents with a custom `MLS_TO` (the MLS is not necessarily sent to this AP) are not checked.
   New API `GET /api/mls/missing-outbound` lists all sent business documents still waiting for their MLS, optionally only the overdue ones with `overdue=true` - the counterpart of `GET /api/mls/missing` for the sending side.
   Each notification is claimed in `ap_claim` with the new claim type `outbound-mls-missing`; the claim is deleted when the outbound transaction is archived. New APIs `IOutboundTransactionManager.getAllWaitingForMls` and `getAllForMlsMissingNotification`.
+  Fixed: a sent document could be archived before its MLS arrived, so a late MLS was reported as not correlatable. A sent document whose MLS is still pending is now only archived once `mls.reception.timeout` plus 1 hour has passed. `IOutboundTransactionManager.getAllForArchival` and `IArchivalManager.archiveOutboundTransaction` have the additional parameter `aMlsPendingCutoffDT`.
   **Breaking:** every custom `IAPNotificationHandlerSPI` implementation must implement the new method.
   See [Missing MLS of a sent document](Message-Level-Status#missing-mls-of-a-sent-document-since-v0150) and [#129](https://github.com/phax/phoss-ap/issues/129)
 * **Fixed: in a multi-instance deployment, a duplicate on the SBDH level was not detected if it was received by two instances at the same time.**
@@ -43,6 +44,7 @@ v0.15.0 - work in progress
 * **The HTTP client of the phorm Validation Service calls is now configurable.**
   All ph-httpclient configuration keys can be used with the prefix `verification.phorm.`, e.g. `verification.phorm.http.timeout.connect` (default `5s`), `verification.phorm.http.timeout.response` (default `2m`), `verification.phorm.http.retry.count` or `verification.phorm.http.proxy.host`.
   Previously the HTTP client defaults of `5s` and `10s` were used, so a large document that phorm needs longer to validate was reported as "validation service unavailable".
+  The verification of inbound documents runs before the AS4 receipt is returned, so it has its own response timeout `verification.phorm.inbound.http.timeout.response` (default `45s`) instead - a longer wait would make C2 run into its own timeout and send the document again.
   See [#144](https://github.com/phax/phoss-ap/issues/144)
 * **An inbound MLS is now rejected if its SBDH sender is not the SPID of the sending Service Provider.**
   The sender must be a valid `0242` SPIS participant identifier whose 6-digit Main ID matches the Main ID of the Seat ID in the subject `CN` of the sending AP certificate - e.g. an AP with the Seat ID `PFR000920` must not send an MLS as `0242:000077-mls`.

@@ -25,7 +25,7 @@ MySQL requires version 8.0 or later (for `FOR UPDATE SKIP LOCKED` support).
 
 Transactions are moved to the archive tables when they are **fully completed successfully**, or when they **failed and were handled** (since 0.15.0):
 
-- **Outbound (business document)**: The transaction row and all its sending attempt rows are moved after successful AS4 sending AND outbound reporting record created AND MLS response received (if applicable).
+- **Outbound (business document)**: The transaction row and all its sending attempt rows are moved after successful AS4 sending AND outbound reporting record created AND (MLS response received OR sent longer than `mls.reception.timeout` plus 1 hour ago). The hold exists since 0.15.0: before, a sent document could be archived before its MLS arrived, so the late MLS could not be correlated (`onInboundMLSCorrelationError`). If the missing MLS check is disabled (`mls.reception.timeout=0s`), the default of `25m` is used for the hold.
 - **Outbound (MLS response)**: The transaction row and its sending attempt rows are moved after successful AS4 sending.
 - **Inbound**: The transaction row and all its forwarding attempt rows are moved after successful forwarding to Receiver Backend AND reporting record created AND MLS response sent (if applicable).
 

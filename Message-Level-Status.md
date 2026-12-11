@@ -343,6 +343,7 @@ A business document that was sent successfully keeps the `mls_status` `pending` 
 - Not checked are documents with the MLS type `FAILURE_ONLY` - C3 only sends an MLS for a rejection, so no MLS is the regular outcome - and documents with a custom `MLS_TO`, whose MLS is sent to that receiver and not necessarily to this AP. For a document without its own MLS type, the configured `mls.type` applies.
 - "Once" holds across instances: before notifying, an instance claims the transaction in `ap_claim` with the claim type `outbound-mls-missing`. A claim that failed or whose lease expired is taken over in a later cycle; a finished one is never notified again. The claim is deleted together with the archival of the outbound transaction (see [Claim](Database-Design-Notes#claim)).
 - An MLS that arrives after the notification is processed as usual - there is no second notification.
+- A sent document whose MLS is still `pending` is not archived before `mls.reception.timeout` plus 1 hour has passed, so that the check can still see it and a late MLS can still be correlated. Only the live table is used to correlate an incoming MLS.
 - `mls.reception.timeout=0s` disables the check. `GET /api/mls/missing-outbound` lists the documents still waiting for their MLS independent of it.
 
 ## SLR Compliance (MLS Timing Requirements)
