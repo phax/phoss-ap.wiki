@@ -1,6 +1,6 @@
 # Releases
 
-v0.15.0 - work in progress
+v0.15.0 - 2026-12-11
 * **The AP now notifies when no MLS is received for a sent document.**
   If no MLS arrives for a successfully sent business document within the new property `mls.reception.timeout` (default `25m`, the MLS-2 SLA of the Peppol Network Policy; `0s` disables it), the retry scheduler calls the new notification method `IAPNotificationHandlerSPI.onOutboundMlsMissing` once per transaction, also in a multi-instance deployment. The OpenTelemetry metric `phoss.ap.outbound.mls.missing` counts these cases.
   Documents with the MLS type `FAILURE_ONLY` (no MLS is the regular outcome) and documents with a custom `MLS_TO` (the MLS is not necessarily sent to this AP) are not checked.
@@ -67,7 +67,9 @@ v0.15.0 - work in progress
   `OutboundOrchestrator.submitRawDocument` and `OutboundOrchestrator.submitPrebuiltSBD` have new trailing parameters as well.
 * New builders `OutboundTransactionBuilder` and `InboundTransactionBuilder`, created via `IOutboundTransactionManager.newTransactionBuilder ()` and `IInboundTransactionManager.newTransactionBuilder ()`, as a readable alternative to the long parameter lists of the `create` methods
 * New methods `IOutboundTransactionManager.containsRequestedAS4MessageIDIncludingArchive` and `IOutboundSendingAttemptManager.containsAS4MessageIDIncludingArchive`
-* Flyway migration `V7` adds the two columns to `outbound_transaction` and `outbound_transaction_archive`, and indices for the AS4 message ID uniqueness check
+* **BREAKING for custom manager implementations** - all new methods of the manager interfaces in this version must be implemented: `IOutboundTransactionManager.containsRequestedAS4MessageIDIncludingArchive`, `claimForSending`, `close`, `getAllWaitingForMls` and `getAllForMlsMissingNotification`, `IOutboundSendingAttemptManager.containsAS4MessageIDIncludingArchive`, `IInboundTransactionManager.close` and the new `IClaimManager`
+* Flyway migration `V7` adds the two columns to `outbound_transaction` and `outbound_transaction_archive`, and indices for the AS4 message ID uniqueness check.
+  On DB2 the row of `outbound_transaction` then exceeds 8 KB: a tablespace with 8K pages requires `EXTENDED_ROW_SZ=ENABLE` (the default since DB2 10.5) or a larger page size
 * **Fixed the retry, recovery and claim queries on MySQL and MariaDB if the time zone of the JVM differs from the time zone of the database session.**
   The SQL function `NOW()` is replaced with the current date time of the AP as a bound parameter, because the `DATETIME` columns hold the local time of the JVM while `NOW()` uses the session time zone.
   Depending on the time zone difference, transactions were retried too early or too late, and could not be claimed when due.
@@ -87,8 +89,10 @@ v0.15.0 - work in progress
   A closed inbound transaction can still be replayed until it is archived; the replay reverts the closing.
   Failed transactions now get a `completed_dt` as well, and the status APIs return the new fields `closedDT` and `closedNote`.
   See [Close Failed Outbound Transaction](API-Specification#post--close-failed-outbound-transaction-since-v0150), [Archival Policy](Database-Design-Notes#archival-policy) and [#137](https://github.com/phax/phoss-ap/issues/137)
-* Flyway migration `V8` adds the columns `closed_dt` and `closed_note` to `outbound_transaction`, `inbound_transaction` and their archive tables, and sets `completed_dt` of the existing failed transactions to the date time of their last attempt (or their creation or reception date time, if there was no attempt)
+* Flyway migration `V8` adds the columns `closed_dt` and `closed_note` to `outbound_transaction`, `inbound_transaction` and their archive tables, and sets `completed_dt` of the existing failed transactions to the date time of their last attempt (or their creation or reception date time, if there was no attempt).
+  So all failed transactions that failed more than `archival.failed.delay` ago are archived by the first archival run after the upgrade, and with `cleanup.scheduler.enabled=true` the ones older than the cleanup retention are then deleted, including their documents. Replay or export failed transactions that are still needed before upgrading
 * **BREAKING - `IOutboundTransactionManager.getAllForArchival`, `IInboundTransactionManager.getAllForArchival`, `IArchivalManager.archiveOutboundTransaction` and `IArchivalManager.archiveInboundTransaction` have the new trailing parameter `aFailedCutoffDT`.**
+  The two outbound methods have the further trailing parameter `aMlsPendingCutoffDT` (see the missing MLS entry above).
   The new methods `IOutboundTransactionManager.close` and `IInboundTransactionManager.close` must be added by custom manager implementations, and `IOutboundTransaction` and `IInboundTransaction` have the two new methods `getClosedDT ()` and `getClosedNote ()`.
   New methods `EOutboundStatus.isFailedFinalState ()` and `EInboundStatus.isFailedFinalState ()`.
   This requires ph-db 8.5.3.

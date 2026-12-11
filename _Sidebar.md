@@ -1,5 +1,6 @@
 * [[Home]]
 * [[News and noteworthy]]
+* [[Migrations]]
 * [[Running phoss AP]]
 * [[Architecture Overview]]
   * [[Sending Process]]

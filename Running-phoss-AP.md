@@ -163,7 +163,7 @@ The `Dockerfile` downloads the executable JAR of a released version from the Git
 The build argument `VERSION` is required:
 
 ```bash
-docker build --build-arg VERSION=0.14.0 -t phelger/phoss-ap .
+docker build --build-arg VERSION=0.15.0 -t phelger/phoss-ap .
 ```
 
 `docker/build-all.sh [version]` builds and pushes the image `phelger/phoss-ap` for linux/amd64 and linux/arm64; without the parameter, the version set in the script is used.

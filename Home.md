@@ -1,10 +1,11 @@
 Welcome to the phoss-ap wiki!
 
-**Latest release: 0.13.3 (2026-10-27)** - See [[News and noteworthy]] for details.
+**Latest release: 0.15.0 (2026-12-11)** - See [[News and noteworthy]] for details and [[Migrations]] to read on specific upgrade requirements.
 
 ## Table of Contents
 
 * [News and noteworthy](News-and-noteworthy)
+* [Migrations](Migrations)
 * [Running phoss AP](Running-phoss-AP)
 * [Architecture Overview](Architecture-Overview)
   * [Sending Process](Sending-Process)
