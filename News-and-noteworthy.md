@@ -1,5 +1,9 @@
 # Releases
 
+v0.15.1 - work in progress
+* Requires at least ph-commons 12.9.2
+* `CPhossAPVersion` now reads the version via `BuildVersionInfo` from ph-commons 12.9.2
+
 v0.15.0 - 2026-12-11
 * **The AP now notifies when no MLS is received for a sent document.**
   If no MLS arrives for a successfully sent business document within the new property `mls.reception.timeout` (default `25m`, the MLS-2 SLA of the Peppol Network Policy; `0s` disables it), the retry scheduler calls the new notification method `IAPNotificationHandlerSPI.onOutboundMlsMissing` once per transaction, also in a multi-instance deployment. The OpenTelemetry metric `phoss.ap.outbound.mls.missing` counts these cases.
