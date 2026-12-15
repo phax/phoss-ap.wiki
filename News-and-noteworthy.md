@@ -3,6 +3,7 @@
 v0.15.1 - work in progress
 * Requires at least ph-commons 12.9.2
 * `CPhossAPVersion` now reads the version via `BuildVersionInfo` from ph-commons 12.9.2
+* Added a `SECURITY.md` describing the supported versions and how to report a vulnerability privately - see [#149](https://github.com/phax/phoss-ap/issues/149)
 
 v0.15.0 - 2026-12-11
 * **The AP now notifies when no MLS is received for a sent document.**
