@@ -316,7 +316,7 @@ Triggers the creation of a Peppol Reporting record for a previously received inb
 
 **Query parameters** (required):
 - `sbdhInstanceID` — The SBDH Instance Identifier of the inbound message
-- `c4CountryCode` — Country code of the final receiver (C4)
+- `c4CountryCode` — Country code of the final receiver (C4). Since 0.15.1 it is upper-cased and must consist of two characters out of `A-Z` and `0-9` (e.g. `AT`, `ZZ` or `1A`)
 
 **Response** (200 OK):
 - `transactionID` — Internal ID of the inbound transaction
@@ -326,7 +326,7 @@ Triggers the creation of a Peppol Reporting record for a previously received inb
 
 **Status codes**:
 - **200 OK** — Country code stored and reporting record created
-- **400 Bad Request** — The transaction already has a C4 country code stored; empty body
+- **400 Bad Request** — The transaction already has a C4 country code stored (empty body), or, since 0.15.1, the `sbdhInstanceID` contains control characters or the `c4CountryCode` is invalid (body with `status` = `invalid` and the reason in `message`)
 - **404 Not Found** — No inbound transaction with the given SBDH Instance ID; empty body
 
 The response is `200` even if storing the Peppol Reporting item itself failed — such a failure is only logged and passed to the notification handlers, and `reporting_status` then stays `pending`.
@@ -877,5 +877,9 @@ When the status endpoint is disabled via `management.status.enabled=false`, the 
 - All `/api/*` endpoints require the `X-Token` header matching the configured `phase4.api.requiredtoken` value. Since 0.13.3 the token is mandatory - phoss AP does not start without it.
   A missing or wrong token results in `401` with the body `{"error":"Invalid or missing API token"}`.
 - The `/management/*` endpoints do not require API token authentication.
+- Since 0.15.1 all single line values must not contain control characters like line breaks, otherwise the request is answered with `400`.
+  This applies to all SBDH Instance IDs, transaction IDs, the circuit breaker key, `mlsTo`, `sbdhStandard`, `sbdhTypeVersion`, `sbdhType`, `payloadMimeType`, `requestedAS4MessageID`, `s3Bucket` and `s3Key`.
+  The free text fields `note` and `custom1` to `custom3` may contain line breaks.
+  The `c1CountryCode` of the submit APIs and the `c4CountryCode` are upper-cased and must consist of two characters out of `A-Z` and `0-9`.
 - All responses are JSON, except the Peppol Reporting APIs (XML) and the Operations payload endpoints (raw bytes).
 - The AS4 receiving endpoint is registered at `/as4` by the phase4 servlet — see [AS4 Receiving Endpoint](#as4-receiving-endpoint). It is not part of these REST APIs and is not protected by the `X-Token` header, because it uses AS4 message level security instead.

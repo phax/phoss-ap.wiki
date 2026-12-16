@@ -45,6 +45,16 @@ All data entering the AP via the REST API or AS4 must be validated before proces
 - **MLS_TO redirect protection**: A custom `MLS_TO` value in the inbound SBDH is only honored if its SPID Main ID correlates to the sending C2's Main ID (from the signing certificate `CN`). A non-correlating value is ignored and the MLS is sent to the default SPID instead, so a crafted SBDH cannot redirect an MLS to a different Service Provider (MLS SPOG section 5.1). See [[Message Level Status]].
 - **Reporting API input**: Validate `sbdhInstanceID` and `countryC4` parameters. Ensure the referenced transaction exists and has not already been reported.
 
+### Log injection (CWE-117, since 0.15.1)
+
+Values that are not under the control of the AP (REST API parameters, values from received AS4 messages) are escaped with `LogEscapeHelper.getEscaped` (ph-commons 12.9.3) before they are logged:
+CR, LF and TAB become `\r`, `\n` and `\t`, all other control characters and the Unicode line separators U+2028 and U+2029 become `\uXXXX`.
+Single line values like identifiers are additionally rejected if they contain such characters - the REST APIs answer `400`, and a received AS4 message is answered with an AS4 error before anything is stored.
+See [GHSA-x93r-h5h5-ww6g](https://github.com/phax/phoss-ap/security/advisories/GHSA-x93r-h5h5-ww6g).
+
+Log messages of other libraries (e.g. phase4 while processing the AS4 message, before phoss AP sees it) are not covered.
+If logs are processed automatically, a structured log format (e.g. JSON) gives additional protection, because it encodes line breaks in the message itself.
+
 ---
 
 ## Duplicate Detection and Replay Prevention

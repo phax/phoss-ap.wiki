@@ -1,9 +1,18 @@
 # Releases
 
-v0.15.1 - work in progress
-* Requires at least ph-commons 12.9.2
+v0.15.1 - 2026-12-16
+* Requires at least ph-commons 12.9.3
 * `CPhossAPVersion` now reads the version via `BuildVersionInfo` from ph-commons 12.9.2
 * Added a `SECURITY.md` describing the supported versions and how to report a vulnerability privately - see [#149](https://github.com/phax/phoss-ap/issues/149)
+* **Security: fixed log injection (CWE-117) via unsanitised request parameters and received identifiers.**
+  Values that are not under the control of the AP were written unchanged into the log, so an API client or a sending AP could forge log entries with line breaks.
+  All such values are now escaped before they are logged (`\r`, `\n`, `\t` and `\uXXXX` for other control characters) with `LogEscapeHelper` from ph-commons 12.9.3.
+  Single line values with control characters are now rejected:
+  the REST APIs answer `400` for an SBDH Instance ID, transaction ID, circuit breaker key, `mlsTo`, `sbdhStandard`, `sbdhTypeVersion`, `sbdhType`, `payloadMimeType`, `requestedAS4MessageID`, S3 bucket or S3 key with control characters, and `POST /api/outbound/submit-sbd` rejects an SBD whose SBDH Instance Identifier contains them;
+  a received AS4 message whose SBDH Instance Identifier or AS4 message ID contains control characters is answered with an AS4 error and nothing is stored.
+  The free text fields `note` and `custom1` to `custom3` are stored unchanged and only escaped in the log.
+  `c1CountryCode` (outbound submit APIs) and `c4CountryCode` (`POST /api/inbound/report`) are now upper-cased and must consist of two characters out of `A-Z` and `0-9`, otherwise the request is answered with `400`.
+  See [GHSA-x93r-h5h5-ww6g](https://github.com/phax/phoss-ap/security/advisories/GHSA-x93r-h5h5-ww6g)
 
 v0.15.0 - 2026-12-11
 * **The AP now notifies when no MLS is received for a sent document.**

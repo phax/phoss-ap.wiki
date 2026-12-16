@@ -36,6 +36,10 @@ The Java API changed in many places, which affects custom extensions, custom man
   The clocks of all instances must be synchronised, because the claims use leases.
 * If no Peppol Reporting backend is available, a transaction now stays in reporting status `pending` instead of being marked as `reported` without a stored reporting item.
   If more than one reporting backend is on the class path, select one with the new property `peppol.reporting.backend`.
+* **0.15.1 - identifiers with control characters are rejected.** A received AS4 message whose SBDH Instance Identifier or AS4 message ID contains a control character (like a line break) is answered with an AS4 error and not stored.
+  The REST APIs reject such identifiers with `400` - see [REST API](#rest-api).
+* **0.15.1 - country codes are validated.** `c1CountryCode` and `c4CountryCode` are upper-cased and must consist of two characters out of `A-Z` and `0-9` (e.g. `AT`, `ZZ`, `1A`).
+  Backends that sent other values (e.g. `AUT` or an empty value) get `400` now.
 
 ## Configuration
 
@@ -68,6 +72,9 @@ See [[Configuration Properties]] for the details.
 
 * `/api/reporting/do-peppol-reporting/{year}/{month}` no longer sends the reports of a period a second time: if they were already sent, it answers `200` without sending, unless the new query parameter `force=true` is used. While another run is sending them, it answers `409`.
 * The submit APIs reject an invalid or already used `requestedAS4MessageID` with `400`.
+* (0.15.1) All REST APIs answer `400` if a single line value contains a control character: the SBDH Instance ID (path, query parameter, JSON field or inside a pre-built SBD), the transaction ID, the circuit breaker key, `mlsTo`, `sbdhStandard`, `sbdhTypeVersion`, `sbdhType`, `payloadMimeType`, `requestedAS4MessageID`, `s3Bucket` and `s3Key`.
+  The free text fields `note` and `custom1` to `custom3` may still contain line breaks.
+* (0.15.1) `c1CountryCode` and `c4CountryCode` are validated as described in [General](#general), and the stored value is upper-cased.
 * All other changes are additions: new optional submit parameters `mlsType` and `requestedAS4MessageID`, new endpoints `POST /api/ops/{inbound|outbound}/{sbdhInstanceID}/close`, `GET /api/outbound/status-by-id/{transactionID}` and `GET /api/mls/missing-outbound`, and new response fields (`closedDT`, `closedNote`, `mlsType`, `requestedAS4MessageID`, `mlsOutboundTransactionID`, `mlsSbdhInstanceID`, `c2SubjectName`).
 
 ## Docker
