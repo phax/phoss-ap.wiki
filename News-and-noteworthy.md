@@ -7,6 +7,10 @@ v0.15.2 - work in progress
   The new health indicators `database` and `peppolReporting` take a pooled connection and validate it (the Peppol Reporting check depends on the backend), and are reported as `DOWN` if they do not answer within the new property `management.health.database.timeout` (default `2s`) - also if the database hangs instead of refusing connections.
   Both are part of `/actuator/health` and of the readiness group `/actuator/health/readiness`, but not of the liveness group `/actuator/health/liveness`, so that a database outage takes the instance out of the load balancer without restarting it.
   See [Health Check](Running-phoss-AP#health-check) and [#152](https://github.com/phax/phoss-ap/issues/152)
+* **Fixed "Illegal mix of collations" on MySQL and MariaDB if the default collation of the database is not the default collation of `utf8mb4`** (e.g. `utf8mb4_unicode_ci` on MySQL 8).
+  The tables `ap_claim` and `as4_duplicate_item` were created without table options and got the default collation of the database, while all other tables use `DEFAULT CHARSET=utf8mb4`, so the query for missing outbound MLS failed.
+  The new Flyway migration `V10` converts both tables to `utf8mb4` (on the other databases it is empty).
+  See [#151](https://github.com/phax/phoss-ap/issues/151)
 
 v0.15.1 - 2026-12-16
 * Requires at least ph-commons 12.9.3

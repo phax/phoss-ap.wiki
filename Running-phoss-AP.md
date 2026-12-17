@@ -73,10 +73,13 @@ phossap.jdbc.schema=ap
 Create a database and user manually:
 
 ```sql
-CREATE DATABASE `phoss-ap`;
+CREATE DATABASE `phoss-ap` DEFAULT CHARACTER SET utf8mb4;
 CREATE USER 'peppol'@'%' IDENTIFIED BY 'peppol';
 GRANT ALL PRIVILEGES ON `phoss-ap`.* TO 'peppol'@'%';
 ```
+
+All tables of phoss AP are created with the character set `utf8mb4` and its default collation (`utf8mb4_0900_ai_ci` on MySQL 8).
+Creating the database with `DEFAULT CHARACTER SET utf8mb4` and no other collation keeps the tables of other components (Peppol Reporting, Flyway history) consistent with them.
 
 Then configure the connection in `application.properties`:
 

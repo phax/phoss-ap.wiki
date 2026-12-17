@@ -70,6 +70,9 @@ See [[Configuration Properties]] for the details.
 * `V9` creates the table `ap_claim`.
   A development database that applied a pre-release `V9` (table `ap_job_claim`) must be repaired, e.g. by dropping `ap_job_claim` and removing the `V9` row from the Flyway history table.
 * The migrations were tested against PostgreSQL 18, MySQL 8.4, MariaDB 11.8 and DB2 12.1.
+* **0.15.2 - `V10`, MySQL / MariaDB only:** converts the tables `ap_claim` and `as4_duplicate_item` to the character set `utf8mb4`, so that they have the same collation as all other tables (see [#151](https://github.com/phax/phoss-ap/issues/151)).
+  MySQL rebuilds both tables, which can take a while if `ap_claim` holds many SBDH duplicate detection claims (see `duplicate.detection.sbdh.retention`).
+  On the other databases `V10` is empty.
 
 ## REST API
 
