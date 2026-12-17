@@ -15,6 +15,10 @@ v0.15.2 - work in progress
   The tables `ap_claim` and `as4_duplicate_item` were created without table options and got the default collation of the database, while all other tables use `DEFAULT CHARSET=utf8mb4`, so the query for missing outbound MLS failed.
   The new Flyway migration `V10` converts both tables to `utf8mb4` (on the other databases it is empty).
   See [#151](https://github.com/phax/phoss-ap/issues/151)
+* **The Flyway migrations of the Peppol Report storage (`peppol.report.*`) now run at startup** and not only at the first report run.
+  The tables `peppol_report` and `peppol_sending_report` exist right after deployment, and schema or connection problems of the report storage now stop the startup instead of failing the first scheduled report run.
+  See [#153](https://github.com/phax/phoss-ap/issues/153)
+* The table `peppol_reporting_item` gets a generated primary key column `id`, as MySQL Group Replication (InnoDB Cluster) rejects writes to tables without a primary key - see [peppol-reporting#31](https://github.com/phax/peppol-reporting/issues/31) and [#153](https://github.com/phax/phoss-ap/issues/153)
 
 v0.15.1 - 2026-12-16
 * Requires at least ph-commons 12.9.3

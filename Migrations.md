@@ -41,6 +41,8 @@ The Java API changed in many places, which affects custom extensions, custom man
 * **0.15.2 - `/actuator/health` is `DOWN` while a database is unreachable.** It now checks the AP database and the Peppol Reporting backend.
   Load balancers and the Docker `HEALTHCHECK` (which probe `/actuator/health`) therefore treat an instance without database as unhealthy.
   If your orchestration restarts unhealthy containers, probe `/actuator/health/liveness` for restarts and `/actuator/health/readiness` for traffic instead - see [Health Check](Running-phoss-AP#health-check).
+* **0.15.2 - the Peppol Report storage is initialised at startup.** The Flyway migrations of `peppol.report.*` (tables `peppol_report` and `peppol_sending_report`) now run when the AP starts, not only at the first report run.
+  A wrong `peppol.report.*` configuration or a failing migration now stops the startup.
 * **0.15.1 - country codes are validated.** `c1CountryCode` and `c4CountryCode` are upper-cased and must consist of two characters out of `A-Z` and `0-9` (e.g. `AT`, `ZZ`, `1A`).
   Backends that sent other values (e.g. `AUT` or an empty value) get `400` now.
 
@@ -77,6 +79,8 @@ See [[Configuration Properties]] for the details.
   peppol-ap-support 3.0.0 adds a generated primary key column `id` and the column `repencoding` to `peppol_report` and `peppol_sending_report`, and changes their payload columns to `LONGTEXT` on MySQL and to `clob(1G)` on DB2 (`V3`).
   On MySQL / MariaDB it also converts both tables to `utf8mb4` (`V4`), and peppol-reporting 5.1.0 does the same for `peppol_reporting_item`.
   These tables are rebuilt on MySQL, which can take a while for a large `peppol_reporting_item` table.
+  peppol-reporting 5.1.0 also adds a generated primary key column `id` to `peppol_reporting_item` (`V2`, see [peppol-reporting#31](https://github.com/phax/peppol-reporting/issues/31)), so that all tables have a primary key, as MySQL Group Replication (InnoDB Cluster) requires.
+  If you added a primary key to one of these three tables by hand, drop it before upgrading, otherwise the migration fails because the table already has a primary key (see [#153](https://github.com/phax/phoss-ap/issues/153)).
 
 ## REST API
 
