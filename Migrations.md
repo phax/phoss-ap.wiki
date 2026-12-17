@@ -73,6 +73,10 @@ See [[Configuration Properties]] for the details.
 * **0.15.2 - `V10`, MySQL / MariaDB only:** converts the tables `ap_claim` and `as4_duplicate_item` to the character set `utf8mb4`, so that they have the same collation as all other tables (see [#151](https://github.com/phax/phoss-ap/issues/151)).
   MySQL rebuilds both tables, which can take a while if `ap_claim` holds many SBDH duplicate detection claims (see `duplicate.detection.sbdh.retention`).
   On the other databases `V10` is empty.
+* **0.15.2 - Peppol Reporting tables:** the updated libraries bring their own Flyway migrations, applied automatically like the ones of the AP.
+  peppol-ap-support 3.0.0 adds a generated primary key column `id` and the column `repencoding` to `peppol_report` and `peppol_sending_report`, and changes their payload columns to `LONGTEXT` on MySQL and to `clob(1G)` on DB2 (`V3`).
+  On MySQL / MariaDB it also converts both tables to `utf8mb4` (`V4`), and peppol-reporting 5.1.0 does the same for `peppol_reporting_item`.
+  These tables are rebuilt on MySQL, which can take a while for a large `peppol_reporting_item` table.
 
 ## REST API
 
@@ -102,6 +106,7 @@ See [[Configuration Properties]] for the details.
   * `ArchivalManagerJdbc` and `InboundTransactionManagerJdbc` take the database system type as additional constructor parameter.
 * `IOutboundTransaction` has the new methods `getMlsType ()`, `getRequestedAS4MessageID ()`, `getClosedDT ()` and `getClosedNote ()`; `IInboundTransaction` has `getClosedDT ()` and `getClosedNote ()`.
 * Requires peppol-reporting 5.0.0, peppol-ap-support 2.5.0 and ph-db 8.5.3.
+* **0.15.2 -** requires peppol-reporting 5.1.0, peppol-ap-support 3.0.0 and ph-db 8.5.5.
 
 # Upgrade from 0.13 to 0.14
 

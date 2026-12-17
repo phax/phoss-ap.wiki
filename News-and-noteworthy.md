@@ -2,6 +2,10 @@
 
 v0.15.2 - work in progress
 * Requires at least peppol-reporting 5.1.0 for `IPeppolReportingBackend.isReady` - see [peppol-reporting#29](https://github.com/phax/peppol-reporting/issues/29)
+* Requires at least peppol-ap-support 3.0.0 and ph-db 8.5.5.
+  peppol-ap-support brings new Flyway migrations for the tables `peppol_report` and `peppol_sending_report`: `V3` adds a generated primary key column `id` and the column `repencoding`, and changes the payload columns to `LONGTEXT` on MySQL and to `clob(1G)` on DB2; `V4` converts both tables to `utf8mb4` on MySQL - see [peppol-ap-support#10](https://github.com/phax/peppol-ap-support/issues/10).
+  Reports of at least 1 MiB are now stored GZip compressed.
+  peppol-reporting converts the table `peppol_reporting_item` to `utf8mb4` on MySQL - see [peppol-reporting#30](https://github.com/phax/peppol-reporting/issues/30)
 * **`/actuator/health` now checks the AP database and the Peppol Reporting backend.**
   Before, it answered `UP` while the database was unreachable, so a load balancer kept routing to such an instance.
   The new health indicators `database` and `peppolReporting` take a pooled connection and validate it (the Peppol Reporting check depends on the backend), and are reported as `DOWN` if they do not answer within the new property `management.health.database.timeout` (default `2s`) - also if the database hangs instead of refusing connections.
