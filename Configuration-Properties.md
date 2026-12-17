@@ -704,6 +704,7 @@ Since 0.13.3 the configuration is checked at startup and all problems are report
 The AP exposes a JSON status endpoint at `GET /management/status` that returns non-sensitive configuration values, version information, and runtime metadata. It is intended for health probes, dashboards, and operational tooling.
 
 * **`management.status.enabled`** (since v0.1.3): Enable or disable the status endpoint. When `false`, the endpoint returns `{"status.enabled": false}` instead of the full status data. Default is `true`.
+* **`management.health.database.timeout`** (since v0.15.2): The maximum duration of each of the health checks `database` (AP database) and `peppolReporting` (Peppol Reporting backend) in `/actuator/health` and `/actuator/health/readiness`. A check that takes longer is reported as `DOWN`, so that the health endpoint answers in bounded time even if the database hangs. As both checks run one after the other, the health endpoint may take up to twice this value. Duration grammar (`ns`, `us`, `ms`, `s`, `m`, `h`, `d`). Default is `2s`. See [Health Check](Running-phoss-AP#health-check).
 
 See [[API Specification]] for the full response schema.
 

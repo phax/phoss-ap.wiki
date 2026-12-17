@@ -421,6 +421,42 @@ GET http://localhost:8080/actuator/health
 ```
 
 This can be used for Docker health checks, load balancer probes, and monitoring.
+It answers HTTP `200` with `{"status":"UP"}` if all checks pass and HTTP `503` with `{"status":"DOWN"}` otherwise.
+
+Since v0.15.2 it contains these checks of phoss AP:
+
+| Name | Checks |
+|------|--------|
+| `database` | A connection from the pool of the AP database (`phossap.jdbc.*`) is taken and validated |
+| `peppolReporting` | The Peppol Reporting backend can reach its storage (`peppol.reporting.*`) |
+
+Each check is reported as `DOWN` if it does not answer within `management.health.database.timeout` (default `2s`), also when the database hangs instead of refusing connections.
+A still running check is not started again by the next request, so a hanging database does not block more and more threads.
+
+Spring Boot additionally offers two groups of checks, which are meant for Kubernetes:
+
+| Endpoint | Contains | Consequence of `DOWN` |
+|----------|----------|------------------------|
+| `/actuator/health/readiness` | `readinessState`, `database`, `peppolReporting` | The instance gets no traffic until it is `UP` again |
+| `/actuator/health/liveness` | `livenessState` only | The instance is restarted |
+
+The databases are intentionally not part of the liveness group: restarting the AP does not fix a database outage.
+Use them like this in a Kubernetes deployment:
+
+```yaml
+readinessProbe:
+  httpGet:
+    path: /actuator/health/readiness
+    port: 8080
+  periodSeconds: 10
+  timeoutSeconds: 5
+livenessProbe:
+  httpGet:
+    path: /actuator/health/liveness
+    port: 8080
+  periodSeconds: 30
+  timeoutSeconds: 5
+```
 
 The official Docker image already defines a `HEALTHCHECK` on this endpoint:
 

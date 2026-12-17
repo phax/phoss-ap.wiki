@@ -1,5 +1,13 @@
 # Releases
 
+v0.15.2 - work in progress
+* Requires at least peppol-reporting 5.1.0 for `IPeppolReportingBackend.isReady` - see [peppol-reporting#29](https://github.com/phax/peppol-reporting/issues/29)
+* **`/actuator/health` now checks the AP database and the Peppol Reporting backend.**
+  Before, it answered `UP` while the database was unreachable, so a load balancer kept routing to such an instance.
+  The new health indicators `database` and `peppolReporting` take a pooled connection and validate it (the Peppol Reporting check depends on the backend), and are reported as `DOWN` if they do not answer within the new property `management.health.database.timeout` (default `2s`) - also if the database hangs instead of refusing connections.
+  Both are part of `/actuator/health` and of the readiness group `/actuator/health/readiness`, but not of the liveness group `/actuator/health/liveness`, so that a database outage takes the instance out of the load balancer without restarting it.
+  See [Health Check](Running-phoss-AP#health-check) and [#152](https://github.com/phax/phoss-ap/issues/152)
+
 v0.15.1 - 2026-12-16
 * Requires at least ph-commons 12.9.3
 * `CPhossAPVersion` now reads the version via `BuildVersionInfo` from ph-commons 12.9.2

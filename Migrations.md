@@ -38,6 +38,9 @@ The Java API changed in many places, which affects custom extensions, custom man
   If more than one reporting backend is on the class path, select one with the new property `peppol.reporting.backend`.
 * **0.15.1 - identifiers with control characters are rejected.** A received AS4 message whose SBDH Instance Identifier or AS4 message ID contains a control character (like a line break) is answered with an AS4 error and not stored.
   The REST APIs reject such identifiers with `400` - see [REST API](#rest-api).
+* **0.15.2 - `/actuator/health` is `DOWN` while a database is unreachable.** It now checks the AP database and the Peppol Reporting backend.
+  Load balancers and the Docker `HEALTHCHECK` (which probe `/actuator/health`) therefore treat an instance without database as unhealthy.
+  If your orchestration restarts unhealthy containers, probe `/actuator/health/liveness` for restarts and `/actuator/health/readiness` for traffic instead - see [Health Check](Running-phoss-AP#health-check).
 * **0.15.1 - country codes are validated.** `c1CountryCode` and `c4CountryCode` are upper-cased and must consist of two characters out of `A-Z` and `0-9` (e.g. `AT`, `ZZ`, `1A`).
   Backends that sent other values (e.g. `AUT` or an empty value) get `400` now.
 
