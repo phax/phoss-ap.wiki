@@ -126,7 +126,8 @@ v0.15.0 - 2026-12-11
   This is part of the Flyway migration `V7`; MySQL rebuilds the affected tables, which can take a while for large archive tables.
 * New class `S3ClientHelper` in `phoss-ap-basic` creates the S3 clients for document storage (`storage.s3.*`), S3 forwarding (`forwarding.s3.*`) and outbound S3 submission (`outbound.s3.*`), so all three interpret the S3 configuration in the same way.
   The configuration properties are unchanged.
-* **Fixed the row locking on DB2.** The archival, the archive purge and the MLS watchdog lock their rows with `FOR UPDATE WITH RS SKIP LOCKED DATA` on DB2 now.
+* **Fixed the row locking on DB2.**
+  The archival, the archive purge and the MLS watchdog lock their rows with `FOR UPDATE WITH RS SKIP LOCKED DATA` on DB2 now.
   With the plain `FOR UPDATE SKIP LOCKED`, DB2 released the lock right after reading the row, so several instances could archive, purge or answer the same transaction.
   `ArchivalManagerJdbc` and `InboundTransactionManagerJdbc` take the database system type as an additional constructor parameter.
   See [Multi-Instance Concurrency](Database-Design-Notes#multi-instance-concurrency)
@@ -146,7 +147,8 @@ v0.15.0 - 2026-12-11
   New methods `EOutboundStatus.isFailedFinalState ()` and `EInboundStatus.isFailedFinalState ()`.
   This requires ph-db 8.5.3.
 * The Flyway migrations were tested against PostgreSQL 18, MySQL 8.4, MariaDB 11.8 (as database type `mysql` with the MySQL Connector/J driver) and DB2 12.1
-* **Fixed the Peppol Reporting status if no reporting backend is available.** If no Peppol Reporting backend was found or it could not be initialised, the reporting item was not stored, but the transaction was still marked as `reported`.
+* **Fixed the Peppol Reporting status if no reporting backend is available.**
+  If no Peppol Reporting backend was found or it could not be initialised, the reporting item was not stored, but the transaction was still marked as `reported`.
   It now stays `pending` and the failure is reported to the notification handlers like any other storage failure.
 * **Updated to peppol-reporting 5.0.0 and peppol-ap-support 2.5.0.**
   The Peppol Reporting backend is created once at startup by the new class `APPeppolReportingBackendManager`, shared by all threads and closed at shutdown; the deprecated `PeppolReportingBackend.getBackendService ()` and `withBackendDo (...)` are no longer used.
@@ -292,7 +294,8 @@ v0.14.0 - 2026-11-16
 * Updated third-party dependencies: AWS SDK 2.59.1, Flyway 13.12.2, Jackson 3.3.0, OpenTelemetry 1.68.0, Sentry 8.64.0, Apache SSHD SFTP 2.20.1 and Commons Lang 3.22.0
 
 v0.13.3 - 2026-10-27
-* **The startup configuration checks now report all problems at once.** Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
+* **The startup configuration checks now report all problems at once.**
+  Previously the start failed on the first problem, so an operator with three misconfigurations needed three restarts to find them all.
   The checks now run in two phases: one before the database is touched (configuration only) and one after the AS4 setup (key store and AP certificate).
   Every phase reports all of its findings in a single `InitializationException` and stops the start if there is at least one error.
   Migrated checks: outbound TLS trust store, `peppol.stage`, `peppol.owner.seatid`, `peppol.owner.countrycode`, the properties required by `peppol.receiver-check.mode`, the AS4 key store and private key, the Peppol AP certificate, and the retry, archival, cleanup and directory sender scheduler settings.
@@ -340,7 +343,8 @@ v0.13.2 - 2026-10-22
   Unlike the SBDH Instance ID it is unique per transaction, so the Receiver Backend no longer needs a REST lookup to correlate a forwarded document.
   The value stays the same for all retries and replays of a transaction.
   See [#105](https://github.com/phax/phoss-ap/issues/105)
-* **Fixed: the `MLS_TYPE` of an inbound SBDH was ignored.** Every received document got the MLS type configured in `mls.type`, so a C2 asking for `ALWAYS_SEND` did not get a positive MLS if the AP was configured with `FAILURE_ONLY`, and vice versa.
+* **Fixed: the `MLS_TYPE` of an inbound SBDH was ignored.**
+  Every received document got the MLS type configured in `mls.type`, so a C2 asking for `ALWAYS_SEND` did not get a positive MLS if the AP was configured with `FAILURE_ONLY`, and vice versa.
   Now the `MLS_TYPE` of the received SBDH applies; if it is missing or invalid, `FAILURE_ONLY` is used.
   The property `mls.type` is only used for outbound documents.
   See [#110](https://github.com/phax/phoss-ap/issues/110)
@@ -368,7 +372,8 @@ v0.13.1 - 2026-10-02
   The same applied to transactions that hit an open circuit breaker for longer than `circuit-breaker.defer-max-duration`: from then on the attempts were counted, but never limited.
   All of them now end as `permanently_failed` once `retry.sending.max-attempts` is reached, and `onOutboundPermanentSendingFailure` is invoked.
   Unchanged: an MLS response whose (default SPID) receiver is not registered in the SMP is still retried without limit, as required by PNP rule MLS-4.
-* **The outbound transaction `error_details` now contain the real reason of a failed SMP lookup or AS4 transmission.** Previously only the outermost exception message was stored, e.g. `Failed to resolve SMP endpoint (...)`.
+* **The outbound transaction `error_details` now contain the real reason of a failed SMP lookup or AS4 transmission.**
+  Previously only the outermost exception message was stored, e.g. `Failed to resolve SMP endpoint (...)`.
   Now the messages of all causes are appended as `. Technical details: <SimpleClassName>: <message> - <SimpleClassName>: <message>`, so that for example the untrusted SMP signing certificate is visible without looking into the sending report.
 * **The phorm document verification now uses the `phorm-client` library instead of its own HTTP and JSON code.**
   `PhormDocumentVerifier` talked to the verification service with a hand written `HttpPost`, parsed the answer with `JsonReader` and converted it with `PhiveJsonHelper`.
@@ -379,7 +384,8 @@ v0.13.1 - 2026-10-02
   And the **response charset** was assumed instead of being taken from the `Content-Type` header.
   The verifier also distinguishes the three failure modes the client reports - a faulty request, an unavailable service and an unusable answer - which is what the `EVerificationFailMode` handling has always needed.
   A document is still never rejected because the verification service itself did not work.
-* **The verification service is no longer contacted with a fresh connection pool per document.** Every call created and closed its own `HttpClientManager`, so every single inbound and outbound document paid a full TCP and TLS handshake.
+* **The verification service is no longer contacted with a fresh connection pool per document.**
+  Every call created and closed its own `HttpClientManager`, so every single inbound and outbound document paid a full TCP and TLS handshake.
   A process wide `PhormClient` is now shared by all verifications, in the same way `SMPClientManager` already shares one for the SMP queries.
   It is rebuilt when `verification.phorm.url` or `verification.phorm.token` changes, so a configuration change is never masked by a cached client.
   The document is streamed to phorm as before - `phorm-client` takes the payload as an `IHasInputStream`, so a large document is not read into memory to be sent.
@@ -427,25 +433,30 @@ v0.13.0 - 2026-09-24
 * **The circuit breakers no longer suspend healthy SMPs, and a suspension no longer burns retry attempts.**
   Operators saw outbound transactions fail with `SMP access limited by Circuit Breaker 'smp$<host>'`, always for the same large SMPs, while the SMP operators saw no failed requests at all - and changing the `circuit-breaker.*` properties had no visible effect.
   Four independent defects contributed to that.
-  **A permit acquired in the half-open state was never released if a `RuntimeException` occurred.** Failsafe releases such a permit only in `recordSuccess` / `recordFailure`; there is no timeout.
+  **A permit acquired in the half-open state was never released if a `RuntimeException` occurred.**
+  Failsafe releases such a permit only in `recordSuccess` / `recordFailure`; there is no timeout.
   With the default `circuit-breaker.half-open-max-attempts=1` a single leak therefore left the circuit breaker stuck in `HALF_OPEN` forever: every call rejected, no further state change event in the log, and no way out but a restart - which is also why changing the properties appeared to do nothing.
   All three usages - the SMP lookup, the AS4 sending and the inbound forwarding - now record exactly one result for every acquired permit on every code path, including the "no document forwarder configured" branch that returned without recording anything at all.
-  **"The receiver is not registered" counted as an SMP failure.** Every `Phase4Exception` from the lookup called `recordFailure`, so five lookups for unregistered receivers in a row suspended a large SMP for all of its participants.
+  **"The receiver is not registered" counted as an SMP failure.**
+  Every `Phase4Exception` from the lookup called `recordFailure`, so five lookups for unregistered receivers in a row suspended a large SMP for all of its participants.
   The new `SmpLookupFailureClassifier` tells a negative answer (HTTP 404, or no endpoint matching the process and transport profile) from a real infrastructure failure (connection failure, connect or read timeout, unknown host, HTTP 5xx, unparsable or badly signed response).
   A negative answer now records a **success** - the SMP answered, that is a valid answer - and reports the receiver as not registered.
   With the current phase4 version those two cases can only be recognised by their exception message, because both arrive as a cause-less `Phase4SMPException` with `retryFeasible=true`; the string matching is isolated in the classifier, marked with a TODO and covered by tests using the exact current messages.
   **An SMP timeout permanently failed the transaction.** phase4 classifies `SMPClientSMPUnavailableException` and `SMPClientHttpException` as "retry not feasible", because neither matches its list of retryable exceptions - so a read timeout against a busy SMP did not lead to a retry but straight to `permanently_failed`.
   The classifier now overrides the retry decision for both of the cases above: a negative answer is never retried against the same SMP, an infrastructure failure always is, independent of what `isRetryFeasible ()` says.
   This also fixes the MLS SPOG section 5.4 fallback in both directions: an unreachable custom MLS_TO receiver now correctly falls back to the default SPID receiver, and a transient SMP problem no longer triggers that fallback.
-  **A rejection consumed a retry attempt.** A lookup or a send that the circuit breaker rejects never reaches the remote system, but it still incremented `attempt_count` and wrote a failed attempt row - so a transaction could reach `permanently_failed` without a single real attempt, and the inflated count made the first real AS4 error permanent.
+  **A rejection consumed a retry attempt.**
+  A lookup or a send that the circuit breaker rejects never reaches the remote system, but it still incremented `attempt_count` and wrote a failed attempt row - so a transaction could reach `permanently_failed` without a single real attempt, and the inflated count made the first real AS4 error permanent.
   The outbound direction now does what the inbound forwarder already did: no attempt row, unchanged `attempt_count`, and `next_retry_dt` set to `now + max (remaining open duration, retry scheduler interval)`, so the retry happens as soon as the circuit breaker may grant a permit again.
   The rejection stays visible in `error_details` and in the sending report.
   The new property **`circuit-breaker.defer-max-duration`** (default `12h`) caps this: an older transaction falls back to the regular attempt counting, so a permanently unreachable SMP or AP cannot defer a transaction forever.
   **No database migration is needed** - `updateStatusAndRetry` already takes the attempt count as a parameter.
-* **Circuit breaker rejections now say what is wrong and for how long.** Instead of `SMP access limited by Circuit Breaker 'smp$https://...'`, the log, the transaction `error_details` and the sending report carry e.g. `SMP access to 'https://smp.example.org' suspended by circuit breaker (state OPEN since 2026-09-14T10:12:03Z, 42s remaining) after 5 failures; last failure: SocketTimeoutException: Read timed out after 10000 ms`.
+* **Circuit breaker rejections now say what is wrong and for how long.**
+  Instead of `SMP access limited by Circuit Breaker 'smp$https://...'`, the log, the transaction `error_details` and the sending report carry e.g. `SMP access to 'https://smp.example.org' suspended by circuit breaker (state OPEN since 2026-09-14T10:12:03Z, 42s remaining) after 5 failures; last failure: SocketTimeoutException: Read timed out after 10000 ms`.
   `CircuitBreakerManager` tracks per key when the circuit breaker was opened and what the last failure was; the new `recordFailure (String, Throwable)` overload carries the cause (the old signature is kept), stored as the simple exception class name plus its message and truncated to 200 characters.
   `onOpen` moved from INFO to **WARN** and includes the last failure cause; `onHalfOpen` and `onClose` stay at INFO.
-* **The failure thresholding can be made tolerant of short load peaks.** Five *consecutive* failures - the default - are easily reached while an otherwise healthy SMP is under load.
+* **The failure thresholding can be made tolerant of short load peaks.**
+  Five *consecutive* failures - the default - are easily reached while an otherwise healthy SMP is under load.
   Three new optional properties are added, all unset by default so that nothing changes unless they are configured: **`circuit-breaker.failure-executions`** measures the threshold over the last N executions instead of requiring the failures to be consecutive, **`circuit-breaker.failure-period`** measures it over a rolling time window, and **`circuit-breaker.failure-rate`** turns the absolute count into a failure rate in percent.
   Note that the first two **alone make the circuit breaker more sensitive, not less**, precisely because the failures no longer have to be consecutive - only the failure rate tolerates isolated failures.
   A tolerant configuration is `circuit-breaker.failure-rate=50`, `circuit-breaker.failure-executions=20`, `circuit-breaker.failure-period=5m`: open only if at least half of the last 20 or more executions within 5 minutes failed.
@@ -453,7 +464,8 @@ v0.13.0 - 2026-09-24
 * **The SMP timeouts are configurable**, via the new **`peppol.smp.timeout.connect`** (default `5s`) and **`peppol.smp.timeout.response`** (default `10s`).
   Both defaults equal the values that were in effect before: `SMPClientManager` builds the shared `HttpClientManager` from a plain `SMPHttpClientSettings`, and because that shared manager takes precedence over the per-client settings, the `HttpClientSettings` defaults were the only timeouts an SMP query ever used - there was no way to change them.
   Raising the response timeout is the direct lever against an SMP circuit breaker that opens because of a slow, but working, SMP.
-* **Circuit breakers are observable and resettable at runtime.** `GET /api/ops/circuit-breakers` lists every circuit breaker that was used at least once with its key, state, open-since timestamp, remaining delay, failure count and last failure cause; `POST /api/ops/circuit-breakers/{circuitKey}/reset` forgets a single one, so that the next call creates a new, closed one from the current configuration.
+* **Circuit breakers are observable and resettable at runtime.**
+  `GET /api/ops/circuit-breakers` lists every circuit breaker that was used at least once with its key, state, open-since timestamp, remaining delay, failure count and last failure cause; `POST /api/ops/circuit-breakers/{circuitKey}/reset` forgets a single one, so that the next call creates a new, closed one from the current configuration.
   That is also the way to apply a changed `circuit-breaker.*` property without a restart, because the configuration is only read when a circuit breaker is created.
   Both are part of the existing API token protected Operations API.
   Two new counters, both tagged with `phoss.ap.circuit_breaker.key` and `phoss.ap.circuit_breaker.state`: **`phoss.ap.circuit_breaker.rejections`** and **`phoss.ap.circuit_breaker.state_changes`**.
@@ -465,7 +477,8 @@ v0.13.0 - 2026-09-24
   The party that knows when the document reached C4 is the backend, and the AP already offers exactly this handshake for Peppol Reporting via `POST /api/inbound/report` - only the MLS counterpart was missing.
   The property is deliberately separate from `mls.type`, which maps 1:1 onto the Peppol enum `EPeppolMLSType` and should keep doing so - the trigger is an implementation concern of this AP, not a Peppol concept.
   `auto` (default) sends the positive MLS immediately after the successful forwarding, byte for byte the behaviour of all versions before 0.13.0; `api` defers it until the backend calls the new endpoint.
-  **Only the success path is deferred.** The negative MLS (`RE`) of a failed inbound verification and the acknowledging MLS (`AB`) after exhausted forwarding retries are always sent automatically - in both cases the document never reached the backend, so the backend cannot report anything about it.
+  **Only the success path is deferred.**
+  The negative MLS (`RE`) of a failed inbound verification and the acknowledging MLS (`AB`) after exhausted forwarding retries are always sent automatically - in both cases the document never reached the backend, so the backend cannot report anything about it.
   Note that delaying the forwarding response until C4 confirms is *not* an alternative to this mode: the forwarding runs synchronously inside the AS4 request, so a pending HTTP response means no AS4 Receipt for C2 and therefore a retransmission.
   The new endpoint **`POST /api/mls/send`** takes the SBDH Instance Identifier plus the MLS status to report - `AP`, `AB` or `RE`, with an optional response text and any number of issues, which are mandatory for `RE` and optional for the positive codes, since MLS allows line responses there as well.
   It is secured by the existing API token filter and documented in the OpenAPI output.
@@ -483,7 +496,8 @@ v0.13.0 - 2026-09-24
   A transaction with `mls.type=FAILURE_ONLY` is **excluded from the watchdog**.
   It never gets a positive MLS at all, so the fallback would put nothing on the wire and only record a response code - which would then block the `RE` the backend may still want to report for it.
   With `FAILURE_ONLY` the backend therefore keeps its window open indefinitely, exactly as in the trigger mode `auto`.
-  **Exactly one MLS per business document is now enforced atomically.** Five parties can want to answer the same inbound transaction - the receive path after a successful forwarding, the exhausted forwarding retries, the verification rejection, the watchdog and the Receiver Backend - and they all create their MLS through the same method, which now **claims the MLS slot before it builds anything**: `UPDATE ... SET mls_response_code=? WHERE id=? AND mls_response_code IS NULL`.
+  **Exactly one MLS per business document is now enforced atomically.**
+  Five parties can want to answer the same inbound transaction - the receive path after a successful forwarding, the exhausted forwarding retries, the verification rejection, the watchdog and the Receiver Backend - and they all create their MLS through the same method, which now **claims the MLS slot before it builds anything**: `UPDATE ... SET mls_response_code=? WHERE id=? AND mls_response_code IS NULL`.
   The first writer wins and every later one is told that the MLS is already decided.
   A check of the current response code could not do this: the transaction the receive path works with is a snapshot read *before* the forwarding call, so an outcome the backend reported in the meantime is not visible in it.
   The case that made this necessary: the middleware receives and processes the document but the HTTP response is lost, the AP goes to `forward_failed` and schedules a retry, the backend reports the outcome through the endpoint, and the exhausted retries would then send a second, contradicting MLS.
@@ -566,34 +580,61 @@ v0.12.0 - 2026-09-02
   A downstream routing service that picks the documents up from a shared landing directory usually routes them by the receiver participant ID.
   Doing so meant opening every XML payload or reading the metadata sidecar, only because the name was hard-wired - `yyyyMMddHHmmss_(Incoming ID)` for SFTP, the SBDH Instance Identifier for the filesystem and for S3.
   The new properties `forwarding.sftp.filename-pattern`, `forwarding.filesystem.filename-pattern` and `forwarding.s3.filename-pattern` support the placeholders `{datetime}`, `{incoming-id}`, `{sbdh-instance-id}`, `{receiver-id}`, `{receiver-value}`, `{sender-id}`, `{sender-value}`, `{doctype-id}` and `{process-id}`.
-  Note that only the `{name}` syntax works: `${name}` is the variable syntax of the configuration itself - such a value is replaced before the forwarder ever sees it - and is therefore rejected at startup with a dedicated error message. The resolved value is the base name, so the `.xml` of the document and the `.json` of the optional metadata sidecar are appended to it - and in the `per-transaction` filesystem layout it is the name of the subdirectory. The `*-value` placeholders drop the identifier scheme, so everything up to and including the `::`, and keep the ICD - `0151:35747532810` and not `35747532810`, because the same number in a different ICD is a different participant.
+  Note that only the `{name}` syntax works: `${name}` is the variable syntax of the configuration itself - such a value is replaced before the forwarder ever sees it - and is therefore rejected at startup with a dedicated error message.
+  The resolved value is the base name, so the `.xml` of the document and the `.json` of the optional metadata sidecar are appended to it - and in the `per-transaction` filesystem layout it is the name of the subdirectory.
+  The `*-value` placeholders drop the identifier scheme, so everything up to and including the `::`, and keep the ICD - `0151:35747532810` and not `35747532810`, because the same number in a different ICD is a different participant.
   Every default is the previous layout of that forwarder, so the configuration of an existing installation keeps producing the same names.
-  Every character of the resolved name that is not a letter, a digit, `.`, `-` or `_` is replaced with `_`, and leading dots are removed. That is deliberately stricter and, contrary to the general filename sanitization, independent of the operating system - `:` is illegal on Windows only - so that the same document is named the same everywhere, and so that a sender provided value like the SBDH Instance Identifier can never point outside of the target directory. **Note:** this sanitization now also applies to the filesystem and to the S3 forwarding, which passed the SBDH Instance Identifier through almost unchanged before - a document whose Instance Identifier contains e.g. a `:` or a `/` is therefore stored under a slightly different name than in v0.11.0. Names longer than 200 characters - 900 for an S3 object key - are truncated.
-  Only for `s3_link` the *literal* part of the pattern may contain `/`, so that an object key can span "folders" like `{receiver-value}/{datetime}_{incoming-id}`. A placeholder value never contributes a path separator, no matter which forwarder.
-  The pattern is validated at startup: an empty pattern, an unknown placeholder, unbalanced braces, a `${name}` and - except for S3 - a path separator abort the startup with a configuration error, instead of ending up in every name. A pattern that contains neither `{incoming-id}` nor `{sbdh-instance-id}` is accepted but logs a warning, because it cannot guarantee unique names; the SFTP and the S3 upload silently overwrite an existing file, and only the filesystem forwarder resolves a collision itself by appending a numeric suffix.
-  New in `phoss-ap-api`, and therefore usable by a forwarder provided via `IDocumentForwarderProviderSPI` as well: the class `ForwardingFilenamePattern` - which parses, validates and resolves a pattern - and the enum `EForwardingFilenamePlaceholder`, where each constant carries its ID as it is written in the pattern plus the function that takes its value out of the `IForwardableDocument`. Adding a placeholder is therefore a single enum constant. `isUniquePerDocument ()` marks the placeholders that make a resolved name unique, which is what the warning above is derived from. Plus `APConfigurationProperties.FORWARDING_SFTP_FILENAME_PATTERN_DEFAULT`, `FORWARDING_FILESYSTEM_FILENAME_PATTERN_DEFAULT` and `FORWARDING_S3_FILENAME_PATTERN_DEFAULT`.
+  Every character of the resolved name that is not a letter, a digit, `.`, `-` or `_` is replaced with `_`, and leading dots are removed.
+  That is deliberately stricter and, contrary to the general filename sanitization, independent of the operating system - `:` is illegal on Windows only - so that the same document is named the same everywhere, and so that a sender provided value like the SBDH Instance Identifier can never point outside of the target directory.
+  **Note:** this sanitization now also applies to the filesystem and to the S3 forwarding, which passed the SBDH Instance Identifier through almost unchanged before - a document whose Instance Identifier contains e.g. a `:` or a `/` is therefore stored under a slightly different name than in v0.11.0.
+  Names longer than 200 characters - 900 for an S3 object key - are truncated.
+  Only for `s3_link` the *literal* part of the pattern may contain `/`, so that an object key can span "folders" like `{receiver-value}/{datetime}_{incoming-id}`.
+  A placeholder value never contributes a path separator, no matter which forwarder.
+  The pattern is validated at startup: an empty pattern, an unknown placeholder, unbalanced braces, a `${name}` and - except for S3 - a path separator abort the startup with a configuration error, instead of ending up in every name.
+  A pattern that contains neither `{incoming-id}` nor `{sbdh-instance-id}` is accepted but logs a warning, because it cannot guarantee unique names; the SFTP and the S3 upload silently overwrite an existing file, and only the filesystem forwarder resolves a collision itself by appending a numeric suffix.
+  New in `phoss-ap-api`, and therefore usable by a forwarder provided via `IDocumentForwarderProviderSPI` as well: the class `ForwardingFilenamePattern` - which parses, validates and resolves a pattern - and the enum `EForwardingFilenamePlaceholder`, where each constant carries its ID as it is written in the pattern plus the function that takes its value out of the `IForwardableDocument`.
+  Adding a placeholder is therefore a single enum constant.
+  `isUniquePerDocument ()` marks the placeholders that make a resolved name unique, which is what the warning above is derived from.
+  Plus `APConfigurationProperties.FORWARDING_SFTP_FILENAME_PATTERN_DEFAULT`, `FORWARDING_FILESYSTEM_FILENAME_PATTERN_DEFAULT` and `FORWARDING_S3_FILENAME_PATTERN_DEFAULT`.
 * **BREAKING — a document forwarder no longer receives an `IInboundTransaction`, but the new neutral `IForwardableDocument`** (issue #84).
   Forwarding was hard-wired to a *received* document, which blocks forwarding anything the AP generates itself - a copy of an outbound MLS, for instance, where the thing to forward is an `IOutboundTransaction`.
-  The new `phoss-ap-api` record `ForwardableDocument` describes a document to forward independently of where it came from: `id`, `kind`, `sbdhInstanceID`, `documentPath`, `documentSize`, `docTypeID`, `processID`, `senderID`, `receiverID`, `timestamp`, `localID`, `verificationResult`, `verificationDetails` and `metadataJson`. The new code list `EForwardableKind` (`inbound-document` / `inbound-mls` / `outbound-mls-copy`) carries the one thing the document itself cannot tell the receiver: C4 can distinguish an MLS it *received* from an MLS this AP *sent*, which matters as soon as both land on the same endpoint.
-  `documentPath` is deliberately absolute, so the same forwarder serves the inbound and the outbound storage root without having to know which one it is. `metadataJson` is a `Supplier` and may be `null`, so the JSON sidecar of the `s3`, `sftp` and `filesystem` modes is only rendered by the forwarders that actually write one - as before, it is the very same `InboundTransactionResponse`. Note that the supplier makes two independently built records never `equals ()`.
-  The contract of `IDocumentForwarder` is **deliberately broken** rather than kept compatible: `forwardDocument (IForwardableDocument)` is abstract, so a third-party forwarder that implements only `forwardDocument (IInboundTransaction)` no longer compiles. A `default` that silently does nothing for a self-generated document would have been the worse outcome - a compile error says exactly what needs attention.
-  The adaptation itself is a one-liner, because `ForwardableDocument.fromInbound (IInboundTransaction)` is public API: an existing forwarder keeps its body and only changes what it reads its values from, and any code that holds an `IInboundTransaction` turns it into an `IForwardableDocument` with that single call. `forwardDocument (IInboundTransaction)` therefore remains as a `default` method that does exactly this and delegates, so every **caller** stays untouched - only implementors have to act. The wiki has the full before/after porting table of the accessors.
+  The new `phoss-ap-api` record `ForwardableDocument` describes a document to forward independently of where it came from: `id`, `kind`, `sbdhInstanceID`, `documentPath`, `documentSize`, `docTypeID`, `processID`, `senderID`, `receiverID`, `timestamp`, `localID`, `verificationResult`, `verificationDetails` and `metadataJson`.
+  The new code list `EForwardableKind` (`inbound-document` / `inbound-mls` / `outbound-mls-copy`) carries the one thing the document itself cannot tell the receiver: C4 can distinguish an MLS it *received* from an MLS this AP *sent*, which matters as soon as both land on the same endpoint.
+  `documentPath` is deliberately absolute, so the same forwarder serves the inbound and the outbound storage root without having to know which one it is.
+  `metadataJson` is a `Supplier` and may be `null`, so the JSON sidecar of the `s3`, `sftp` and `filesystem` modes is only rendered by the forwarders that actually write one - as before, it is the very same `InboundTransactionResponse`.
+  Note that the supplier makes two independently built records never `equals ()`.
+  The contract of `IDocumentForwarder` is **deliberately broken** rather than kept compatible: `forwardDocument (IForwardableDocument)` is abstract, so a third-party forwarder that implements only `forwardDocument (IInboundTransaction)` no longer compiles.
+  A `default` that silently does nothing for a self-generated document would have been the worse outcome - a compile error says exactly what needs attention.
+  The adaptation itself is a one-liner, because `ForwardableDocument.fromInbound (IInboundTransaction)` is public API: an existing forwarder keeps its body and only changes what it reads its values from, and any code that holds an `IInboundTransaction` turns it into an `IForwardableDocument` with that single call.
+  `forwardDocument (IInboundTransaction)` therefore remains as a `default` method that does exactly this and delegates, so every **caller** stays untouched - only implementors have to act.
+  The wiki has the full before/after porting table of the accessors.
   The four built-in forwarders `http`, `s3`, `sftp` and `filesystem` were migrated; there is deliberately **no functional change** at all, the forwarded bytes and the sidecar content are identical.
 * **BREAKING — the verification outcome is now exposed to the forwarders and to the SPI callbacks** (issue #83).
-  Once the verdict is persisted, a downstream consumer that builds a report from it - e.g. a Tax Data Summary for a rejected invoice - should not have to call the REST API a second time to learn *why* the document was rejected. Two SPI signatures therefore changed; both are breaking for external implementors, and there is deliberately no default-method fallback, because a silently unimplemented callback is worse than a compile error:
-  `IAPNotificationHandlerSPI.onInboundVerificationRejection (...)` gained the `MlsOutcome` of the rejection - the response code plus the individual issues, i.e. the very same data that is sent to C2 as the negative MLS. It is never `null` and is also handed out for a document that receives no MLS at all (an MLR or an MLS itself), because it describes the verdict and not the message that was sent.
-  `IAPLifecycleEventSPI.onInboundDocumentForwarded (...)` gained the `EVerificationResult`, which is `null` if no verification was performed. A value of `rejected` means the document was forwarded despite its rejection, which only happens in the rejection forwarding mode `retry`.
+  Once the verdict is persisted, a downstream consumer that builds a report from it - e.g. a Tax Data Summary for a rejected invoice - should not have to call the REST API a second time to learn *why* the document was rejected.
+  Two SPI signatures therefore changed; both are breaking for external implementors, and there is deliberately no default-method fallback, because a silently unimplemented callback is worse than a compile error:
+  `IAPNotificationHandlerSPI.onInboundVerificationRejection (...)` gained the `MlsOutcome` of the rejection - the response code plus the individual issues, i.e. the very same data that is sent to C2 as the negative MLS.
+  It is never `null` and is also handed out for a document that receives no MLS at all (an MLR or an MLS itself), because it describes the verdict and not the message that was sent.
+  `IAPLifecycleEventSPI.onInboundDocumentForwarded (...)` gained the `EVerificationResult`, which is `null` if no verification was performed.
+  A value of `rejected` means the document was forwarded despite its rejection, which only happens in the rejection forwarding mode `retry`.
   The verdict is available to every document forwarder, including a third-party `IDocumentForwarderProviderSPI` implementation, as `verificationResult ()` and `verificationDetails ()` on the `IForwardableDocument` it is handed (see issue #84 above).
   `HttpDocumentForwarder` now sends **`X-Verification-Result`** (`passed`, `rejected` or `unverified`) next to the existing `X-SBDH-Instance-ID`, as soon as a verdict exists - the absence of the header means that the verification is disabled or still deferred, so C4 can tell the three cases apart without a lookup.
-  The findings themselves are opt-in via the new `forwarding.http.verification-details` property: if enabled, they are sent as base64 encoded JSON in **`X-Verification-Details`**. A header value is size bounded, so if the issue list does not fit into 4096 characters, the trailing issues are dropped until it does - what remains is still a valid JSON array - and **`X-Verification-Details-Truncated: true`** marks that case. The REST API stays the authoritative source for the complete list.
-  New metric **`phoss.ap.inbound.verification.rejections.forwarded`**, a subset of `phoss.ap.inbound.forwarded`, counting the documents that reached C4 despite their rejection. It only counts the mode `retry`, because a `best-effort` copy never runs through the forwarding state machine.
+  The findings themselves are opt-in via the new `forwarding.http.verification-details` property: if enabled, they are sent as base64 encoded JSON in **`X-Verification-Details`**.
+  A header value is size bounded, so if the issue list does not fit into 4096 characters, the trailing issues are dropped until it does - what remains is still a valid JSON array - and **`X-Verification-Details-Truncated: true`** marks that case.
+  The REST API stays the authoritative source for the complete list.
+  New metric **`phoss.ap.inbound.verification.rejections.forwarded`**, a subset of `phoss.ap.inbound.forwarded`, counting the documents that reached C4 despite their rejection.
+  It only counts the mode `retry`, because a `best-effort` copy never runs through the forwarding state machine.
   All in-tree implementations were adapted: `APMetricsNotificationHandler`, `APMetricsLifecycleEventHandler`, `SafeNotificationHandler`, `SafeLifecycleEventHandler`, `APNotificationHandlerSentry`, `DemoNotificationHandlerSPI` and `DemoLifecycleEventSPI`.
 * **A Factur-X / ZUGFeRD PDF is now verified with the phorm hybrid validation** (issue #93).
-  Such a document was effectively unverifiable before: the bundled `PhormDocumentVerifier` always POSTed the stored document to `/api/dd_and_validate/` as `application/xml`, and that endpoint needs XML - its document type detection cannot look into a `BinaryContent` business message and answers with an HTTP 400 and a plain text body. The AP could not read that as a validation result and reported the verifier as *unavailable*, so with a fail-closed or deferred configuration a perfectly fine Factur-X invoice was rejected or parked, and outbound sending of a PDF payload was blocked outright.
+  Such a document was effectively unverifiable before: the bundled `PhormDocumentVerifier` always POSTed the stored document to `/api/dd_and_validate/` as `application/xml`, and that endpoint needs XML - its document type detection cannot look into a `BinaryContent` business message and answers with an HTTP 400 and a plain text body.
+  The AP could not read that as a validation result and reported the verifier as *unavailable*, so with a fail-closed or deferred configuration a perfectly fine Factur-X invoice was rejected or parked, and outbound sending of a PDF payload was blocked outright.
   The endpoint is now chosen per document: a document type ID with a **non-XML syntax specific ID** - `urn:peppol:doctype:pdf+xml` of the French Factur-X document types - whose payload is a PDF goes to `/api/hybrid_validate`, everything else keeps going to `/api/dd_and_validate/`. phorm validates the PDF carrier (PDF/A-3 conformance and the `BR-HYBRID-*` rules via kaltblut) plus the invoice XML embedded in it and returns both layers in the very same phive `ValidationResultList`, so `PhiveToVerificationMapper`, the MLS projection and the REST API are unchanged.
-  All three storage shapes are covered: the bare PDF of an outbound payload-only submission is streamed as-is, and the base64 encoded PDF of an inbound document as well as of an outbound prebuilt SBD is taken from `PeppolSBDHData.getBusinessMessageAsBinaryContent ()`. The `BinaryContent` MIME type must be `application/pdf`.
-  If the SBDH carries a syntactically valid C1 country code, it is passed on as the `country` query parameter - that is what activates the country specific `BR-HYBRID-DE-*` / `BR-HYBRID-FR-*` rules. It is deliberately not filtered against the countries phorm knows today, so a country added there later works without a change here. An outbound payload-only PDF has no SBDH yet - phase4 only creates the envelope during the AS4 transmission - so no country is sent and phorm falls back to its default.
-  Anything that is not understood - an unparseable SBD, a business message that is not `BinaryContent`, a different MIME type - falls back to `/api/dd_and_validate/` with a warning, so no document is ever silently validated with fewer rules than before. **No configuration is needed** and nothing changes for an XML document.
+  All three storage shapes are covered: the bare PDF of an outbound payload-only submission is streamed as-is, and the base64 encoded PDF of an inbound document as well as of an outbound prebuilt SBD is taken from `PeppolSBDHData.getBusinessMessageAsBinaryContent ()`.
+  The `BinaryContent` MIME type must be `application/pdf`.
+  If the SBDH carries a syntactically valid C1 country code, it is passed on as the `country` query parameter - that is what activates the country specific `BR-HYBRID-DE-*` / `BR-HYBRID-FR-*` rules.
+  It is deliberately not filtered against the countries phorm knows today, so a country added there later works without a change here.
+  An outbound payload-only PDF has no SBDH yet - phase4 only creates the envelope during the AS4 transmission - so no country is sent and phorm falls back to its default.
+  Anything that is not understood - an unparseable SBD, a business message that is not `BinaryContent`, a different MIME type - falls back to `/api/dd_and_validate/` with a warning, so no document is ever silently validated with fewer rules than before.
+  **No configuration is needed** and nothing changes for an XML document.
   Note that this needs a phorm 2.1.0 or newer, because `/api/hybrid_validate` does not exist in older versions.
 * Fixed: an inbound document was **stuck forever when the forwarder circuit breaker was open**.
   No forwarding was attempted in that case, but the transaction status was left untouched - and neither the retry scheduler (which only looks at `forward_failed`) nor the startup recovery (which only resets `forwarding`) ever picked such a transaction up again, so C2 never received an MLS for it.
@@ -601,52 +642,76 @@ v0.12.0 - 2026-09-02
   No `inbound_forwarding_attempt` row is written and the `attempt_count` stays unchanged, because nothing was actually tried - so an open circuit breaker no longer consumes the retry budget either.
   With the deferred verification this was even more visible: a document that passed its re-verification while the breaker was open stayed in `verification_deferred` with a `next_retry_dt` in the past and was re-verified in every scheduler cycle, without ever reaching the maximum deferral duration.
 * Fixed: if **no document forwarder was configured**, the inbound transaction went to `permanently_failed` silently - without an MLS to C2, without the `onInboundPermanentForwardingFailure (...)` notification and without error details in the database.
-  All three now happen, as for any other permanent forwarding failure. The reason is stored as `No document forwarder configured`.
+  All three now happen, as for any other permanent forwarding failure.
+  The reason is stored as `No document forwarder configured`.
 * Fixed: `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` accepted transactions **in any status** and now answers `409 Conflict` for anything but `verification_deferred`.
   Re-verifying an already forwarded document delivered it to the Receiver Backend a second time, and - because the endpoint really re-runs the verifiers - a verifier that had become reachable again could send an MLS `RE` for a document for which an MLS `AP` had already been sent.
   A deliberate re-delivery is still possible via the replay endpoint.
 * Fixed: a **Peppol Reporting item was created a second time** when an already reported inbound transaction was forwarded again - e.g. via the replay API - which over-reported the received document to the Peppol network.
   `APPeppolReportingHelper.createInboundPeppolReportingItem (...)` now returns success without storing anything, if the transaction is already in reporting status `reported`.
-* Fixed: a completed inbound transaction kept the `next_retry_dt` and the `error_details` of the previous failure or deferral, so a successfully forwarded document still looked like it had a retry pending. Both columns are now cleared together with the status.
-* Fixed: a re-verification was scheduled a full `verification.deferred.retry-interval` beyond `verification.deferred.max-duration`, so the final rejection could arrive one interval later than documented. The next re-verification is now clamped to the deadline.
-* An inbound document verifier that violates its `@NonNull` contract and returns `null` no longer produces a `NullPointerException` that ends up as an AS4 error towards C2. Such an outcome is treated as a passed verification, as the pre-0.12.0 API defined for `null`.
+* Fixed: a completed inbound transaction kept the `next_retry_dt` and the `error_details` of the previous failure or deferral, so a successfully forwarded document still looked like it had a retry pending.
+  Both columns are now cleared together with the status.
+* Fixed: a re-verification was scheduled a full `verification.deferred.retry-interval` beyond `verification.deferred.max-duration`, so the final rejection could arrive one interval later than documented.
+  The next re-verification is now clamped to the deadline.
+* An inbound document verifier that violates its `@NonNull` contract and returns `null` no longer produces a `NullPointerException` that ends up as an AS4 error towards C2.
+  Such an outcome is treated as a passed verification, as the pre-0.12.0 API defined for `null`.
 * The re-verification cycle of the retry scheduler now opens a `phoss.ap.scheduler.cycle` OpenTelemetry span with `phoss.ap.scheduler.name = reverify`, like the inbound and the outbound retry cycles.
   It deliberately does not fire `IAPLifecycleEventSPI.onRetrySchedulerCycle (...)`, because that callback only distinguishes inbound from outbound.
 * The **verdict of the inbound document verification is now persisted** in the two new `inbound_transaction` columns `verification_result` and `verification_details` (Flyway migration `V5`, mirrored into the archive table).
-  Previously the verdict only existed as the transaction status `rejected` plus free text in `error_details`. That conflated two different things: the status describes the *lifecycle* of a transaction and is overwritten by every forwarding attempt, and since this release `updateStatusCompleted (...)` also clears `error_details` - so a verdict could not survive a forwarding at all.
-  `verification_result` is one of `passed`, `rejected` or `unverified`, or `NULL` if no verification was performed (yet). `verification_details` carries the findings as a JSON array of `VerificationIssue` objects - the transport-neutral form, so it is the same shape the outbound submit API returns and the validation errors are available without a second lookup. It is filled for any verdict: on a passed verification the findings are the warnings.
+  Previously the verdict only existed as the transaction status `rejected` plus free text in `error_details`.
+  That conflated two different things: the status describes the *lifecycle* of a transaction and is overwritten by every forwarding attempt, and since this release `updateStatusCompleted (...)` also clears `error_details` - so a verdict could not survive a forwarding at all.
+  `verification_result` is one of `passed`, `rejected` or `unverified`, or `NULL` if no verification was performed (yet).
+  `verification_details` carries the findings as a JSON array of `VerificationIssue` objects - the transport-neutral form, so it is the same shape the outbound submit API returns and the validation errors are available without a second lookup.
+  It is filled for any verdict: on a passed verification the findings are the warnings.
   A document forwarded under `verification.verifier-fail-mode=open` is now recorded as `unverified` and is therefore no longer indistinguishable from a properly verified one; previously only a log line mentioned it.
   Both values are exposed by the REST API on the inbound transaction resource.
   This is the groundwork for forwarding a rejected document to C4 (issue #82) - the status is then free to follow the forwarding state machine while the rejection stays recorded.
 * **BREAKING — outbound document verification no longer discards the validation detail (issue #74).**
-  `IOutboundDocumentVerifierSPI.verifyOutboundDocument (...)` returned `ESuccess`, so a rejected outbound document produced nothing but the generic API answer `"Failed to submit outbound transaction"`. The actual phive validation errors existed inside the verifier and were thrown away, which made automated error handling on the client side impossible.
-  It now returns the same `VerificationOutcome` as the inbound counterpart. Migration: `return ESuccess.SUCCESS` becomes `return VerificationOutcome.passed ()`, `return ESuccess.FAILURE` becomes `return VerificationOutcome.rejected (sMessage, aIssues)`.
+  `IOutboundDocumentVerifierSPI.verifyOutboundDocument (...)` returned `ESuccess`, so a rejected outbound document produced nothing but the generic API answer `"Failed to submit outbound transaction"`.
+  The actual phive validation errors existed inside the verifier and were thrown away, which made automated error handling on the client side impossible.
+  It now returns the same `VerificationOutcome` as the inbound counterpart.
+  Migration: `return ESuccess.SUCCESS` becomes `return VerificationOutcome.passed ()`, `return ESuccess.FAILURE` becomes `return VerificationOutcome.rejected (sMessage, aIssues)`.
 * **BREAKING — a verifier no longer reports its findings as Peppol MLS data.**
-  `VerificationOutcome` now carries a list of the new transport-neutral `VerificationIssue` instead of an `MlsOutcome`. MLS is how C3 answers C2 about a *received* document; it is meaningless for an outbound submission, and forcing phive results into it damaged them in several ways:
+  `VerificationOutcome` now carries a list of the new transport-neutral `VerificationIssue` instead of an `MlsOutcome`.
+  MLS is how C3 answers C2 about a *received* document; it is meaningless for an outbound submission, and forcing phive results into it damaged them in several ways:
   the machine-readable rule ID was mashed into the human text as `[PEPPOL-EN16931-R001] ...`, severity and rule kind were crushed into a single status reason code (an XSD *warning* and an XSD *error* both became `SV`), an unknown location became the MLS sentinel `"NA"`, and every warning was dropped as soon as the document was valid.
-  A `VerificationIssue` keeps `level` (`error` / `warning`), `type` (`syntax` / `business_rule`), `code`, `location` and `description` apart. A verifier now states *what is wrong with the document* and the AP decides how to report it — as an MLS response to C2 for an inbound document, and as JSON to the submitter for an outbound one.
+  A `VerificationIssue` keeps `level` (`error` / `warning`), `type` (`syntax` / `business_rule`), `code`, `location` and `description` apart.
+  A verifier now states *what is wrong with the document* and the AP decides how to report it — as an MLS response to C2 for an inbound document, and as JSON to the submitter for an outbound one.
   `MlsOutcome` itself is unchanged and is built from the issues via the new `MlsOutcomeIssue.fromVerificationIssue (...)`; the resulting **MLS wire format is identical to before**, because the rule ID is prefixed back into the description.
-  Migration: `VerificationOutcome.rejected (MlsOutcome)` becomes `VerificationOutcome.rejected (sMessage, aIssues)`. The MLS-specific `PhiveToMlsMapper` became `PhiveToVerificationMapper.toVerificationIssues (...)`.
+  Migration: `VerificationOutcome.rejected (MlsOutcome)` becomes `VerificationOutcome.rejected (sMessage, aIssues)`.
+  The MLS-specific `PhiveToMlsMapper` became `PhiveToVerificationMapper.toVerificationIssues (...)`.
 * **BREAKING — the outbound submit methods return `OutboundSubmitResult` instead of a nullable `IOutboundTransaction`.**
-  `OutboundOrchestrator.submitRawDocument (...)` and `submitPrebuiltSBD (...)` returned `null` for "a verifier rejected the document" *and* "the payload could not be parsed" *and* "an internal error occurred" — indistinguishable, which is why all three ended up as the same generic API message. `OutboundSubmitResult` separates them and carries the verification detail.
+  `OutboundOrchestrator.submitRawDocument (...)` and `submitPrebuiltSBD (...)` returned `null` for "a verifier rejected the document" *and* "the payload could not be parsed" *and* "an internal error occurred" — indistinguishable, which is why all three ended up as the same generic API message.
+  `OutboundSubmitResult` separates them and carries the verification detail.
   A verification rejection deliberately creates **no** outbound transaction: the document is never sent, so there is nothing to track, retry or report to the Peppol network.
-* The outbound submit endpoints now answer with a JSON **object** carrying `errorMessage`, `verificationPerformed` and `verificationIssues` instead of a bare JSON string with a generic message. `verificationPerformed` distinguishes "the document is invalid" from "a verifier could not make a verdict at all" — outbound verification has no fail mode, so an unreachable verifier still blocks the submission, but the submitter is now told which of the two happened.
+* The outbound submit endpoints now answer with a JSON **object** carrying `errorMessage`, `verificationPerformed` and `verificationIssues` instead of a bare JSON string with a generic message.
+  `verificationPerformed` distinguishes "the document is invalid" from "a verifier could not make a verdict at all" — outbound verification has no fail mode, so an unreachable verifier still blocks the submission, but the submitter is now told which of the two happened.
   The HTTP status codes of the individual endpoints are unchanged, including the pre-existing inconsistency that `/submit` and `/submit-s3` answer `422` while `/submit-sbd` and `/submit-auto` answer `400`.
 * Verification **warnings on an accepted document are no longer dropped**, in both directions.
   Outbound they are reported back as `verificationWarnings` on the sending report; if there are none, the response is byte-identical to before.
-  Inbound they are sent to C2 as line responses of the **positive** MLS — MLS allows details on the `AP` and `AB` response codes as well, so a warning does not require a rejection. `MlsOutcome.acceptance (...)` and `acknowledging (...)` accept an issue list for this.
+  Inbound they are sent to C2 as line responses of the **positive** MLS — MLS allows details on the `AP` and `AB` response codes as well, so a warning does not require a rejection.
+  `MlsOutcome.acceptance (...)` and `acknowledging (...)` accept an issue list for this.
   Previously every warning was discarded as soon as the document was valid, and the aggregation across multiple verifiers dropped them too.
-* Fixed: the projection of verification findings onto MLS turned **any** finding into a rejection reason. A rejection is now only built from the findings if at least one of them has severity `error`; a verifier that rejects while reporting warnings only gets a synthesized fatal line response naming it, with the warnings appended. This only matters for contradictory verifier results, but it also means a passed verification can never be turned into a rejection by accident.
-* The aggregated verification result — the outcome plus the name of the decisive verifier — is the new `VerifierResult` record in `phoss-ap-api`, shared by both directions. It was an implementation detail nested inside `InboundOrchestrator` before.
+* Fixed: the projection of verification findings onto MLS turned **any** finding into a rejection reason.
+  A rejection is now only built from the findings if at least one of them has severity `error`; a verifier that rejects while reporting warnings only gets a synthesized fatal line response naming it, with the warnings appended.
+  This only matters for contradictory verifier results, but it also means a passed verification can never be turned into a rejection by accident.
+* The aggregated verification result — the outcome plus the name of the decisive verifier — is the new `VerifierResult` record in `phoss-ap-api`, shared by both directions.
+  It was an implementation detail nested inside `InboundOrchestrator` before.
   The MLS projection deliberately did **not** move with it and stays in `InboundOrchestrator`: MLS is how C3 answers C2 about a *received* document, so putting it on a type that the outbound path also uses would reintroduce exactly the layering problem this release removes.
-  As a result the **outbound rejection now names the verifier** that objected — in the log, in the `verifierName` field of the submit error body and in `onOutboundVerificationRejection (...)`, which carries the `VerifierResult`. Inbound already did this via the transaction error details and the MLS text.
-* The two verifier SPIs share the new base interface `IDocumentVerifier`, which carries `getVerifierName ()`. This is not a merge — the verification methods stay separate, because inbound and outbound differ in fail modes, deferral and MLS. It only means that a verifier implementing both (like the bundled phorm verifier) inherits one name method instead of two unrelated defaults. It carries no `SPI` suffix on purpose: unlike its two sub-interfaces it is never loaded via `ServiceLoader`.
+  As a result the **outbound rejection now names the verifier** that objected — in the log, in the `verifierName` field of the submit error body and in `onOutboundVerificationRejection (...)`, which carries the `VerifierResult`.
+  Inbound already did this via the transaction error details and the MLS text.
+* The two verifier SPIs share the new base interface `IDocumentVerifier`, which carries `getVerifierName ()`.
+  This is not a merge — the verification methods stay separate, because inbound and outbound differ in fail modes, deferral and MLS.
+  It only means that a verifier implementing both (like the bundled phorm verifier) inherits one name method instead of two unrelated defaults.
+  It carries no `SPI` suffix on purpose: unlike its two sub-interfaces it is never loaded via `ServiceLoader`.
 * **BREAKING — `IInboundDocumentVerifierSPI.verifyInboundDocument (...)` returns the new `VerificationOutcome` instead of `@Nullable MlsOutcome`.**
   `MlsOutcome` is the MLS *response* DTO; using it to say "I could not check this document" required a `REJECTION` response code for something that is not a rejection.
   The new return type states the three cases explicitly: `VerificationOutcome.passed ()`, `VerificationOutcome.rejected (aMlsOutcome)` (its issues still flow into the MLS response; there is also a message-only variant without MLS details) and `VerificationOutcome.serviceUnavailable (sMessage)` for "the verifier backend service was unavailable, so nothing was verified".
   The latter is deliberately **not** a rejection of the document any more - see the fail mode below.
-  Migration: `return null` becomes `return VerificationOutcome.passed ()`, `return MlsOutcome.rejection (...)` becomes `return VerificationOutcome.rejected (MlsOutcome.rejection (...))`. `MlsOutcome` itself is unchanged.
-  The SPI additionally got a `getVerifierName ()` method with a default implementation returning the local class name. That name is used in log messages, in the transaction `error_details` and in the generated MLS response, so a verifier can now present a stable name independent of its class name.
+  Migration: `return null` becomes `return VerificationOutcome.passed ()`, `return MlsOutcome.rejection (...)` becomes `return VerificationOutcome.rejected (MlsOutcome.rejection (...))`.
+  `MlsOutcome` itself is unchanged.
+  The SPI additionally got a `getVerifierName ()` method with a default implementation returning the local class name.
+  That name is used in log messages, in the transaction `error_details` and in the generated MLS response, so a verifier can now present a stable name independent of its class name.
 * Added a configurable **fail mode for unavailable inbound document verifiers**, controlled by the new `verification.verifier-fail-mode` property:
   `closed` (default, unchanged behaviour) rejects the document and sends a negative MLS to C2;
   `open` forwards the unverified document to C4 and logs a warning per document (the `onInboundVerificationAccepted` callback is deliberately not fired, because nothing was verified);
@@ -655,7 +720,8 @@ v0.12.0 - 2026-09-02
   In `deferred` mode the re-verification runs in the regular retry scheduler cycle every `verification.deferred.retry-interval` (default `5m`); after `verification.deferred.max-duration` (default `12h`, relative to the reception of the document) the document is rejected anyway, so that C2 always gets a final answer.
   Once the verification passes, the processing continues exactly where it was interrupted: an incoming MLS is correlated with its outbound transaction, the document is forwarded to C4 and the positive MLS is sent to C2.
   The **forwarding attempt count is never modified by a deferral** - deferred verification and forwarding retries are counted and scheduled independently.
-  `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually. Unlike the replay endpoint it does not look into the archive.
+  `POST /api/ops/inbound/{sbdhInstanceID}/reverify-and-forward` triggers the same resume manually.
+  Unlike the replay endpoint it does not look into the archive.
   New status `verification_deferred` (no DB migration needed - the `status` column is untyped text) is included in `GET /api/inbound/in-processing`.
   See [#71](https://github.com/phax/phoss-ap/issues/71) and [#72](https://github.com/phax/phoss-ap/pull/72) - thx @dmaus2018, and the [[Receiving Process]] wiki page.
 * **BREAKING — new `IAPNotificationHandlerSPI.onInboundVerificationDeferred (...)` callback.**
@@ -722,7 +788,8 @@ v0.11.0 - 2026-08-05
   Additionally the `sbdhInstanceID` path variables of the inbound status and "missing C4 country code" endpoints are now named explicitly, so their binding no longer relies on the compiler's `-parameters` flag.
 * Implemented the MLS `MLS_TO` fallback for SMP lookup, following the Peppol Service Provider Operational Guideline on MLS (SPOG, sections 5.1 and 5.4).
   When acting as C3, an incoming `MLS_TO` is now only accepted if its SPID Main ID **correlates to the sending C2's Main ID** (from the AP certificate `CN`); a non-correlating `MLS_TO` is ignored (redirecting an MLS to a different Service Provider is not allowed) and the default SPID receiver is used.
-  When a custom `MLS_TO` receiver cannot be resolved via SMP, the AP now fires the new `IAPNotificationHandlerSPI.onSpecialMlsToNotReachable()` notification and **falls back to the default SPID** receiver (`0242:<Main ID>`); if even the default SPID is not resolvable, the MLS is queued and retried (per PNP Rule MLS-4) instead of failing permanently. Retries reconstruct the same fallback automatically for `mls_response` transactions.
+  When a custom `MLS_TO` receiver cannot be resolved via SMP, the AP now fires the new `IAPNotificationHandlerSPI.onSpecialMlsToNotReachable()` notification and **falls back to the default SPID** receiver (`0242:<Main ID>`); if even the default SPID is not resolvable, the MLS is queued and retried (per PNP Rule MLS-4) instead of failing permanently.
+  Retries reconstruct the same fallback automatically for `mls_response` transactions.
   The OpenTelemetry metrics handler exposes a new `phoss.ap.outbound.mls.special_to_not_reachable` counter.
   Regular business-document sending is unaffected (an unresolvable receiver remains a permanent failure).
   See [#66](https://github.com/phax/phoss-ap/issues/66) and the [[Message Level Status]] wiki page.
@@ -740,14 +807,16 @@ v0.10.4 - 2026-07-21
 * The deprecation warning for a legacy `.ms` configuration key (in `APCoreConfig` and `APDirSenderConfig`) is now logged only once per key, instead of on every access.
 * Fixed outbound sending masking the real transport error with `Phase4PeppolException: A Peppol Reporting item can only be created AFTER sending`.
   `OutboundOrchestrator` called `createPeppolReportingItemAfterSending(...)` unconditionally right after the AS4 send — on a failed send (e.g. a TLS handshake failure) that call threw, and the resulting exception overwrote the actual transport exception (captured in `aCaughtSendingEx`) in the sending report, so the sending report and logs only showed the reporting error instead of the underlying `PKIX path building failed` / `SSLHandshakeException`.
-  The Reporting item is now only created when sending actually succeeded, so failures surface the real transport exception and retry decisions are made on the real error. Affected both the `PAYLOAD_ONLY` and `PREBUILT_SBD` outbound paths.
+  The Reporting item is now only created when sending actually succeeded, so failures surface the real transport exception and retry decisions are made on the real error.
+  Affected both the `PAYLOAD_ONLY` and `PREBUILT_SBD` outbound paths.
   See [#58](https://github.com/phax/phoss-ap/issues/58) - thx @ajay2280
 * Added a startup check that the TLS trust store used for outbound HTTPS connections (SMP lookup and AS4 sending) actually contains trust anchors.
   Since phase4 4.5.0 the AP HTTP client uses the JVM default trust store (honoring the `javax.net.ssl.trustStore` system property); if that store is overridden with an empty or invalid file, every outbound SMP lookup and AS4 transmission fails with `PKIX path building failed`.
   The application now fails fast at startup with a clear message instead of failing silently on every transmission.
   See [#58](https://github.com/phax/phoss-ap/issues/58)
 * **Security fix:** the API token check was skipped for every `/api/**` request when the AP is deployed under a non-root servlet context path (`server.servlet.context-path`), leaving all API endpoints (outbound submit, status queries, MLS SLA reports, inbound reporting) **unauthenticated** in such deployments.
-  `ApiTokenFilter` matched the context-absolute request URI (`getRequestURI()`, e.g. `/ap/api/...`) against `/api/`; it now matches the context-relative servlet path (`getServletPath()`), so the token check applies regardless of the context path. Root-context deployments were unaffected.
+  `ApiTokenFilter` matched the context-absolute request URI (`getRequestURI()`, e.g. `/ap/api/...`) against `/api/`; it now matches the context-relative servlet path (`getServletPath()`), so the token check applies regardless of the context path.
+  Root-context deployments were unaffected.
   See [#62](https://github.com/phax/phoss-ap/pull/62) - thx @karelkryda
 * Added a **runtime extension mechanism** that lets you add custom SPI implementations (notification handlers, verifiers, document forwarders, …) and additional JDBC drivers to a deployment **without rebuilding the application jar**.
   The `phoss-ap-webapp` Spring Boot jar is now repackaged with the `ZIP` layout (using Spring Boot's `PropertiesLauncher`), and the Docker image sets `LOADER_PATH=/ext` and creates an `/ext` directory whose contents are appended to the runtime classpath on startup.
@@ -760,8 +829,10 @@ v0.10.4 - 2026-07-21
   Timestamp parameters are converted to `java.sql.Timestamp` **only** when running on DB2 (whose JDBC driver rejects `OffsetDateTime` via `setObject()`); PostgreSQL, MySQL and H2 continue to bind `OffsetDateTime` unchanged, so their behavior is unaffected.
   The Peppol Reporting SQL backend also supports DB2 (since `peppol-reporting` 4.2.0), so the reporting database may run on DB2 too.
   See [#56](https://github.com/phax/phoss-ap/issues/56) / [#57](https://github.com/phax/phoss-ap/pull/57) - thx @dmaus2018
-* Added a generic **custom document storage backend** extension point. Set `storage.mode=spi` and supply an `IDocumentPayloadManagerProviderSPI` implementation (selected by the `storage.spi.id` property, matched against the provider's `getID()`) to store document payloads in any backend — a relational database, an object store, a message queue, etc.
-  The AP core makes no assumption about the storage technology; any technology-specific setup (schema, migrations, bucket provisioning) is the provider's own responsibility. The implementation is loaded via the `/ext` extension mechanism, exactly like the other provider SPIs (see [[Runtime Extensions]]).
+* Added a generic **custom document storage backend** extension point.
+  Set `storage.mode=spi` and supply an `IDocumentPayloadManagerProviderSPI` implementation (selected by the `storage.spi.id` property, matched against the provider's `getID()`) to store document payloads in any backend — a relational database, an object store, a message queue, etc.
+  The AP core makes no assumption about the storage technology; any technology-specific setup (schema, migrations, bucket provisioning) is the provider's own responsibility.
+  The implementation is loaded via the `/ext` extension mechanism, exactly like the other provider SPIs (see [[Runtime Extensions]]).
   See [#59](https://github.com/phax/phoss-ap/pull/59) - thx @dmaus2018
 
 v0.10.3 - 2026-07-05
@@ -769,7 +840,8 @@ v0.10.3 - 2026-07-05
 * Updated to peppol-reporting 4.1.5 - exclude MLS from EUSR
 
 v0.10.2 - 2026-07-02
-* Added an outbound dev loopback mode for local/test environments. When `outbound.dev-loopback.enabled=true` and `peppol.stage=test`, outbound sending skips the SMP/SML lookup and sends the generated AS4 message back to this AP's own `phase4.endpoint.address`, using the AP's own AS4 certificate as the receiver certificate.
+* Added an outbound dev loopback mode for local/test environments.
+  When `outbound.dev-loopback.enabled=true` and `peppol.stage=test`, outbound sending skips the SMP/SML lookup and sends the generated AS4 message back to this AP's own `phase4.endpoint.address`, using the AP's own AS4 certificate as the receiver certificate.
   Disabled by default, opt-in only, and ignored on the production stage — production behaviour is unchanged.
   See [#49](https://github.com/phax/phoss-ap/pull/49) - thx @fmarslan
 * HTTP forwarding now sends the SBDH Instance Identifier as the `X-SBDH-Instance-ID` request header, so the Receiver Backend can obtain it without deserializing the SBD stream (relevant e.g. for French PPF e-reporting).
@@ -785,7 +857,8 @@ v0.10.1 - 2026-06-25
 * Fixed Phorm call result handling to handle negative validations properly
 * MLS messages are no longer using status reason code `FD` but `AB` as we assume a temporary problem only
 * Filtering out Saxon "transformation warnings" when creating MLS errors
-* Fixed potential issues with S3 connection under load. See [#47](https://github.com/phax/phoss-ap/pull/47) - thx @gaboull
+* Fixed potential issues with S3 connection under load.
+  See [#47](https://github.com/phax/phoss-ap/pull/47) - thx @gaboull
 
 v0.10.0 - 2026-06-22
 * Added new `IAPNotificationHandlerSPI.onInboundDuplicateRejected(...)` callback that is invoked when an inbound AS4 message is rejected because it was detected as a duplicate before an inbound transaction could be persisted.
@@ -812,7 +885,7 @@ v0.10.0 - 2026-06-22
   The referenced request/response DTOs (`OutboundS3SubmitRequest`, `InboundTransactionResponse`, `OutboundTransactionResponse`, `MlsSlaReportResponse`, `MlsSlaEntryResponse`, `ReportResponse`) carry field-level descriptions, examples, required-vs-optional markers and allowed-value lists for enum-like fields (status, MLS response codes, …) so generated clients reflect the real contract.
   Declares the `X-Token` API-key security scheme on all `/api/**` endpoints so the auth requirement is visible to spec consumers and client generators; `/management/**` is unprotected.
   The base path is configurable via `springdoc.api-docs.path` (defaults to `/openapi/v3/api-docs`).
-* All sending reports, also in case of error, now at least contain the SBDH Instance Identifier and the country of C1 to make sure a later alignment is possible. 
+* All sending reports, also in case of error, now at least contain the SBDH Instance Identifier and the country of C1 to make sure a later alignment is possible.
   See [#44](https://github.com/phax/phoss-ap/issues/44) - thx @Robcio35
 * Not sending MLS on MLR messages
 * Not placing `MLS_TYPE` and `MLS_TO` SBDH parameters on MLR or MLS messages
@@ -837,12 +910,12 @@ v0.9.1 - 2026-05-29
   * Added OkHttp 5.3.2 as a centrally managed dependency for the OpenTelemetry OTLP exporter runtime
 
 v0.9.0 - 2026-05-17
-* Added support for **secondary forwarders** — fire-and-forget fan-out of every successfully forwarded inbound document to any number of additional endpoints. 
-  Useful for duplicating from a TEST AP to both a Dev and a QA backend, or for adding a filesystem archive alongside an HTTP forward. 
+* Added support for **secondary forwarders** — fire-and-forget fan-out of every successfully forwarded inbound document to any number of additional endpoints.
+  Useful for duplicating from a TEST AP to both a Dev and a QA backend, or for adding a filesystem archive alongside an HTTP forward.
   Configured via indexed keys `forwarding.secondary.{n}.mode` / `forwarding.secondary.{n}.*` (up to 10 secondaries).
   Each secondary may use any supported mode (`http_post_*`, `s3_link`, `sftp`, `filesystem`) independently of the primary.
   Secondaries run only after the primary succeeded, have no retries, no SLA, no effect on the inbound transaction status, MLS response or circuit breaker; failures are logged only.
-  Each dispatch is wrapped in a `phoss.ap.inbound.forward.secondary` OpenTelemetry span. 
+  Each dispatch is wrapped in a `phoss.ap.inbound.forward.secondary` OpenTelemetry span.
   See [#23](https://github.com/phax/phoss-ap/issues/23) and [Forwarding Process — Secondary Forwarders](Forwarding-Process#secondary-forwarders-since-v090).
 * Added optional [OpenTelemetry integration](OpenTelemetry-Integration) in the new `phoss-ap-otel` module —
   emits metrics (failure counters, lifecycle counters and SLA histograms for forwarding / sending / MLS round-trip / scheduler cycles)
@@ -851,15 +924,15 @@ v0.9.0 - 2026-05-17
   Adds two new SPIs in `phoss-ap-api`: `IAPLifecycleEventSPI` (positive lifecycle events, complementing the existing failure-side `IAPNotificationHandlerSPI`)
   and `IAPTracerSPI` (tracing facade behind `APTrace` / `IAPSpan` / `EAPSpanKind`, so in-tree modules record spans without depending on the OpenTelemetry API jar).
   See [#33](https://github.com/phax/phoss-ap/pull/33)
-* AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2). 
+* AS4 incoming duplicate detection is now backed by the configured database (PostgreSQL, MySQL, H2).
   Survives restarts and is shared across multiple AP instances.
   Adds Flyway V2 migration creating the `as4_duplicate_item` table.
   See [#19](https://github.com/phax/phoss-ap/issues/19)
 * CRL downloads now use the dedicated `Phase4PeppolCRLHttpClientSettings` (pre-tuned timeouts) from phase4
 * Added new configuration property `peppol.revocation.soft-fail` (default `false`) to globally enable certificate revocation soft-fail mode —
-  when set, certificate validation succeeds even if the CRL/OCSP status cannot be determined (e.g. responder unreachable due to a network error). 
+  when set, certificate validation succeeds even if the CRL/OCSP status cannot be determined (e.g. responder unreachable due to a network error).
   Maps to `CertificateRevocationCheckerDefaults.setAllowSoftFail(boolean)`.
-* `/api/outbound/submit-sbd` now also runs Phorm validation when `verification.outbound.enabled=true`, 
+* `/api/outbound/submit-sbd` now also runs Phorm validation when `verification.outbound.enabled=true`,
   matching the behavior of `/api/outbound/submit` and `/api/outbound/submit-auto`.
   See [#21](https://github.com/phax/phoss-ap/issues/21) - thx @roiLeo
 * Added optional cleanup scheduler that periodically deletes archived inbound and outbound transactions (database row + document file)
@@ -904,10 +977,13 @@ v0.2.3 - 2026-04-19
 
 v0.2.2 - 2026-04-12
 * Recommendation to use phorm 2.0.3+ as it support to extract payloads from SBDH payloads
-* Added support for custom S3 endpoints and path-style access across all three S3 integration points (storage, outbound, forwarding), enabling use of S3-compatible providers like MinIO or Garage. See [#16](https://github.com/phax/phoss-ap/pull/16)
+* Added support for custom S3 endpoints and path-style access across all three S3 integration points (storage, outbound, forwarding), enabling use of S3-compatible providers like MinIO or Garage.
+  See [#16](https://github.com/phax/phoss-ap/pull/16)
 * Added new configuration properties: `storage.s3.endpoint`, `storage.s3.path-style-access`, `outbound.s3.endpoint`, `outbound.s3.path-style-access`, `forwarding.s3.endpoint`, `forwarding.s3.path-style-access`
-* Added H2 support for integration tests, including a Flyway migration script for H2. See [#17](https://github.com/phax/phoss-ap/pull/17)
-* Switched JAXB runtime from `com.sun.xml.bind:jaxb-impl` to `org.glassfish.jaxb:jaxb-runtime` (the maintained coordinates). Pinned `jaxb-impl` to `4.0.6` because `4.0.7` contains a regression.
+* Added H2 support for integration tests, including a Flyway migration script for H2.
+  See [#17](https://github.com/phax/phoss-ap/pull/17)
+* Switched JAXB runtime from `com.sun.xml.bind:jaxb-impl` to `org.glassfish.jaxb:jaxb-runtime` (the maintained coordinates).
+  Pinned `jaxb-impl` to `4.0.6` because `4.0.7` contains a regression.
 * Added new configuration property `phossap.flyway.history-table` for customizing the Flyway schema history table name (from ph-db 8.1.3)
 * Added new configuration properties `phossap.flyway.debug-mode` and `phossap.flyway.repair-mode` for Flyway diagnostics and history table repair (from ph-db 8.2.0)
 * Updated dependencies:
@@ -932,9 +1008,12 @@ v0.2.1 - 2026-04-01
 v0.2.0 - 2026-03-30
 * Added new REST endpoint `POST /api/outbound/submit-auto/{senderID}/{receiverID}/{c1CountryCode}` for submitting raw XML documents with automatic document type and process detection via the DDD (Document Details Determinator) library — no need to specify `docTypeID` or `processID`
 * Added `DDDHelper` utility in phoss-ap-core for DDD integration
-* Added new `phoss-ap-dirsender` module — optional directory-based batch sender that watches a directory for pre-built SBD XML files, submits them via the normal outbound pipeline, and moves processed files to `success/` or `error/` subdirectories with JSON result files. Includes crash-safe `pending/` intermediate directory with startup recovery and periodic cleanup.
+* Added new `phoss-ap-dirsender` module — optional directory-based batch sender that watches a directory for pre-built SBD XML files, submits them via the normal outbound pipeline, and moves processed files to `success/` or `error/` subdirectories with JSON result files.
+  Includes crash-safe `pending/` intermediate directory with startup recovery and periodic cleanup.
 * Added new configuration properties: `dirsender.enabled`, `dirsender.directory`, `dirsender.scan-interval.ms`, `dirsender.initial-delay.ms`
-* Added new forwarding mode `filesystem` — writes received SBDs to a local directory with a metadata JSON file alongside each document. Supports `flat` and `per-transaction` layout modes via `forwarding.filesystem.layout`. Atomic write pattern (`.tmp` → rename) prevents partial file reads.
+* Added new forwarding mode `filesystem` — writes received SBDs to a local directory with a metadata JSON file alongside each document.
+  Supports `flat` and `per-transaction` layout modes via `forwarding.filesystem.layout`.
+  Atomic write pattern (`.tmp` → rename) prevents partial file reads.
 * Added support for custom HTTP headers on forwarding requests via `forwarding.http.headers.{n}.name` / `.value` indexed configuration — useful for Bearer tokens, API keys, or custom metadata headers
 * AS4 message dumps now include a `metadata.json` file with incoming message metadata (remote address, timestamps, unique ID, etc.) — applies to both `direction` and `grouped` dump modes
 * Changed default document storage paths from `/var/phoss-ap/inbound` and `/var/phoss-ap/outbound` to `${user.home}/phoss-ap/inbound` and `${user.home}/phoss-ap/outbound`
@@ -942,12 +1021,15 @@ v0.2.0 - 2026-03-30
 * Added `ddd` library dependency (v0.8.2) for document type auto-detection
 
 v0.1.3 - 2026-03-29
-* Added configurable C4 country code determination modes via `forwarding.c4countrycode.modes` — supports `receiver_pid` (derive from receiver participant ID scheme) and `business_card` (look up from Peppol Directory Business Card via SMP). Multiple modes can be chained as a fallback sequence. The asynchronous reporting API always remains available as the final fallback.
+* Added configurable C4 country code determination modes via `forwarding.c4countrycode.modes` — supports `receiver_pid` (derive from receiver participant ID scheme) and `business_card` (look up from Peppol Directory Business Card via SMP).
+  Multiple modes can be chained as a fallback sequence.
+  The asynchronous reporting API always remains available as the final fallback.
 * Added new REST endpoint `GET /api/inbound/missing-c4-country-code` to list all forwarded transactions still missing a C4 country code
 * Added new REST endpoint `GET /api/inbound/missing-c4-country-code/{sbdhInstanceID}` to check if a specific transaction is missing a C4 country code (200 = missing, 204 = already set, 404 = not found)
 * Added `c4CountryCode` field to the `InboundTransactionResponse` DTO — previously omitted from the JSON response
 * Added management status endpoint `GET /management/status` returning non-sensitive configuration, version information, and runtime metadata as JSON ([#13](https://github.com/phax/phoss-ap/issues/13))
-* Added new configuration property `peppol.receiver-check.mode` with values `none` (default), `smp`, and `sml` to explicitly control receiver check behavior. The `sml` mode uses dynamic per-participant SMP resolution via the SML ([#12](https://github.com/phax/phoss-ap/issues/12), requires phase4 4.4.2+)
+* Added new configuration property `peppol.receiver-check.mode` with values `none` (default), `smp`, and `sml` to explicitly control receiver check behavior.
+  The `sml` mode uses dynamic per-participant SMP resolution via the SML ([#12](https://github.com/phax/phoss-ap/issues/12), requires phase4 4.4.2+)
 * Added new configuration property `peppol.dns.servers` to specify custom DNS servers for Peppol NAPTR lookups
 * Added new configuration property `management.status.enabled` (default `true`) to disable the status endpoint
 * Changed default `retry.sending.initial-backoff.ms` from 60 seconds to 180 seconds (3 minutes)
