@@ -1,6 +1,11 @@
 # Releases
 
 v0.15.2 - work in progress
+* **Fixed the SMP circuit breaker being opened by lookups of receivers that are not registered in the SMP** (regression since 0.14.0).
+  phase4 4.9.0 changed the text of the "no Service Metadata" exception, and phoss-ap recognised the negative answer of the SMP by that text, so an HTTP 404 of a healthy SMP was counted as an SMP failure and the SMP was suspended for all receivers after five such lookups.
+  The classification now uses the new error code `Phase4SMPException.getErrorCode()` of phase4 4.9.4 instead of the exception message.
+  Requires at least phase4 4.9.4.
+  See [#158](https://github.com/phax/phoss-ap/issues/158)
 * Requires at least peppol-reporting 5.1.0 for `IPeppolReportingBackend.isReady` - see [peppol-reporting#29](https://github.com/phax/peppol-reporting/issues/29)
 * Requires at least peppol-ap-support 3.0.0 and ph-db 8.5.5.
   peppol-ap-support brings new Flyway migrations for the tables `peppol_report` and `peppol_sending_report`: `V3` adds a generated primary key column `id` and the column `repencoding`, and changes the payload columns to `LONGTEXT` on MySQL and to `clob(1G)` on DB2; `V4` converts both tables to `utf8mb4` on MySQL - see [peppol-ap-support#10](https://github.com/phax/peppol-ap-support/issues/10).
