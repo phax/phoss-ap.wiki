@@ -1,6 +1,10 @@
 # Releases
 
 v0.15.2 - work in progress
+* **Fixed the AS4 receipt message ID not being stored for successful outbound sending attempts.**
+  The column `receipt_message_id` of the table `outbound_sending_attempt` was always `NULL`, although the receipt was received and is part of the sending report.
+  Attempts stored before this fix are not updated.
+  See [#159](https://github.com/phax/phoss-ap/issues/159)
 * **Fixed the SMP circuit breaker being opened by lookups of receivers that are not registered in the SMP** (regression since 0.14.0).
   phase4 4.9.0 changed the text of the "no Service Metadata" exception, and phoss-ap recognised the negative answer of the SMP by that text, so an HTTP 404 of a healthy SMP was counted as an SMP failure and the SMP was suspended for all receivers after five such lookups.
   The classification now uses the new error code `Phase4SMPException.getErrorCode()` of phase4 4.9.4 instead of the exception message.
