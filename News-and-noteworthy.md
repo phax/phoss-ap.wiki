@@ -27,10 +27,10 @@ v0.15.2 - work in progress
 * **The Flyway migrations of the Peppol Report storage (`peppol.report.*`) now run at startup** and not only at the first report run.
   The tables `peppol_report` and `peppol_sending_report` exist right after deployment, and schema or connection problems of the report storage now stop the startup instead of failing the first scheduled report run.
   See [#153](https://github.com/phax/phoss-ap/issues/153)
-* **New database indices to speed up the retry scheduler and the archive cleanup.**
+* **New database indices to speed up the retry scheduler, the archive cleanup and the listing of received documents.**
   The selection of sent business documents with a missing MLS took more than a second with large live tables.
-  The new Flyway migration `V11` adds indices on `outbound_transaction` (`status`, `mls_status`, `completed_dt`) and `inbound_transaction` (`status`, `mls_response_code`, `as4_timestamp`) for the scheduled MLS checks, on the transaction ID of `outbound_sending_attempt_archive` and `inbound_forwarding_attempt_archive` for the archive cleanup, and on `sbdh_instance_id` of `outbound_transaction_archive` and `inbound_transaction_archive` for the lookups that include the archive.
-  See [#155](https://github.com/phax/phoss-ap/issues/155)
+  The new Flyway migration `V11` adds indices on `outbound_transaction` (`status`, `mls_status`, `completed_dt`) and `inbound_transaction` (`status`, `mls_response_code`, `as4_timestamp`) for the scheduled MLS checks, on the transaction ID of `outbound_sending_attempt_archive` and `inbound_forwarding_attempt_archive` for the archive cleanup, on `sbdh_instance_id` of `outbound_transaction_archive` and `inbound_transaction_archive` for the lookups that include the archive, and on `received_dt` of `inbound_transaction` and `inbound_transaction_archive` for listing received documents by reception date.
+  See [#155](https://github.com/phax/phoss-ap/issues/155) and [#162](https://github.com/phax/phoss-ap/issues/162)
 * The table `peppol_reporting_item` gets a generated primary key column `id`, as MySQL Group Replication (InnoDB Cluster) rejects writes to tables without a primary key - see [peppol-reporting#31](https://github.com/phax/peppol-reporting/issues/31) and [#153](https://github.com/phax/phoss-ap/issues/153)
 
 v0.15.1 - 2026-12-16

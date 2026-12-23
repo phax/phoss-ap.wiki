@@ -75,7 +75,7 @@ See [[Configuration Properties]] for the details.
 * **0.15.2 - `V10`, MySQL / MariaDB only:** converts the tables `ap_claim` and `as4_duplicate_item` to the character set `utf8mb4`, so that they have the same collation as all other tables (see [#151](https://github.com/phax/phoss-ap/issues/151)).
   MySQL rebuilds both tables, which can take a while if `ap_claim` holds many SBDH duplicate detection claims (see `duplicate.detection.sbdh.retention`).
   On the other databases `V10` is empty.
-* **0.15.2 - `V11`:** adds six indices - for the selection of the sent documents with a missing MLS and of the received documents without an MLS response code by the retry scheduler, for the deletion of archived attempts by the cleanup, and for the lookup of archived transactions by SBDH Instance Identifier (see [#155](https://github.com/phax/phoss-ap/issues/155)).
+* **0.15.2 - `V11`:** adds eight indices - for the selection of the sent documents with a missing MLS and of the received documents without an MLS response code by the retry scheduler, for the deletion of archived attempts by the cleanup, for the lookup of archived transactions by SBDH Instance Identifier (see [#155](https://github.com/phax/phoss-ap/issues/155)), and on the reception date of the active and archived received documents for listing them by date (see [#162](https://github.com/phax/phoss-ap/issues/162)).
   Creating them reads the whole tables and can take a while if the live or archive tables are large.
   On PostgreSQL the tables are blocked for writes while an index is created, so plan the upgrade for a quiet time.
 * **0.15.2 - Peppol Reporting tables:** the updated libraries bring their own Flyway migrations, applied automatically like the ones of the AP.
